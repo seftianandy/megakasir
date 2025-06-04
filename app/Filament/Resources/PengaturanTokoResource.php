@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Resources\PengaturanTokoResource\Pages;
+use App\Filament\Resources\PengaturanTokoResource\RelationManagers;
+use App\Filament\Clusters\Pengaturan;
+use App\Models\PengaturanToko;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+
+class PengaturanTokoResource extends Resource
+{
+    protected static ?string $model = PengaturanToko::class;
+
+    protected static ?string $navigationIcon = 'carbon-store';
+
+    protected static ?string $navigationLabel = 'Pengaturan Toko';
+
+    protected static ?string $pluralModelLabel = 'Pengaturan Toko';
+
+    protected static ?string $label = 'Pengaturan Toko';
+
+    protected static ?string $cluster = Pengaturan::class;
+
+    protected static ?int $navigationSort = 1;
+
+    public static function form(Form $form): Form
+    {
+        return $form
+            ->schema([
+                Forms\Components\TextInput::make('nama_toko')
+                    ->required()
+                    ->maxLength(255),
+                Forms\Components\TextInput::make('alamat')
+                    ->maxLength(255),
+                Forms\Components\TextInput::make('telepon')
+                    ->tel()
+                    ->maxLength(255),
+                Forms\Components\TextInput::make('email')
+                    ->email()
+                    ->maxLength(255),
+                Forms\Components\FileUpload::make('logo')
+                    ->image()
+                    ->disk('public')
+                    ->directory('logos')
+                    ->visibility('public')
+                    ->maxSize(1024) // 1 MB
+                    ->acceptedFileTypes(['image/*']),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                Tables\Columns\ImageColumn::make('logo')
+                    ->disk('public')
+                    ->size(50)
+                    ->square()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('nama_toko')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('alamat')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('telepon')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('email')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('created_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('updated_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('deleted_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                //
+            ])
+            ->actions([
+                Tables\Actions\EditAction::make(),
+            ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\DeleteBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->hasRole('admin');
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            //
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListPengaturanTokos::route('/'),
+            // 'create' => Pages\CreatePengaturanToko::route('/create'),
+            'edit' => Pages\EditPengaturanToko::route('/{record}/edit'),
+        ];
+    }
+}
