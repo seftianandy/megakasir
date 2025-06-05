@@ -1,27 +1,43 @@
-<pre>
-====================================
-{{ $toko->nama_toko }}
-{{ $toko->alamat }}
-{{ $toko->telepon }}
-====================================
-Kode Transaksi: {{ $transaksi->nota_transaksi }}
-Kasir: {{ $transaksi->user->name }}
-------------------------------------
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Document</title>
+</head>
+<body>
+    <button onclick="cetakStruk()">Cetak</button>
+    <script type="text/javascript" src="/js/qz-tray/qz-tray.js"></script>
+    <script>
+        function cetakStruk() {
+            const struk = [
+                { type: 'raw', format: 'plain', data: '===========================\n' },
+                { type: 'raw', format: 'plain', data: 'TOKO MAJU JAYA\n' },
+                { type: 'raw', format: 'plain', data: 'Jl. Contoh No.123\n' },
+                { type: 'raw', format: 'plain', data: 'Telp: 08123456789\n' },
+                { type: 'raw', format: 'plain', data: '---------------------------\n' },
+                { type: 'raw', format: 'plain', data: 'Produk A    2 x 10.000\n' },
+                { type: 'raw', format: 'plain', data: 'Produk B    1 x 5.000\n' },
+                { type: 'raw', format: 'plain', data: '---------------------------\n' },
+                { type: 'raw', format: 'plain', data: 'Total: Rp25.000\n' },
+                { type: 'raw', format: 'plain', data: 'Bayar: Rp30.000\n' },
+                { type: 'raw', format: 'plain', data: 'Kembali: Rp5.000\n' },
+                { type: 'raw', format: 'plain', data: '\n\nTerima Kasih!\n\n\n\n' }
+            ];
 
-Item             Qty    Harga      Subtotal
-------------------------------------
-@foreach ($transaksi->detailTransaksi as $item)
-{{ str_pad($item->produk->nama_produk, 15) }} X {{ str_pad($item->jumlah, 5) }} Rp {{ str_pad(number_format($item->harga_satuan, 0, ',', '.'), 7) }} Rp {{ str_pad(number_format($item->total_harga, 0, ',', '.'), 10) }}
-@endforeach
-
-------------------------------------
-Total: Rp {{ number_format($transaksi->total_setelah_diskon, 0, ',', '.') }}
-Bayar: Rp {{ number_format($transaksi->total_bayar, 0, ',', '.') }}
-Kembalian: Rp {{ number_format($transaksi->total_bayar - $transaksi->total_setelah_diskon, 0, ',', '.') }}
-Metode: {{ $transaksi->metodePembayaran->nama_metode ?? '-' }}
-====================================
-        ~ Terima Kasih ~
-Barang yang sudah dibeli
-tidak dapat dikembalikan.
-====================================
-</pre>
+            // Hubungkan ke QZ Tray
+            qz.websocket.connect().then(() => {
+                return qz.printers.find("GEZHI"); // pakai printer default
+            }).then(printer => {
+                const config = qz.configs.create(printer); // Konfigurasi printer
+                return qz.print(config, struk);
+            }).then(() => {
+                console.log("Cetak berhasil!");
+            }).catch(err => {
+                console.error("Gagal mencetak:", err);
+            });
+        }
+    </script>
+</body>
+</html>
