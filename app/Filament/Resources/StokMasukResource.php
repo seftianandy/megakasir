@@ -132,7 +132,8 @@ class StokMasukResource extends Resource
         return parent::getEloquentQuery()
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
-            ]);
+            ])
+            ->latest();
     }
 
     public static function canAccess(): bool
