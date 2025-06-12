@@ -77,7 +77,9 @@ class StokKeluarResource extends Resource
                     ->default(now()->format('Y-m-d'))
                     ->required(),
                 Forms\Components\TextInput::make('keterangan')
-                    ->maxLength(255),
+                    ->placeholder('Keterangan stok keluar, misal: rusak, hilang, dsb')
+                    ->maxLength(255)
+                    ->required(),
             ]);
     }
 
@@ -85,7 +87,7 @@ class StokKeluarResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('produk_id')
+                Tables\Columns\TextColumn::make('produk.nama_produk')
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('jumlah')
