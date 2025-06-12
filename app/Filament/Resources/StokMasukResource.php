@@ -43,10 +43,14 @@ class StokMasukResource extends Resource
                     ->required()
                     // Tampilkan hasil pencarian
                     ->getSearchResultsUsing(function (string $search) {
+                        $search = strtolower($search); // ubah input jadi lowercase
+
                         return Produk::query()
-                            ->where('nama_produk', 'like', "%{$search}%")
-                            ->orWhere('kode_produk', 'like', "%{$search}%")
-                            ->orWhere('barcode', 'like', "%{$search}%")
+                            ->where(function ($query) use ($search) {
+                                $query->whereRaw('LOWER(nama_produk) LIKE ?', ["%{$search}%"])
+                                    ->orWhereRaw('LOWER(kode_produk) LIKE ?', ["%{$search}%"])
+                                    ->orWhereRaw('LOWER(barcode) LIKE ?', ["%{$search}%"]);
+                            })
                             ->limit(50)
                             ->get()
                             ->mapWithKeys(fn ($item) => [

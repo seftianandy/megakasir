@@ -20,6 +20,8 @@ class Transaksi extends Model
         'nota_transaksi',
         'keterangan',
         'metode_pembayaran_id',
+        'pelanggan_id',
+        'status_pembayaran',
     ];
 
     public function user()

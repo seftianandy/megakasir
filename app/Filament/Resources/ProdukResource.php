@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Filament\Support\RawJs;
 use Filament\Forms\Get;
+use Pelmered\FilamentMoneyField\Forms\Components\MoneyInput;
 
 class ProdukResource extends Resource
 {
@@ -81,19 +82,13 @@ class ProdukResource extends Resource
                         Forms\Components\Section::make('Data Produk')
                             ->schema([
                                 Forms\Components\TextInput::make('harga_beli')
-                                    ->prefix('Rp ')
-                                    ->required()
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(',')
+                                    ->currencyMask(thousandSeparator: ',',decimalSeparator: '.',precision: 0)
                                     ->maxLength(15)
-                                    ->numeric(),
+                                    ->required(),
                                 Forms\Components\TextInput::make('harga_jual')
-                                    ->prefix('Rp ')
-                                    ->required()
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(',')
+                                    ->currencyMask(thousandSeparator: ',',decimalSeparator: '.',precision: 0)
                                     ->maxLength(15)
-                                    ->numeric(),
+                                    ->required(),
                                 Forms\Components\FileUpload::make('gambar')
                                     ->image() // hanya izinkan gambar
                                     ->directory('produk') // disimpan di storage/app/public/produk
@@ -104,14 +99,14 @@ class ProdukResource extends Resource
                                     ->default(true)
                                     ->required(),
                                 Forms\Components\Toggle::make('is_discounted')
+                                    ->disabled()
                                     ->reactive(),
-                                Forms\Components\TextInput::make('diskon')
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(',')
+                                Forms\Components\TextInput::make('harga_jual')
+                                    ->currencyMask(thousandSeparator: ',',decimalSeparator: '.',precision: 0)
+                                    ->maxLength(15)
                                     ->required(fn (Get $get) => $get('is_discounted') === true)
                                     ->visible(fn (Get $get) => $get('is_discounted') === true)
-                                    ->maxLength(10)
-                                    ->numeric(),
+                                    ->required(),
                         ])
                     ]),
             ]);
@@ -150,6 +145,7 @@ class ProdukResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('status_stok')
                     ->label('Status Stok')
+                    ->badge()
                     ->colors([
                         'danger' => fn (Produk $record) => $record->stok === 0, // Stok habis
                         'warning' => fn (Produk $record) => $record->stok > 0 && $record->stok <= $record->stok_minimal, // Stok mencapai batas minimal
@@ -187,6 +183,21 @@ class ProdukResource extends Resource
             ])
             ->filters([
                 Tables\Filters\TrashedFilter::make(),
+                Tables\Filters\SelectFilter::make('status_stok')
+                    ->label('Status Stok')
+                    ->options([
+                        'habis' => 'Stok Habis',
+                        'minimal' => 'Stok Minimal',
+                        'aman' => 'Stok Aman',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return match ($data['value']) {
+                            'habis' => $query->where('stok', 0),
+                            'minimal' => $query->whereColumn('stok', '<=', 'stok_minimal')->where('stok', '>', 0),
+                            'aman' => $query->whereColumn('stok', '>', 'stok_minimal'),
+                            default => $query,
+                        };
+                    }),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
