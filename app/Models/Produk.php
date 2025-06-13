@@ -36,6 +36,29 @@ class Produk extends Model
         'deleted_at' => 'datetime',
     ];
 
+    protected static function booted()
+    {
+        static::updating(function ($produk) {
+            if ($produk->isDirty('harga_beli')) {
+                ProdukHargaHistory::create([
+                    'produk_id' => $produk->id,
+                    'tipe' => 'beli',
+                    'harga' => $produk->harga_beli,
+                    'mulai_berlaku' => now(),
+                ]);
+            }
+
+            if ($produk->isDirty('harga_jual')) {
+                ProdukHargaHistory::create([
+                    'produk_id' => $produk->id,
+                    'tipe' => 'jual',
+                    'harga' => $produk->harga_jual,
+                    'mulai_berlaku' => now(),
+                ]);
+            }
+        });
+    }
+
     public function kategoriProduk()
     {
         return $this->belongsTo(KategoriProduk::class, 'kategori_produk_id');
@@ -64,6 +87,11 @@ class Produk extends Model
     public function stokKeluar()
     {
         return $this->hasMany(StokKeluar::class, 'produk_id');
+    }
+
+    public function hargaHistories()
+    {
+        return $this->hasMany(ProdukHargaHistory::class, 'produk_id');
     }
 
     public function getGambarUrlAttribute()

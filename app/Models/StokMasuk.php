@@ -45,6 +45,26 @@ class StokMasuk extends Model
             ]);
         });
 
+        static::updated(function ($stokMasuk) {
+            // Ambil stok sebelumnya (harus enable "dirty" tracking)
+            $originalJumlah = $stokMasuk->getOriginal('jumlah');
+            $selisihStok = $stokMasuk->jumlah - $originalJumlah;
+
+            if ($selisihStok !== 0) {
+                $stokMasuk->produk->increment('stok', $selisihStok);
+            }
+
+            // Update juga pengeluaran jika ada
+            $pengeluaran = $stokMasuk->pengeluaran;
+            if ($pengeluaran) {
+                $pengeluaran->update([
+                    'jumlah_pengeluaran' => $stokMasuk->jumlah * $stokMasuk->produk->harga_beli,
+                    'tanggal_pengeluaran' => $stokMasuk->tanggal_masuk,
+                    'deskripsi' => 'Diperbarui otomatis dari StokMasuk #' . $stokMasuk->id,
+                ]);
+            }
+        });
+
         // Jika kamu ingin juga mengurangi stok saat record dihapus
         static::deleted(function ($stokMasuk) {
             $stokMasuk->produk->decrement('stok', $stokMasuk->jumlah);
@@ -54,5 +74,9 @@ class StokMasuk extends Model
     public function produk()
     {
         return $this->belongsTo(Produk::class, 'produk_id');
+    }
+    public function pengeluaran()
+    {
+        return $this->hasOne(Pengeluaran::class, 'stok_masuk_id');
     }
 }

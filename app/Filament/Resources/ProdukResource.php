@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Filament\Support\RawJs;
 use Filament\Forms\Get;
+use Illuminate\Support\HtmlString;
 use Pelmered\FilamentMoneyField\Forms\Components\MoneyInput;
 
 class ProdukResource extends Resource
@@ -71,6 +72,7 @@ class ProdukResource extends Resource
                                     ->label('Stok')
                                     ->numeric()
                                     ->readOnly()
+                                    ->helperText(new HtmlString('Catatan:<br/><li>Stok tidak bisa diisi di halaman produk. <strong>Pengisian stok melalui mutasi stok</strong> dan stok pada produk akan otomatis terupdate.</li><li>Stok untuk produk dengan kategori <strong>Jasa</strong> akan selalu 0.</li>'))
                                     ->default(0),
                                 Forms\Components\TextInput::make('keterangan')
                                     ->maxLength(255),
@@ -82,10 +84,13 @@ class ProdukResource extends Resource
                         Forms\Components\Section::make('Data Produk')
                             ->schema([
                                 Forms\Components\TextInput::make('harga_beli')
+                                    ->prefix('Rp ')
                                     ->currencyMask(thousandSeparator: ',',decimalSeparator: '.',precision: 0)
                                     ->maxLength(15)
+                                    ->helperText(new HtmlString('Catatan:<br/><li>Untuk harga beli produk dengan kategori <strong>Jasa</strong> masukkan 0.</li>'))
                                     ->required(),
                                 Forms\Components\TextInput::make('harga_jual')
+                                    ->prefix('Rp ')
                                     ->currencyMask(thousandSeparator: ',',decimalSeparator: '.',precision: 0)
                                     ->maxLength(15)
                                     ->required(),
@@ -101,7 +106,8 @@ class ProdukResource extends Resource
                                 Forms\Components\Toggle::make('is_discounted')
                                     ->disabled()
                                     ->reactive(),
-                                Forms\Components\TextInput::make('harga_jual')
+                                Forms\Components\TextInput::make('diskon')
+                                    ->prefix('Rp ')
                                     ->currencyMask(thousandSeparator: ',',decimalSeparator: '.',precision: 0)
                                     ->maxLength(15)
                                     ->required(fn (Get $get) => $get('is_discounted') === true)

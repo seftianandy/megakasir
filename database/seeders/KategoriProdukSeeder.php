@@ -32,6 +32,7 @@ class KategoriProdukSeeder extends Seeder
             ['nama_kategori' => 'Peralatan Otomotif'],
             ['nama_kategori' => 'Perlengkapan Hewan Peliharaan'],
             ['nama_kategori' => 'Produk Digital'],
+            ['nama_kategori' => 'Sembako'],
             ['nama_kategori' => 'Lainnya'],
         ];
 

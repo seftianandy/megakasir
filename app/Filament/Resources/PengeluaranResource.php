@@ -13,6 +13,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Filament\Support\RawJs;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Pelmered\FilamentMoneyField\Forms\Components\MoneyInput;
 
 class PengeluaranResource extends Resource
 {
@@ -36,13 +37,10 @@ class PengeluaranResource extends Resource
                     ->required()
                     ->maxLength(255),
                 Forms\Components\TextInput::make('jumlah_pengeluaran')
-                    ->label('Jumlah Pengeluaran')
                     ->prefix('Rp ')
-                    ->mask(RawJs::make('$money($input)'))
-                    ->stripCharacters(',')
+                    ->currencyMask(thousandSeparator: ',',decimalSeparator: '.',precision: 0)
                     ->maxLength(15)
-                    ->required()
-                    ->numeric(),
+                    ->required(),
                 Forms\Components\DatePicker::make('tanggal_pengeluaran')
                     ->default(now()->format('Y-m-d'))
                     ->required(),

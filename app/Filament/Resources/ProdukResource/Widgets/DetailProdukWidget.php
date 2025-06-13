@@ -12,8 +12,16 @@ class DetailProdukWidget extends BaseWidget
     protected function getStats(): array
     {
         $totalProduk = Produk::count();
-        $stokDiAmbangBatasMinimal = Produk::whereColumn('stok', '<=', 'stok_minimal')->count();
-        $stokHabis = Produk::where('stok', '=', 0)->count();
+        $stokDiAmbangBatasMinimal = Produk::whereColumn('stok', '<=', 'stok_minimal')
+                                ->where('stok', '>', 0) // Tambahan opsional: hindari stok 0 yang sudah dihitung di "stok habis"
+                                ->whereHas('kategoriProduk', function ($query) {
+                                    $query->whereRaw('LOWER(nama_kategori) != ?', ['jasa']);
+                                })
+                                ->count();
+        $stokHabis = Produk::where('stok', 0)
+                    ->whereHas('kategoriProduk', function ($query) {
+                        $query->whereRaw('LOWER(nama_kategori) != ?', ['jasa']);
+                    }) ->count();
 
         return [
             Stat::make('', $totalProduk)

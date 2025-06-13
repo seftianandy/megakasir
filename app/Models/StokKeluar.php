@@ -36,8 +36,29 @@ class StokKeluar extends Model
                 'nama_pengeluaran' => 'Kerugian karena ' . $stokKeluar->keterangan,
                 'jumlah_pengeluaran' => $stokKeluar->jumlah * $stokKeluar->produk->harga_beli,
                 'tanggal_pengeluaran' => $stokKeluar->tanggal_keluar,
-                'deskripsi' => 'Stok keluar karena ' . $stokKeluar->keterangan . ', ID: ' . $stokKeluar->id,
+                'deskripsi' => 'Stok keluar karena ' . $stokKeluar->keterangan . ', ID StokKeluar #' . $stokKeluar->id,
+                'stok_keluar_id' => $stokKeluar->id,
             ]);
+        });
+
+        static::updated(function ($stokKeluar) {
+            $originalJumlah = $stokKeluar->getOriginal('jumlah');
+            $selisih = $stokKeluar->jumlah - $originalJumlah;
+
+            if ($selisih !== 0) {
+                // Sesuaikan stok produk sesuai perubahan
+                $stokKeluar->produk->decrement('stok', $selisih);
+            }
+
+            // Update pengeluaran jika sudah ada
+            $pengeluaran = $stokKeluar->pengeluaran;
+            if ($pengeluaran) {
+                $pengeluaran->update([
+                    'jumlah_pengeluaran' => $stokKeluar->jumlah * $stokKeluar->produk->harga_beli,
+                    'tanggal_pengeluaran' => $stokKeluar->tanggal_keluar,
+                    'deskripsi' => 'Diperbarui otomatis dari StokKeluar #' . $stokKeluar->id,
+                ]);
+            }
         });
 
         // Jika kamu ingin juga manambah stok saat record dihapus
@@ -49,5 +70,9 @@ class StokKeluar extends Model
     public function produk()
     {
         return $this->belongsTo(Produk::class, 'produk_id');
+    }
+    public function pengeluaran()
+    {
+        return $this->hasOne(Pengeluaran::class, 'stok_keluar_id');
     }
 }
