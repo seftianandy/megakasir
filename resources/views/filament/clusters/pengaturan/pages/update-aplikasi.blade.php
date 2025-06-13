@@ -23,6 +23,21 @@
         <div class="overflow-x-auto">
             <ul class="list-none space-y-4">
                 <li>
+                    <div class="font-bold text-gray-700"># Rilis Update Aplikasi 1.2.0</div>
+                    <small class="text-gray-500">(13 Juni 2025)</small>
+                    <ul class="list-disc list-inside pl-5 mt-1 space-y-2 text-gray-800">
+                        <li>
+                            Penambahan modul <strong>Log Perubahan Harga</strong> untuk melacak perubahan harga produk.
+                        </li>
+                        <li>
+                            Penambahan fitur edit pada mutasi stok masuk dan keluar yang terhubung dengan pengeluaran.
+                        </li>
+                        <li>
+                            Perbaikan widget stok produk yang memperhitungkan produk dengan kategori jasa.
+                        </li>
+                    </ul>
+                </li>
+                <li>
                     <div class="font-bold text-gray-700"># Rilis Update Aplikasi 1.1.0</div>
                     <small class="text-gray-500">(8 Juni 2025)</small>
                     <ul class="list-disc list-inside pl-5 mt-1 space-y-2 text-gray-800">
