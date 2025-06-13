@@ -20,27 +20,38 @@ class Backup extends Page
 
     public function runBackup()
     {
-        Artisan::call('backup:run');
+        $exitCode = Artisan::call('backup:run');
+        $output = Artisan::output();
 
-        Notification::make()
+        if ($exitCode === 0) {
+            Notification::make()
                 ->title("Backup berhasil dijalankan")
                 ->success()
+                ->body("Backup berhasil. Lihat hasil di folder 'megakasir'.")
                 ->send();
+        } else {
+            Notification::make()
+                ->title("Backup gagal")
+                ->danger()
+                ->body("Backup gagal dijalankan. Cek log berikut:\n$output")
+                ->send();
+        }
     }
 
     public function getBackupFiles()
     {
-        return collect(Storage::disk('local')->files('E-Arsip'))
-                ->sortByDesc(function ($file) {
-                    return Storage::disk('local')->lastModified($file);
-                })
-                ->values()
-                ->all();
+        $disk = Storage::disk('local');
+        $files = $disk->files('megakasir'); // Sesuaikan dengan direktori output backup
+
+        return collect($files)
+            ->sortByDesc(fn ($file) => $disk->lastModified($file))
+            ->values()
+            ->all();
     }
 
     public function deleteBackup($file)
     {
-        $filePath = "E-Arsip/{$file}"; // Hilangkan "private/"
+        $filePath = "megakasir/{$file}"; // Hilangkan "private/"
 
         if (!Storage::disk('local')->exists($filePath)) {
             Notification::make()
