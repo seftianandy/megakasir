@@ -50,6 +50,7 @@ class ProdukHargaHistoryResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('mulai_berlaku', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('produk.nama_produk')
                     ->label('Produk')

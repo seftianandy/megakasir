@@ -67,8 +67,12 @@ class KategoriProdukResource extends Resource
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\EditAction::make()
+                    ->visible(fn ($record) => strtolower($record->nama_kategori) !== 'jasa'),
+
+                Tables\Actions\DeleteAction::make()
+                    ->visible(fn ($record) => strtolower($record->nama_kategori) !== 'jasa'),
+
                 Tables\Actions\ForceDeleteAction::make(),
                 Tables\Actions\RestoreAction::make(),
             ])
@@ -105,8 +109,8 @@ class KategoriProdukResource extends Resource
     {
         return [
             'index' => Pages\ListKategoriProduks::route('/'),
-            'create' => Pages\CreateKategoriProduk::route('/create'),
-            'edit' => Pages\EditKategoriProduk::route('/{record}/edit'),
+            // 'create' => Pages\CreateKategoriProduk::route('/create'),
+            // 'edit' => Pages\EditKategoriProduk::route('/{record}/edit'),
         ];
     }
 }

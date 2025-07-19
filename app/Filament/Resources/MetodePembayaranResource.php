@@ -39,7 +39,15 @@ class MetodePembayaranResource extends Resource
                     ->maxLength(255),
                 Forms\Components\TextInput::make('keterangan')
                     ->maxLength(255),
+                Forms\Components\Toggle::make('is_cash')
+                    ->label('Metode Pembayaran Cash')
+                    ->helperText('Tandai jika metode pembayaran ini adalah cash')
+                    ->default(false)
+                    ->required(),
                 Forms\Components\Toggle::make('aktif')
+                    ->label('Aktif')
+                    ->helperText('Tandai jika metode pembayaran ini aktif')
+                    ->default(true)
                     ->required(),
             ]);
     }
@@ -53,6 +61,11 @@ class MetodePembayaranResource extends Resource
                 Tables\Columns\TextColumn::make('keterangan')
                     ->searchable(),
                 Tables\Columns\IconColumn::make('aktif')
+                    ->boolean(),
+                Tables\Columns\IconColumn::make('is_cash')
+                    ->boolean(),
+                Tables\Columns\IconColumn::make('is_cash')
+                    ->label('Cash')
                     ->boolean(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
@@ -109,8 +122,8 @@ class MetodePembayaranResource extends Resource
     {
         return [
             'index' => Pages\ListMetodePembayarans::route('/'),
-            'create' => Pages\CreateMetodePembayaran::route('/create'),
-            'edit' => Pages\EditMetodePembayaran::route('/{record}/edit'),
+            // 'create' => Pages\CreateMetodePembayaran::route('/create'),
+            // 'edit' => Pages\EditMetodePembayaran::route('/{record}/edit'),
         ];
     }
 }

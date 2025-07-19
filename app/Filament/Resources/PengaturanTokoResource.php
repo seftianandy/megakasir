@@ -115,7 +115,7 @@ class PengaturanTokoResource extends Resource
         return [
             'index' => Pages\ListPengaturanTokos::route('/'),
             // 'create' => Pages\CreatePengaturanToko::route('/create'),
-            'edit' => Pages\EditPengaturanToko::route('/{record}/edit'),
+            // 'edit' => Pages\EditPengaturanToko::route('/{record}/edit'),
         ];
     }
 }

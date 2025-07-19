@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use Filament\Pages\Page;
 use App\Models\Produk;
 use App\Models\MetodePembayaran;
+use App\Models\Pelanggan;
 use App\Models\Transaksi;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -15,9 +16,12 @@ use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\VerticalAlignment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Livewire\WithPagination;
 
 class Kasir extends Page
 {
+    use WithPagination;
+
     protected static ?string $navigationIcon = 'carbon-screen-map-set';
 
     protected static string $view = 'filament.pages.kasir';
@@ -39,16 +43,33 @@ class Kasir extends Page
     public $metodePembayaranId;
     public $metodePembayarans = [];
     public $selectedProduk;
+    public $pelangganId;
 
     public $uangDibayar = 0;
 
+    public $metodeSimpanTransaksi;
+
     protected $listeners = ['updateJumlahFromButton'];
+
+    public $pelangganBaru = [
+        'nama' => '',
+        'telepon' => '',
+        'alamat' => '',
+    ];
+
+    public $pelanggans = [];
+    public $searchPelanggan = '';
+    public $daftarPelanggan = [];
+    public $showModalTambahPelanggan = false;
+    public $editingPelangganId = null;
 
     public function mount(): void
     {
         abort_unless(auth()->user()?->hasRole('kasir'), 403);
         $this->metodePembayarans = MetodePembayaran::orderBy('id', 'asc')->get();
         $this->cart = [];
+        $this->muatPelanggans();
+        $this->pelangganId = 1;
     }
 
     public static function shouldRegisterNavigation(): bool
@@ -79,47 +100,47 @@ class Kasir extends Page
             'produkId' => 'required|exists:produks,id',
         ]);
 
-        // Cek apakah produk sudah ada di dalam cart
-        $sudahAda = collect($this->cart)->contains('produk_id', $this->produkId);
-        if ($sudahAda) {
-            Notification::make()
-                ->title('Produk sudah ada di keranjang!')
-                ->warning()
-                ->send();
+        // Cek apakah produk adalah kategori "jasa"
+        $isJasa = strtolower($produk->kategoriProduk->nama_kategori ?? '') === 'jasa';
 
-            // Reset input agar bisa pilih ulang
-            $this->produkId = null;
-            $this->jumlah = 1;
-            return;
-        }
+        // Cek apakah jumlah melebihi stok total (termasuk yang sudah ada)
+        $itemIndex = collect($this->cart)->search(fn ($item) => $item['produk_id'] == $this->produkId);
+        $jumlahSebelumnya = $itemIndex !== false ? $this->cart[$itemIndex]['jumlah'] : 0;
+        $jumlahTotal = $jumlahSebelumnya + $this->jumlah;
 
-        // Cek apakah jumlah melebihi stok
-        if ($this->jumlah > $produk->stok) {
+        if (!$isJasa && $jumlahTotal > $produk->stok) {
             Notification::make()
-                ->title('Jumlah melebihi stok! Sisa stok: ' . $produk->stok)
+                ->title('Jumlah total melebihi stok! Sisa stok: ' . $produk->stok)
                 ->danger()
                 ->send();
 
-            // Reset input
             $this->jumlah = 1;
             return;
         }
 
-        $this->cart[] = [
-            'produk_id' => $produk->id,
-            'nama' => $produk->nama_produk,
-            'gambar' => $produk->gambar ? asset('storage/' . $produk->gambar) : null,
-            'stok' => $produk->stok,
-            'harga' => $produk->harga_jual,
-            'jumlah' => $this->jumlah,
-            'subtotal' => $produk->harga_jual * $this->jumlah,
-        ];
+        if ($itemIndex !== false) {
+            // Produk sudah ada, update jumlah & subtotal
+            $this->cart[$itemIndex]['jumlah'] += $this->jumlah;
+            $this->cart[$itemIndex]['subtotal'] = $this->cart[$itemIndex]['jumlah'] * $produk->harga_jual;
+        } else {
+            // Produk baru, tambahkan ke keranjang
+            $this->cart[] = [
+                'produk_id' => $produk->id,
+                'nama' => $produk->nama_produk,
+                'gambar' => $produk->gambar ? asset('storage/' . $produk->gambar) : null,
+                'stok' => $produk->stok,
+                'harga' => $produk->harga_jual,
+                'jumlah' => $this->jumlah,
+                'subtotal' => $produk->harga_jual * $this->jumlah,
+                'kategori' => strtolower($produk->kategoriProduk->nama_kategori ?? ''),
+            ];
+        }
 
-        // Reset input setelah berhasil ditambahkan
         $this->produkId = null;
         $this->jumlah = 1;
 
         $this->dispatch('fokus-produk');
+
         Notification::make()
             ->title('Produk berhasil ditambahkan ke keranjang!')
             ->success()
@@ -135,20 +156,24 @@ class Kasir extends Page
 
         $jumlahBaru = (int) $jumlahBaru;
 
-        // Ubah jika jumlah melebihi stok
-        if ($jumlahBaru > $produk->stok) {
-            Notification::make()
-                ->title('Jumlah melebihi stok! Otomatis disesuaikan ke maksimal: ' . $produk->stok)
-                ->warning()
-                ->send();
+        // Cek apakah produk adalah kategori "jasa"
+        $isJasa = strtolower($produk->kategoriProduk->nama_kategori ?? '') === 'jasa';
 
-            // Set ke maksimal stok
-            $jumlahBaru = $produk->stok;
-        }
+        if (!$isJasa) {
+            // Batas maksimum tetap stok
+            if ($jumlahBaru > $produk->stok) {
+                Notification::make()
+                    ->title('Jumlah melebihi stok! Otomatis disesuaikan ke maksimal: ' . $produk->stok)
+                    ->warning()
+                    ->send();
 
-        // Jika kurang dari 1, set ke 1
-        if ($jumlahBaru < 1) {
-            $jumlahBaru = 1;
+                $jumlahBaru = $produk->stok;
+            }
+
+            // Minimal tetap 1
+            if ($jumlahBaru < 1) {
+                $jumlahBaru = 1;
+            }
         }
 
         // Update nilai input di cart dan input tampilan
@@ -207,10 +232,23 @@ class Kasir extends Page
             return;
         }
 
-        $this->simpanTransaksi();
+        $this->simpanTransaksi('bayardancetak');
     }
 
-    public function simpanTransaksi()
+    public function prosesBayarDanSimpan()
+    {
+        if ($this->uangDibayar < $this->totalSetelahDiskon) {
+            Notification::make()
+                ->title('Jumlah uang tidak mencukupi!')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        $this->simpanTransaksi('bayardansimpan');
+    }
+
+    public function simpanTransaksi($metodeSimpanTransaksi)
     {
         if (empty($this->cart)) {
             Notification::make()
@@ -227,6 +265,7 @@ class Kasir extends Page
 
             $this->validate([
                 'metodePembayaranId' => 'required|exists:metode_pembayarans,id',
+                'pelangganId' => 'nullable|exists:pelanggans,id',
             ]);
 
             $transaksi = Transaksi::create([
@@ -236,39 +275,73 @@ class Kasir extends Page
                 'total_bayar' => $this->uangDibayar,
                 'nota_transaksi' => $kodeTransaksi,
                 'keterangan' => 'Transaksi kasir',
-                // 'metode_pembayaran_id' => $this->metodePembayaranId,
-                'metode_pembayaran_id' => $this->metodePembayaranId, // Default metode pembayaran, bisa diubah sesuai kebutuhan
+                'metode_pembayaran_id' => $this->metodePembayaranId,
+                'pelanggan_id' => $this->pelangganId,
             ]);
 
             foreach ($this->cart as $item) {
-                $transaksi->detailTransaksi()->create([
-                    'transaksi_id' => $transaksi->id,
-                    'produk_id' => $item['produk_id'],
+                $produk = Produk::find($item['produk_id']);
+                if (! $produk) {
+                    throw new \Exception("Produk tidak ditemukan.");
+                }
+
+                $isJasa = strtolower($produk->kategoriProduk->nama_kategori ?? '') === 'jasa';
+
+                // Buat detail transaksi
+                $detail = $transaksi->detailTransaksi()->create([
+                    'produk_id' => $produk->id,
                     'jumlah' => $item['jumlah'],
                     'harga_satuan' => $item['harga'],
                     'total_harga' => $item['subtotal'],
                 ]);
 
-                // Kurangi stok produk
-                $produk = Produk::find($item['produk_id']);
-                if ($produk) {
-                    $produk->stok -= $item['jumlah'];
-                    $produk->save();
+                if (! $isJasa) {
+                    // FIFO dari stok masuk
+                    $sisa = $item['jumlah'];
+                    $stokMasuks = $produk->stokMasuk()
+                        ->where('sisa_jumlah', '>', 0)
+                        ->orderBy('tanggal_masuk')
+                        ->lockForUpdate()
+                        ->get();
+
+                    foreach ($stokMasuks as $stok) {
+                        if ($sisa <= 0) break;
+
+                        $pakai = min($stok->sisa_jumlah, $sisa);
+
+                        $detail->fifoDetails()->create([
+                            'stok_masuk_id' => $stok->id,
+                            'jumlah' => $pakai,
+                            'harga_beli' => $stok->harga_beli ?? $produk->harga_beli,
+                        ]);
+
+                        $stok->decrement('sisa_jumlah', $pakai);
+                        $sisa -= $pakai;
+                    }
+
+                    if ($sisa > 0) {
+                        throw new \Exception("Stok produk '{$produk->nama_produk}' tidak mencukupi.");
+                    }
+
+                    // Kurangi stok total produk (opsional, jika kamu masih simpan di kolom `stok`)
+                    $produk->decrement('stok', $item['jumlah']);
                 }
             }
 
             DB::commit();
 
-            $this->reset(['cart', 'produkId', 'jumlah', 'selectedProduk', 'uangDibayar', 'diskon', 'metodePembayaranId']);
-            $this->dispatch('resetForm');
-            $this->dispatch('fokus-produk');
+            $this->resetFormKasir();
 
             Notification::make()
                 ->title('Transaksi berhasil disimpan!')
                 ->success()
                 ->send();
 
-            return redirect()->route('transaksi.cetak-struk', $transaksi->id);
+            if($metodeSimpanTransaksi === 'bayardancetak'){
+                return redirect()->route('transaksi.cetak-struk', $transaksi->id);
+            }else{
+                return redirect(request()->header('Referer'));
+            }
 
         } catch (\Throwable $e) {
             DB::rollback();
@@ -281,6 +354,22 @@ class Kasir extends Page
         }
     }
 
+    public function resetFormKasir()
+    {
+        $this->cart = [];
+        $this->produkId = null;
+        $this->jumlah = 1;
+        $this->selectedProduk = null;
+        $this->uangDibayar = 0;
+        $this->diskon = 0;
+        $this->metodePembayaranId = null;
+
+        $this->dispatch('resetForm');
+        $this->dispatch('fokus-produk');
+
+        $this->dispatch('close-modal', id: 'modalPembayaran');
+    }
+
     public function resetKeranjang()
     {
         $this->reset(['cart', 'produkId', 'jumlah', 'selectedProduk']);
@@ -289,5 +378,96 @@ class Kasir extends Page
             ->title('Keranjang dikosongkan.')
             ->success()
             ->send();
+    }
+
+    // Data Pelanggan Pelanggan
+    public function muatPelanggans()
+    {
+        $this->pelanggans = Pelanggan::orderByRaw('id = 1 desc, id')->get();
+    }
+
+    public function tambahPelanggan()
+    {
+        $this->reset('pelangganBaru');
+        $this->dispatch('open-modal', id: 'showModalTambahPelanggan');
+    }
+
+    public function updatingSearchPelanggan()
+    {
+        $this->resetPage();
+    }
+
+    public function daftarPelanggan()
+    {
+        return Pelanggan::query()
+            ->when($this->searchPelanggan, function ($query) {
+                $query->whereRaw("nama ILIKE ?", ["%{$this->searchPelanggan}%"])
+                    ->orWhereRaw("telepon ILIKE ?", ["%{$this->searchPelanggan}%"])
+                    ->orWhereRaw("alamat ILIKE ?", ["%{$this->searchPelanggan}%"]);
+            })
+            ->orderBy('created_at', 'desc')
+            ->paginate(5);
+    }
+
+    public function simpanPelanggan()
+    {
+        $this->validate([
+            'pelangganBaru.nama' => 'required|string|max:255',
+            'pelangganBaru.telepon' => 'nullable|string|max:20',
+            'pelangganBaru.alamat' => 'nullable|string',
+        ], [
+            'pelangganBaru.nama.required' => 'Nama pelanggan tidak boleh kosong!',
+            'pelangganBaru.nama.max' => 'Nama maksimal 255 karakter ya!',
+        ]);
+
+        if (isset($this->editingPelangganId)) {
+            $pelanggan = Pelanggan::find($this->editingPelangganId);
+
+            if (!$pelanggan) {
+                Notification::make()
+                    ->title('Member tidak ditemukan!')
+                    ->danger()
+                    ->send();
+                return;
+            }
+
+            $pelanggan->update($this->pelangganBaru);
+            $message = 'Data member diperbarui.';
+        } else {
+            Pelanggan::create($this->pelangganBaru);
+            $message = 'Member baru berhasil ditambahkan.';
+        }
+
+        // Reset state
+        $this->reset(['pelangganBaru', 'editingPelangganId', 'showModalTambahPelanggan']);
+        $this->daftarPelanggan();
+
+        Notification::make()
+            ->title($message)
+            ->success()
+            ->send();
+    }
+
+    public function hapusPelanggan($id)
+    {
+        Pelanggan::findOrFail($id)->delete();
+        $this->daftarPelanggan();
+
+        Notification::make()
+            ->title('Data member berhasil dihapus.')
+            ->success()
+            ->send();
+    }
+
+    public function editPelanggan($id)
+    {
+        $pelanggan = Pelanggan::findOrFail($id);
+        $this->pelangganBaru = [
+            'nama' => $pelanggan->nama,
+            'telepon' => $pelanggan->telepon,
+            'alamat' => $pelanggan->alamat,
+        ];
+        $this->editingPelangganId = $pelanggan->id;
+        $this->showModalTambahPelanggan = true;
     }
 }

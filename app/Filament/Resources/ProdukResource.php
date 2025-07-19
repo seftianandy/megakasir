@@ -17,6 +17,9 @@ use Filament\Support\RawJs;
 use Filament\Forms\Get;
 use Illuminate\Support\HtmlString;
 use Pelmered\FilamentMoneyField\Forms\Components\MoneyInput;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Database\Eloquent\Collection;
+use Filament\Notifications\Notification;
 
 class ProdukResource extends Resource
 {
@@ -43,9 +46,22 @@ class ProdukResource extends Resource
                         Forms\Components\Section::make('Data Produk')
                             ->schema([
                                 Forms\Components\TextInput::make('kode_produk')
+                                    ->label('Kode produk (SKU)')
+                                    ->placeholder('Opsional')
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('barcode')
-                                    ->maxLength(255),
+                                    ->maxLength(255)
+                                    ->placeholder('Generate barcode jika tidak ada')
+                                    ->suffixAction(
+                                        Forms\Components\Actions\Action::make('generateBarcode')
+                                            ->icon('heroicon-m-sparkles')
+                                            ->color('warning')
+                                            ->tooltip('Generate Barcode Otomatis')
+                                            ->action(function (Forms\Set $set) {
+                                                $barcode = '999' . str_pad(random_int(1, 9999999999), 10, '0', STR_PAD_LEFT);
+                                                $set('barcode', $barcode);
+                                            })
+                                    ),
                                 Forms\Components\TextInput::make('nama_produk')
                                     ->required()
                                     ->maxLength(255),
@@ -122,20 +138,25 @@ class ProdukResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('kode_produk')
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('barcode')
-                    ->searchable(),
                 Tables\Columns\TextColumn::make('nama_produk')
                     ->searchable(),
-                Tables\Columns\TextColumn::make('kategoriProduk.nama_kategori')
-                    ->searchable()
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('satuanProduk.nama_satuan')
-                    ->searchable()
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('supplier.name')
-                    ->searchable()
+                Tables\Columns\ImageColumn::make('gambar')
+                    ->label('Gambar')
+                    ->circular()
+                    ->extraImgAttributes(['loading' => 'lazy'])
+                    ->getStateUsing(function ($record) {
+                        $gambar = $record->gambar;
+
+                        // Kalau tidak ada gambar, kembalikan URL default di public/images
+                        if (!$gambar || !Storage::disk('public')->exists($gambar)) {
+                            return asset('images/default-product.png');
+                        }
+
+                        // File ada di storage/app/public
+                        return asset('storage/' . ltrim($gambar, '/'));
+                    }),
+                Tables\Columns\TextColumn::make('stok')
+                    ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('harga_beli')
                     ->numeric()
@@ -143,8 +164,16 @@ class ProdukResource extends Resource
                 Tables\Columns\TextColumn::make('harga_jual')
                     ->numeric()
                     ->sortable(),
-                Tables\Columns\TextColumn::make('stok')
-                    ->numeric()
+                Tables\Columns\TextColumn::make('barcode')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('kode_produk')
+                    ->label('Kode (SKU)')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('kategoriProduk.nama_kategori')
+                    ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('satuanProduk.nama_satuan')
+                    ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('stok_minimal')
                     ->numeric()
@@ -153,27 +182,36 @@ class ProdukResource extends Resource
                     ->label('Status Stok')
                     ->badge()
                     ->colors([
-                        'danger' => fn (Produk $record) => $record->stok === 0, // Stok habis
-                        'warning' => fn (Produk $record) => $record->stok > 0 && $record->stok <= $record->stok_minimal, // Stok mencapai batas minimal
-                        'success' => fn (Produk $record) => $record->stok > $record->stok_minimal, // Stok aman
+                        'success' => fn (Produk $record) =>
+                            strtolower(optional($record->kategoriProduk)->nama_kategori) === 'jasa' ||
+                            $record->stok > $record->stok_minimal,
+
+                        'warning' => fn (Produk $record) =>
+                            $record->stok > 0 && $record->stok <= $record->stok_minimal &&
+                            strtolower(optional($record->kategoriProduk)->nama_kategori) !== 'jasa',
+
+                        'danger' => fn (Produk $record) =>
+                            $record->stok === 0 &&
+                            strtolower(optional($record->kategoriProduk)->nama_kategori) !== 'jasa',
                     ])
                     ->getStateUsing(fn (Produk $record) =>
-                        $record->stok === 0 ? 'Stok Habis' :
-                        ($record->stok <= $record->stok_minimal ? 'Warning: Stok Minimal' : 'Aman')
+                        strtolower(optional($record->kategoriProduk)->nama_kategori) === 'jasa'
+                            ? 'Aman'
+                            : ($record->stok === 0
+                                ? 'Stok Habis'
+                                : ($record->stok <= $record->stok_minimal
+                                    ? 'Warning: Stok Minimal'
+                                    : 'Aman'))
                     ),
                 Tables\Columns\TextColumn::make('keterangan')
                     ->searchable(),
-                Tables\Columns\ImageColumn::make('gambar')
-                    ->disk('public')
-                    ->label('Gambar')
-                    ->circular(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->boolean(),
-                Tables\Columns\IconColumn::make('is_discounted')
-                    ->boolean(),
-                Tables\Columns\TextColumn::make('diskon')
-                    ->numeric()
-                    ->sortable(),
+                // Tables\Columns\IconColumn::make('is_discounted')
+                //     ->boolean(),
+                // Tables\Columns\TextColumn::make('diskon')
+                //     ->numeric()
+                //     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -216,6 +254,32 @@ class ProdukResource extends Resource
                     Tables\Actions\DeleteBulkAction::make(),
                     Tables\Actions\ForceDeleteBulkAction::make(),
                     Tables\Actions\RestoreBulkAction::make(),
+
+                    // ✅ Bulk Download Barcode
+                    Tables\Actions\BulkAction::make('download_barcode')
+                        ->label('Download Barcode')
+                        ->icon('heroicon-o-printer')
+                        ->action(function (Collection $records) {
+                            $produkTerpilih = $records->filter(fn ($produk) => !is_null($produk->barcode));
+
+                            if ($produkTerpilih->isEmpty()) {
+                                Notification::make()
+                                    ->title('Produk tidak mempunyai barcode.')
+                                    ->danger()
+                                    ->body('Silahkan generate barcode pada form edit atau masukkan barcode produk dengan barcode scanner.')
+                                    ->send();
+                                return;
+                            }
+
+                            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('exports.barcode-pdf', [
+                                'produks' => $produkTerpilih,
+                            ])->setPaper('a4');
+
+                            return response()->streamDownload(
+                                fn () => print($pdf->output()),
+                                'barcode-terpilih.pdf'
+                            );
+                        }),
                 ]),
             ]);
     }

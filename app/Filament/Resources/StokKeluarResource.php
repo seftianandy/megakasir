@@ -6,6 +6,7 @@ use App\Filament\Resources\StokKeluarResource\Pages;
 use App\Filament\Resources\StokKeluarResource\RelationManagers;
 use App\Filament\Clusters\Stok;
 use App\Models\StokKeluar;
+use App\Models\StokMasuk;
 use App\Models\Produk;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -14,6 +15,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Collection;
 
 class StokKeluarResource extends Resource
 {
@@ -35,6 +37,25 @@ class StokKeluarResource extends Resource
     {
         return $form
             ->schema([
+                Forms\Components\Select::make('stok_masuk_id') // sesuai field database
+                    ->label('Pilih Stok Masuk (Opsional)')
+                    ->relationship('stokMasuk', 'id') // pastikan kamu punya relasi `stokMasuk()` di model
+                    ->options(function () {
+                        return StokMasuk::orderByDesc('tanggal_masuk')
+                            ->get()
+                            ->mapWithKeys(function ($item) {
+                                $label = ($item->keterangan ?? 'Tanpa Keterangan')
+                                    . ' | Tgl: ' . $item->tanggal_masuk->format('d-m-Y')
+                                    . ' | Sisa: ' . $item->sisa_jumlah
+                                    . ' | Rp ' . number_format($item->harga_beli, 0);
+                                return [$item->id => $label];
+                            })
+                            ->toArray();
+                    })
+                    ->searchable()
+                    ->preload()
+                    ->helperText('Kosongkan untuk menggunakan FIFO otomatis (stok paling lama).')
+                    ->columnSpanFull(),
                 Forms\Components\Select::make('produk_id')
                     ->label('Produk')
                     ->relationship('produk', 'nama_produk')
@@ -91,6 +112,10 @@ class StokKeluarResource extends Resource
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('jumlah')
+                    ->numeric()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('harga_beli')
+                    ->label('Harga Berlaku @item')
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('tanggal_keluar')
@@ -154,8 +179,8 @@ class StokKeluarResource extends Resource
     {
         return [
             'index' => Pages\ListStokKeluars::route('/'),
-            'create' => Pages\CreateStokKeluar::route('/create'),
-            'edit' => Pages\EditStokKeluar::route('/{record}/edit'),
+            // 'create' => Pages\CreateStokKeluar::route('/create'),
+            // 'edit' => Pages\EditStokKeluar::route('/{record}/edit'),
         ];
     }
 }

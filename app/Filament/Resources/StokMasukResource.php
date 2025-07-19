@@ -41,6 +41,7 @@ class StokMasukResource extends Resource
                     ->searchable()
                     ->preload()
                     ->required()
+                    ->reactive()
                     // Tampilkan hasil pencarian
                     ->getSearchResultsUsing(function (string $search) {
                         $search = strtolower($search); // ubah input jadi lowercase
@@ -68,16 +69,22 @@ class StokMasukResource extends Resource
                     // Tampilkan saat memilih secara langsung
                     ->getOptionLabelFromRecordUsing(function (Produk $record) {
                         return "{$record->kode_produk} - {$record->barcode} - {$record->nama_produk}";
-                    }),
+                    })
+                    ->afterStateUpdated(fn ($state, callable $set, callable $get) => static::updateKeterangan($set, $get)),
                 Forms\Components\TextInput::make('jumlah')
                     ->minValue(1)
                     ->required()
-                    ->numeric(),
+                    ->numeric()
+                    ->reactive()
+                    ->afterStateUpdated(fn ($state, callable $set, callable $get) => static::updateKeterangan($set, $get)),
                 Forms\Components\DatePicker::make('tanggal_masuk')
                     ->default(now()->format('Y-m-d'))
-                    ->required(),
+                    ->required()
+                    ->reactive()
+                    ->afterStateUpdated(fn ($state, callable $set, callable $get) => static::updateKeterangan($set, $get)),
                 Forms\Components\TextInput::make('keterangan')
-                    ->maxLength(255),
+                    ->maxLength(255)
+                    ->helperText('Keterangan otomatis tergenerate dan bisa diubah sesuai kebutuhan.'),
             ]);
     }
 
@@ -89,6 +96,13 @@ class StokMasukResource extends Resource
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('jumlah')
+                    ->numeric()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('sisa_jumlah')
+                    ->numeric()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('harga_beli')
+                    ->label('Harga Berlaku @item')
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('tanggal_masuk')
@@ -113,7 +127,7 @@ class StokMasukResource extends Resource
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
+                // Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
                 Tables\Actions\ForceDeleteAction::make(),
                 Tables\Actions\RestoreAction::make(),
@@ -148,12 +162,30 @@ class StokMasukResource extends Resource
         ];
     }
 
+    protected static function updateKeterangan(callable $set, callable $get): void
+    {
+        $produkId = $get('produk_id');
+        $jumlah   = $get('jumlah');
+        $tanggal  = $get('tanggal_masuk');
+
+        if (!$produkId || !$jumlah || !$tanggal) return;
+
+        $produkNama = Produk::find($produkId)?->nama_produk;
+        if (!$produkNama) return;
+
+        $formattedDate = \Carbon\Carbon::parse($tanggal)->format('d/m/Y');
+        $kalimat = "Stok masuk {$produkNama} {$jumlah} item pada {$formattedDate}";
+
+        $set('keterangan', $kalimat);
+    }
+
+
     public static function getPages(): array
     {
         return [
             'index' => Pages\ListStokMasuks::route('/'),
-            'create' => Pages\CreateStokMasuk::route('/create'),
-            'edit' => Pages\EditStokMasuk::route('/{record}/edit'),
+            // 'create' => Pages\CreateStokMasuk::route('/create'),
+            // 'edit' => Pages\EditStokMasuk::route('/{record}/edit'),
         ];
     }
 }

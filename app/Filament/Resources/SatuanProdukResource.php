@@ -109,8 +109,8 @@ class SatuanProdukResource extends Resource
     {
         return [
             'index' => Pages\ListSatuanProduks::route('/'),
-            'create' => Pages\CreateSatuanProduk::route('/create'),
-            'edit' => Pages\EditSatuanProduk::route('/{record}/edit'),
+            // 'create' => Pages\CreateSatuanProduk::route('/create'),
+            // 'edit' => Pages\EditSatuanProduk::route('/{record}/edit'),
         ];
     }
 }

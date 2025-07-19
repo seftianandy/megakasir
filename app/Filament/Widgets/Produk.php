@@ -10,12 +10,31 @@ class Produk extends BaseWidget
     protected function getStats(): array
     {
         $totalProduk = \App\Models\Produk::count();
-        $stokDiAmbangBatasMinimal = \App\Models\Produk::whereColumn('stok', '<=', 'stok_minimal')->count();
-        $stokHabis = \App\Models\Produk::where('stok', '=', 0)->count();
+        $totalJasa = \App\Models\Produk::whereHas('kategoriProduk', function ($query) {
+                        $query->whereRaw('LOWER(nama_kategori) = ?', ['jasa']);
+                    })->count();
+        $stokDiAmbangBatasMinimal = \App\Models\Produk::whereColumn('stok', '<=', 'stok_minimal')
+                                ->where('stok', '>', 0) // Tambahan opsional: hindari stok 0 yang sudah dihitung di "stok habis"
+                                ->whereHas('kategoriProduk', function ($query) {
+                                    $query->whereRaw('LOWER(nama_kategori) != ?', ['jasa']);
+                                })
+                                ->count();
+        $stokHabis = \App\Models\Produk::where('stok', 0)
+                    ->whereHas('kategoriProduk', function ($query) {
+                        $query->whereRaw('LOWER(nama_kategori) != ?', ['jasa']);
+                    }) ->count();
 
         return [
             Stat::make('Total Produk', $totalProduk)
                 ->icon('fluentui-box-24-o')
+                ->description('Lihat semua data')
+                ->descriptionIcon('heroicon-m-arrow-right')
+                ->extraAttributes([
+                    'class' => 'cursor-pointer',
+                    'onclick' => "window.location.href='/admin/data-produk/produks'",
+                ]),
+            Stat::make('Total Produk Jasa', $totalJasa)
+                ->icon('fluentui-layer-diagonal-20')
                 ->description('Lihat semua data')
                 ->descriptionIcon('heroicon-m-arrow-right')
                 ->extraAttributes([

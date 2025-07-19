@@ -18,6 +18,11 @@ class Backup extends Page
 
     protected static ?int $navigationSort = 3;
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()->hasRole('superadmin');
+    }
+
     public function runBackup()
     {
         Artisan::call('backup:run');

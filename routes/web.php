@@ -2,6 +2,8 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\TransaksiController;
+use App\Http\Controllers\PrintTestController;
+use App\Models\Pelanggan;
 
 Route::get('/', function () {
     return redirect()->route('filament.admin.auth.login');

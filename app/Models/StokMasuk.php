@@ -15,8 +15,10 @@ class StokMasuk extends Model
     protected $fillable = [
         'produk_id',
         'jumlah',
+        'sisa_jumlah',
         'tanggal_masuk',
         'keterangan',
+        'harga_beli',
     ];
 
     protected $casts = [
@@ -34,41 +36,56 @@ class StokMasuk extends Model
 
             // Ambil harga beli dari produk
             $hargaBeli = $stokMasuk->produk->harga_beli;
+            $hargaBeliFormat = number_format($hargaBeli, 0, ',', '.');
 
             // Simpan catatan pengeluaran
             Pengeluaran::create([
                 'nama_pengeluaran' => 'Pembelian Stok: ' . $stokMasuk->produk->nama_produk,
                 'jumlah_pengeluaran' => $stokMasuk->jumlah * $hargaBeli,
                 'tanggal_pengeluaran' => $stokMasuk->tanggal_masuk,
-                'deskripsi' => 'Stok masuk otomatis, ID StokMasuk #' . $stokMasuk->id,
+                'deskripsi' => 'Stok masuk ' .$stokMasuk->jumlah. ' item @' .$hargaBeliFormat. ' . Stok masuk otomatis, ID StokMasuk #' . $stokMasuk->id,
                 'stok_masuk_id' => $stokMasuk->id,
             ]);
+
+            // Set sisa_jumlah tanpa memicu event updated()
+            $stokMasuk->forceFill([
+                'sisa_jumlah' => $stokMasuk->jumlah,
+                'harga_beli' => $hargaBeli
+            ])->saveQuietly();
         });
 
-        static::updated(function ($stokMasuk) {
-            // Ambil stok sebelumnya (harus enable "dirty" tracking)
-            $originalJumlah = $stokMasuk->getOriginal('jumlah');
-            $selisihStok = $stokMasuk->jumlah - $originalJumlah;
+        // static::updated(function ($stokMasuk) {
+        //     // Ambil stok sebelumnya (harus enable "dirty" tracking)
+        //     $originalJumlah = $stokMasuk->getOriginal('jumlah');
+        //     $selisihStok = $stokMasuk->jumlah - $originalJumlah;
 
-            if ($selisihStok !== 0) {
-                $stokMasuk->produk->increment('stok', $selisihStok);
-            }
+        //     $hargaBeli = $stokMasuk->produk->harga_beli;
+        //     $hargaBeliFormat = number_format($hargaBeli, 0, ',', '.');
 
-            // Update juga pengeluaran jika ada
-            $pengeluaran = $stokMasuk->pengeluaran;
-            if ($pengeluaran) {
-                $pengeluaran->update([
-                    'jumlah_pengeluaran' => $stokMasuk->jumlah * $stokMasuk->produk->harga_beli,
-                    'tanggal_pengeluaran' => $stokMasuk->tanggal_masuk,
-                    'deskripsi' => 'Diperbarui otomatis dari StokMasuk #' . $stokMasuk->id,
-                ]);
-            }
-        });
+        //     if ($selisihStok !== 0) {
+        //         $stokMasuk->produk->increment('stok', $selisihStok);
+        //     }
 
-        // Jika kamu ingin juga mengurangi stok saat record dihapus
-        static::deleted(function ($stokMasuk) {
-            $stokMasuk->produk->decrement('stok', $stokMasuk->jumlah);
-        });
+        //     // Update sisa_jumlah disamakan dengan jumlah terbaru
+        //     $stokMasuk->updateQuietly([
+        //         'sisa_jumlah' => $stokMasuk->jumlah,
+        //     ]);
+
+        //     // Update juga pengeluaran jika ada
+        //     $pengeluaran = $stokMasuk->pengeluaran;
+        //     if ($pengeluaran) {
+        //         $pengeluaran->update([
+        //             'jumlah_pengeluaran' => $stokMasuk->jumlah * $stokMasuk->produk->harga_beli,
+        //             'tanggal_pengeluaran' => $stokMasuk->tanggal_masuk,
+        //             'deskripsi' => 'Stok masuk ' .$stokMasuk->jumlah. ' item @' .$hargaBeliFormat. '. Diperbarui otomatis dari StokMasuk #' . $stokMasuk->id,
+        //         ]);
+        //     }
+        // });
+
+        // // Jika kamu ingin juga mengurangi stok saat record dihapus
+        // static::deleted(function ($stokMasuk) {
+        //     $stokMasuk->produk->decrement('stok', $stokMasuk->jumlah);
+        // });
     }
 
     public function produk()
@@ -78,5 +95,10 @@ class StokMasuk extends Model
     public function pengeluaran()
     {
         return $this->hasOne(Pengeluaran::class, 'stok_masuk_id');
+    }
+
+    public function transaksiFifoDetails()
+    {
+        return $this->hasMany(DetailTransaksiFifo::class, 'stok_masuk_id');
     }
 }

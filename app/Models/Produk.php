@@ -79,6 +79,11 @@ class Produk extends Model
         return $this->hasMany(DetailTransaksi::class, 'produk_id');
     }
 
+    public function stokPenyesuaians()
+    {
+        return $this->hasMany(StokPenyesuaian::class, 'produk_id');
+    }
+
     public function stokMasuk()
     {
         return $this->hasMany(StokMasuk::class, 'produk_id');

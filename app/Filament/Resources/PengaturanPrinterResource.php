@@ -73,6 +73,52 @@ class PengaturanPrinterResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\Action::make('testPrint')
+                    ->label('Test Print')
+                    ->icon('heroicon-m-printer')
+                    ->color('primary')
+                    ->requiresConfirmation()
+                    ->modalHeading('Test Print')
+                    ->modalSubheading('Yakin ingin melakukan test print pada printer ini?')
+                    ->modalButton('Ya, Cetak')
+                    ->action(function ($record) {
+                        try {
+                            // Langsung jalankan logic cetak
+                            $os = PHP_OS_FAMILY;
+
+                            if ($os === 'Windows') {
+                                $connector = new \Mike42\Escpos\PrintConnectors\WindowsPrintConnector($record->windows_print_connector);
+                                $printer = new \Mike42\Escpos\Printer($connector);
+                                $printer->text("Tes cetak langsung dari printer\n\n\n\n\n");
+                                $printer->cut();
+                                $printer->close();
+                            } elseif ($os === 'Linux') {
+                                $connector = new \Mike42\Escpos\PrintConnectors\FilePrintConnector($record->linux_print_connector);
+                                $printer = new \Mike42\Escpos\Printer($connector);
+                                $printer->text("Tes cetak langsung dari printer\n\n\n\n\n");
+                                $printer->cut();
+                                $printer->close();
+                            } elseif ($os === 'Darwin') {
+                                $printerName = $record->macos_print_connector;
+                                $timestamp = now()->format('Y-m-d H:i:s');
+                                exec("printf 'Tes cetak langsung dari printer - $timestamp\n\n\n\n\n\n\n\n' | lp -d $printerName -o raw");
+                            } else {
+                                throw new \Exception("Sistem operasi tidak dikenali: $os");
+                            }
+
+                            \Filament\Notifications\Notification::make()
+                                ->title('Cetak berhasil')
+                                ->success()
+                                ->send();
+
+                        } catch (\Exception $e) {
+                            \Filament\Notifications\Notification::make()
+                                ->title('Gagal mencetak')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    })
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -93,7 +139,7 @@ class PengaturanPrinterResource extends Resource
         return [
             'index' => Pages\ListPengaturanPrinters::route('/'),
             // 'create' => Pages\CreatePengaturanPrinter::route('/create'),
-            'edit' => Pages\EditPengaturanPrinter::route('/{record}/edit'),
+            // 'edit' => Pages\EditPengaturanPrinter::route('/{record}/edit'),
         ];
     }
 }

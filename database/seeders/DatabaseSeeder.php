@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             SatuanProdukJasaSeeder::class,
             PrinterSeeder::class,
             PengaturanTokoSeeder::class,
+            PelangganSeeder::class,
             // Tambahkan seeder lainnya sesuai kebutuhan
         ]);
     }

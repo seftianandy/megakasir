@@ -21,6 +21,11 @@ class UpdateAplikasi extends Page
     public string $osName;
     public string $updateLog = "";
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()->hasRole('superadmin');
+    }
+
     /**
      * Deteksi OS saat halaman dibuka.
      */

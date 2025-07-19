@@ -15,6 +15,8 @@ class MetodePembayaran extends Model
     protected $fillable = [
         'nama_metode',
         'keterangan',
+        'aktif',
+        'is_cash', // Menandakan apakah metode pembayaran ini adalah cash
     ];
 
     protected $casts = [
@@ -26,5 +28,10 @@ class MetodePembayaran extends Model
     public function transaksi()
     {
         return $this->hasMany(Transaksi::class, 'metode_pembayaran_id');
+    }
+
+    public function isCash()
+    {
+        return (bool) $this->is_cash; // pastikan boolean
     }
 }
