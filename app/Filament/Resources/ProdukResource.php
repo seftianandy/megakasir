@@ -15,11 +15,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Filament\Support\RawJs;
 use Filament\Forms\Get;
+use Filament\Forms\Set;
 use Illuminate\Support\HtmlString;
 use Pelmered\FilamentMoneyField\Forms\Components\MoneyInput;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Database\Eloquent\Collection;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Collection;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Str;
 
 class ProdukResource extends Resource
 {
@@ -45,26 +47,34 @@ class ProdukResource extends Resource
                     ->schema([
                         Forms\Components\Section::make('Data Produk')
                             ->schema([
+                                Forms\Components\TextInput::make('nama_produk')
+                                    ->required()
+                                    ->maxLength(255)
+                                    ->reactive()
+                                    ->debounce(500)
+                                    ->afterStateUpdated(function ($state, callable $set) {
+                                        if (!empty($state)) {
+                                            $set('kode_produk', ProdukResource::generateSkuFromName($state));
+                                        }
+                                    }),
                                 Forms\Components\TextInput::make('kode_produk')
-                                    ->label('Kode produk (SKU)')
-                                    ->placeholder('Opsional')
+                                    ->label('Kode / SKU')
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('barcode')
                                     ->maxLength(255)
-                                    ->placeholder('Generate barcode jika tidak ada')
                                     ->suffixAction(
-                                        Forms\Components\Actions\Action::make('generateBarcode')
-                                            ->icon('heroicon-m-sparkles')
-                                            ->color('warning')
-                                            ->tooltip('Generate Barcode Otomatis')
-                                            ->action(function (Forms\Set $set) {
-                                                $barcode = '999' . str_pad(random_int(1, 9999999999), 10, '0', STR_PAD_LEFT);
+                                        Forms\Components\Actions\Action::make('generate_barcode')
+                                            ->icon('heroicon-o-sparkles')
+                                            ->action(function (Set $set) {
+                                                $barcode = self::generateUniqueBarcode();
                                                 $set('barcode', $barcode);
+
+                                                Notification::make()
+                                                    ->title('Barcode berhasil di-generate!')
+                                                    ->success()
+                                                    ->send();
                                             })
                                     ),
-                                Forms\Components\TextInput::make('nama_produk')
-                                    ->required()
-                                    ->maxLength(255),
                                 Forms\Components\Select::make('kategori_produk_id')
                                     ->relationship('kategoriProduk', 'nama_kategori')
                                     ->searchable()
@@ -111,10 +121,10 @@ class ProdukResource extends Resource
                                     ->maxLength(15)
                                     ->required(),
                                 Forms\Components\FileUpload::make('gambar')
-                                    ->image() // hanya izinkan gambar
-                                    ->directory('produk') // disimpan di storage/app/public/produk
-                                    ->disk('public') // menggunakan disk 'public'
-                                    ->visibility('public') // agar bisa diakses publik
+                                    ->image()
+                                    ->directory('produk')
+                                    ->disk('public')
+                                    ->visibility('public')
                                     ->preserveFilenames(),
                                 Forms\Components\Toggle::make('is_active')
                                     ->default(true)
@@ -137,26 +147,20 @@ class ProdukResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->deferLoading()
             ->columns([
-                Tables\Columns\TextColumn::make('nama_produk')
-                    ->searchable(),
                 Tables\Columns\ImageColumn::make('gambar')
+                    ->disk('public')
                     ->label('Gambar')
                     ->circular()
-                    ->extraImgAttributes(['loading' => 'lazy'])
-                    ->getStateUsing(function ($record) {
-                        $gambar = $record->gambar;
-
-                        // Kalau tidak ada gambar, kembalikan URL default di public/images
-                        if (!$gambar || !Storage::disk('public')->exists($gambar)) {
-                            return asset('images/default-product.png');
-                        }
-
-                        // File ada di storage/app/public
-                        return asset('storage/' . ltrim($gambar, '/'));
-                    }),
-                Tables\Columns\TextColumn::make('stok')
-                    ->numeric()
+                    ->defaultImageUrl(asset('images/default-product.png')),
+                Tables\Columns\TextColumn::make('kode_produk')
+                    ->label('Kode / SKU')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('barcode')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('nama_produk')
+                    ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('harga_beli')
                     ->numeric()
@@ -164,16 +168,11 @@ class ProdukResource extends Resource
                 Tables\Columns\TextColumn::make('harga_jual')
                     ->numeric()
                     ->sortable(),
-                Tables\Columns\TextColumn::make('barcode')
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('kode_produk')
-                    ->label('Kode (SKU)')
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('kategoriProduk.nama_kategori')
-                    ->searchable()
-                    ->sortable(),
                 Tables\Columns\TextColumn::make('satuanProduk.nama_satuan')
                     ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('stok')
+                    ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('stok_minimal')
                     ->numeric()
@@ -182,36 +181,23 @@ class ProdukResource extends Resource
                     ->label('Status Stok')
                     ->badge()
                     ->colors([
-                        'success' => fn (Produk $record) =>
-                            strtolower(optional($record->kategoriProduk)->nama_kategori) === 'jasa' ||
-                            $record->stok > $record->stok_minimal,
-
-                        'warning' => fn (Produk $record) =>
-                            $record->stok > 0 && $record->stok <= $record->stok_minimal &&
-                            strtolower(optional($record->kategoriProduk)->nama_kategori) !== 'jasa',
-
-                        'danger' => fn (Produk $record) =>
-                            $record->stok === 0 &&
-                            strtolower(optional($record->kategoriProduk)->nama_kategori) !== 'jasa',
+                        'danger' => fn (Produk $record) => $record->stok === 0,
+                        'warning' => fn (Produk $record) => $record->stok > 0 && $record->stok <= $record->stok_minimal,
+                        'success' => fn (Produk $record) => $record->stok > $record->stok_minimal,
                     ])
                     ->getStateUsing(fn (Produk $record) =>
-                        strtolower(optional($record->kategoriProduk)->nama_kategori) === 'jasa'
-                            ? 'Aman'
-                            : ($record->stok === 0
-                                ? 'Stok Habis'
-                                : ($record->stok <= $record->stok_minimal
-                                    ? 'Warning: Stok Minimal'
-                                    : 'Aman'))
+                        $record->stok === 0 ? 'Stok Habis' :
+                        ($record->stok <= $record->stok_minimal ? 'Warning: Stok Minimal' : 'Aman')
                     ),
+                Tables\Columns\TextColumn::make('kategoriProduk.nama_kategori')
+                    ->searchable()
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('keterangan')
                     ->searchable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->boolean(),
-                // Tables\Columns\IconColumn::make('is_discounted')
-                //     ->boolean(),
-                // Tables\Columns\TextColumn::make('diskon')
-                //     ->numeric()
-                //     ->sortable(),
+                Tables\Columns\IconColumn::make('is_discounted')
+                    ->boolean(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -251,42 +237,203 @@ class ProdukResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
-                    Tables\Actions\ForceDeleteBulkAction::make(),
-                    Tables\Actions\RestoreBulkAction::make(),
-
-                    // ✅ Bulk Download Barcode
-                    Tables\Actions\BulkAction::make('download_barcode')
-                        ->label('Download Barcode')
-                        ->icon('heroicon-o-printer')
+                    Tables\Actions\BulkAction::make('generate_sku')
+                        ->label('Generate SKU')
+                        ->icon('heroicon-o-tag')
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->modalHeading('Generate SKU')
+                        ->modalDescription('Apakah Anda yakin ingin generate SKU untuk produk yang dipilih? Hanya produk yang belum memiliki SKU yang akan di-generate.')
+                        ->modalSubmitActionLabel('Ya, Generate')
                         ->action(function (Collection $records) {
-                            $produkTerpilih = $records->filter(fn ($produk) => !is_null($produk->barcode));
+                            // Filter produk yang sudah punya SKU
+                            $hasSku = $records->filter(fn($record) => !empty($record->kode_produk));
 
-                            if ($produkTerpilih->isEmpty()) {
+                            // Jika semua produk sudah punya SKU atau hanya 1 produk yang sudah punya SKU
+                            if ($hasSku->count() === $records->count() || ($records->count() === 1 && $hasSku->count() === 1)) {
                                 Notification::make()
-                                    ->title('Produk tidak mempunyai barcode.')
+                                    ->title('Gagal Generate SKU!')
+                                    ->body('Semua produk yang dipilih sudah memiliki kode SKU. Proses dibatalkan.')
                                     ->danger()
-                                    ->body('Silahkan generate barcode pada form edit atau masukkan barcode produk dengan barcode scanner.')
                                     ->send();
                                 return;
                             }
 
-                            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('exports.barcode-pdf', [
-                                'produks' => $produkTerpilih,
-                            ])->setPaper('a4');
+                            // Generate SKU untuk produk yang belum punya
+                            $count = 0;
+                            foreach ($records as $record) {
+                                if (empty($record->kode_produk) && !empty($record->nama_produk)) {
+                                    $record->update([
+                                        'kode_produk' => self::generateSkuFromName($record->nama_produk),
+                                    ]);
+                                    $count++;
+                                }
+                            }
 
-                            return response()->streamDownload(
-                                fn () => print($pdf->output()),
-                                'barcode-terpilih.pdf'
-                            );
-                        }),
+                            Notification::make()
+                                ->title('Berhasil Generate SKU!')
+                                ->body("$count produk berhasil di-generate kode SKU-nya.")
+                                ->success()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    Tables\Actions\BulkAction::make('generate_barcode')
+                        ->label('Generate Barcode')
+                        ->icon('heroicon-o-qr-code')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Generate Barcode')
+                        ->modalDescription('Apakah Anda yakin ingin generate barcode untuk produk yang dipilih? Hanya produk yang belum memiliki barcode yang akan di-generate.')
+                        ->modalSubmitActionLabel('Ya, Generate')
+                        ->action(function (Collection $records) {
+                            // Cek produk yang sudah memiliki barcode
+                            $hasBarcode = $records->filter(fn($record) => !empty($record->barcode));
+
+                            if ($hasBarcode->count() > 0) {
+                                Notification::make()
+                                    ->title('Gagal Generate Barcode!')
+                                    ->body('Terdapat ' . $hasBarcode->count() . ' produk yang sudah memiliki barcode. Proses dibatalkan.')
+                                    ->danger()
+                                    ->send();
+                                return;
+                            }
+
+                            // Generate barcode untuk produk yang belum memiliki
+                            $count = 0;
+                            foreach ($records as $record) {
+                                $record->update([
+                                    'barcode' => self::generateUniqueBarcode()
+                                ]);
+                                $count++;
+                            }
+
+                            Notification::make()
+                                ->title('Berhasil generate barcode!')
+                                ->body("$count produk berhasil di-generate barcodenya.")
+                                ->success()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    Tables\Actions\BulkAction::make('print_barcode')
+                        ->label('Cetak Barcode')
+                        ->icon('heroicon-o-printer')
+                        ->color('primary')
+                        ->requiresConfirmation()
+                        ->modalHeading('Cetak Barcode')
+                        ->modalDescription('Apakah Anda yakin ingin mencetak barcode untuk produk yang dipilih?')
+                        ->modalSubmitActionLabel('Ya, Cetak')
+                        ->action(function (Collection $records) {
+                            // Cek produk yang tidak memiliki barcode
+                            $withoutBarcode = $records->filter(fn($record) => empty($record->barcode));
+
+                            if ($withoutBarcode->count() > 0) {
+                                $productNames = $withoutBarcode->pluck('nama_produk')->take(5)->implode(', ');
+                                $remaining = $withoutBarcode->count() > 5 ? ' dan ' . ($withoutBarcode->count() - 5) . ' produk lainnya' : '';
+
+                                Notification::make()
+                                    ->title('Tidak Bisa Mencetak Barcode!')
+                                    ->body('Terdapat ' . $withoutBarcode->count() . ' produk yang tidak memiliki barcode: ' . $productNames . $remaining . '. Silakan masukkan barcode produk atau gunakan fitur Generate Barcode terlebih dahulu.')
+                                    ->danger()
+                                    ->persistent()
+                                    ->send();
+                                return;
+                            }
+
+                            return self::printBarcodes($records);
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\ForceDeleteBulkAction::make(),
+                    Tables\Actions\RestoreBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * Generate unique 13-digit barcode
+     */
+    public static function generateUniqueBarcode(): string
+    {
+        do {
+            // Generate 13 digit random number
+            $barcode = '';
+            for ($i = 0; $i < 13; $i++) {
+                $barcode .= random_int(0, 9);
+            }
+
+            // Check if barcode already exists
+            $exists = Produk::where('barcode', $barcode)->exists();
+        } while ($exists);
+
+        return $barcode;
+    }
+
+    /**
+     * Print barcodes to PDF
+     */
+    public static function printBarcodes(Collection $products)
+    {
+        // Filter hanya produk yang memiliki barcode
+        $productsWithBarcode = $products->filter(function($product) {
+            return !empty($product->barcode);
+        });
+
+        // Jika tidak ada produk dengan barcode
+        if ($productsWithBarcode->count() === 0) {
+            Notification::make()
+                ->title('Tidak Ada Barcode')
+                ->body('Tidak ada produk dengan barcode yang bisa dicetak.')
+                ->warning()
+                ->send();
+            return null;
+        }
+
+        $pdf = Pdf::loadView('pdf.barcode', [
+            'products' => $productsWithBarcode
+        ]);
+
+        $pdf->setPaper('a4', 'portrait');
+
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf->output();
+        }, 'barcode-' . now()->format('YmdHis') . '.pdf');
+    }
+
+    /**
+     * Generate SKU berdasarkan nama produk
+     */
+    public static function generateSkuFromName(string $namaProduk): string
+    {
+        // Ambil kata pertama dari nama produk
+        $words = explode(' ', trim($namaProduk));
+        $firstWord = ucfirst($words[0]); // "Detergen"
+
+        // Tambahkan prefix + kata pertama + random unik
+        do {
+            $sku = 'PRD-' . $firstWord . '-' . strtoupper(Str::random(5));
+
+            $exists = Produk::where('kode_produk', $sku)->exists();
+        } while ($exists);
+
+        return $sku;
+    }
+
+    public static function mutateFormDataBeforeCreate(array $data): array
+    {
+        if (empty($data['kode_produk']) && !empty($data['nama_produk'])) {
+            $data['kode_produk'] = self::generateSkuFromName($data['nama_produk']);
+        }
+
+        return $data;
     }
 
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
+            ->with([
+                'kategoriProduk',
+                'satuanProduk',
+            ])
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
             ]);

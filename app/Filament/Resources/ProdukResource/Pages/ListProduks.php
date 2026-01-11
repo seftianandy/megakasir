@@ -5,11 +5,7 @@ namespace App\Filament\Resources\ProdukResource\Pages;
 use App\Filament\Resources\ProdukResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
-use App\Filament\Widgets\DetailProduk;
-use Filament\Pages\Actions\Action;
-use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Produk;
-use Illuminate\Support\Facades\View;
 
 class ListProduks extends ListRecords
 {
@@ -18,24 +14,32 @@ class ListProduks extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('download_barcode')
-                ->label('Download Semua Barcode')
+            Actions\Action::make('print_all_barcode')
+                ->label('Cetak Semua Barcode')
                 ->icon('heroicon-o-printer')
                 ->color('gray')
+                ->requiresConfirmation()
+                ->modalHeading('Cetak Semua Barcode')
+                ->modalDescription('Apakah Anda yakin ingin mencetak barcode untuk semua produk yang memiliki barcode?')
+                ->modalSubmitActionLabel('Ya, Cetak Semua')
                 ->action(function () {
-                    $produks = Produk::whereNotNull('barcode')->get();
+                    // Ambil hanya produk yang memiliki barcode
+                    $products = Produk::whereNotNull('barcode')
+                        ->where('barcode', '!=', '')
+                        ->get();
 
-                    $pdf = Pdf::loadView('exports.barcode-pdf', [
-                        'produks' => $produks,
-                    ])->setPaper('a4');
+                    if ($products->count() === 0) {
+                        \Filament\Notifications\Notification::make()
+                            ->title('Tidak Ada Barcode')
+                            ->body('Tidak ada produk dengan barcode yang bisa dicetak.')
+                            ->warning()
+                            ->send();
+                        return;
+                    }
 
-                    return response()->streamDownload(
-                        fn () => print($pdf->output()),
-                        'barcode-produk.pdf'
-                    );
+                    return ProdukResource::printBarcodes($products);
                 }),
-            Actions\CreateAction::make()
-                ->label('Tambah Produk Baru'),
+            Actions\CreateAction::make(),
         ];
     }
 
