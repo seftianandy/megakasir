@@ -28,7 +28,7 @@ class DetailProdukWidget extends BaseWidget
                 ->description('Total Produk')
                 ->descriptionIcon('fluentui-box-24-o', IconPosition::Before),
             Stat::make('', $stokDiAmbangBatasMinimal)
-                ->description('Stok Di Ambang Batas Minimal')
+                ->description('Stok Di Batas Minimal')
                 ->descriptionIcon('fluentui-text-bullet-list-square-warning-24-o', IconPosition::Before)
                 ->color('warning'),
             Stat::make('', $stokHabis)
