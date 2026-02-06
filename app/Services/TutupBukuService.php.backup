@@ -1,0 +1,382 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Akun;
+use App\Models\JurnalUmum;
+use App\Models\TutupBuku;
+use App\Models\JurnalDetail;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Carbon\Carbon;
+
+class TutupBukuService
+{
+    /**
+     * Proses tutup buku bulanan
+     */
+    public function tutupBulanan(
+        string $periode,
+        string $tanggalAwal,
+        string $tanggalAkhir,
+        int $userId,
+        ?string $catatan = null
+    ): TutupBuku {
+        return DB::transaction(function () use ($periode, $tanggalAwal, $tanggalAkhir, $userId, $catatan) {
+
+            // Validasi periode sudah pernah ditutup
+            if (TutupBuku::isPeriodeClosed($periode)) {
+                throw new \Exception("Periode {$periode} sudah pernah ditutup buku!");
+            }
+
+            Log::info("Memulai tutup buku periode: {$periode}");
+
+            // =============================
+            // 1️⃣ HITUNG SALDO AKUN
+            // =============================
+            $penjualan = $this->saldoAkun('4', $tanggalAwal, $tanggalAkhir, 'kredit'); // Pendapatan
+            $hpp = $this->saldoAkun('5-1', $tanggalAwal, $tanggalAkhir, 'debit'); // HPP (Beban Pokok)
+            $bebanOperasional = $this->saldoAkun('5-2', $tanggalAwal, $tanggalAkhir, 'debit'); // Beban Operasional
+            $bebanLainnya = $this->saldoAkun('5-3', $tanggalAwal, $tanggalAkhir, 'debit'); // Beban Lain-lain
+            $pendapatanLain = $this->saldoAkun('4-2', $tanggalAwal, $tanggalAkhir, 'kredit'); // Pendapatan Lain
+
+            // Hitung laba
+            $labaKotor = $penjualan - $hpp;
+            $labaBersih = $labaKotor + $pendapatanLain - $bebanOperasional - $bebanLainnya;
+
+            Log::info("Hasil perhitungan tutup buku", [
+                'penjualan' => $penjualan,
+                'hpp' => $hpp,
+                'laba_kotor' => $labaKotor,
+                'beban_operasional' => $bebanOperasional,
+                'beban_lainnya' => $bebanLainnya,
+                'pendapatan_lain' => $pendapatanLain,
+                'laba_bersih' => $labaBersih,
+            ]);
+
+            // =============================
+            // 2️⃣ BUAT JURNAL PENUTUP
+            // =============================
+            $jurnal = $this->buatJurnalPenutup(
+                $tanggalAkhir,
+                $periode,
+                $penjualan,
+                $hpp,
+                $bebanOperasional,
+                $bebanLainnya,
+                $pendapatanLain,
+                $labaBersih
+            );
+
+            // =============================
+            // 3️⃣ SIMPAN RIWAYAT TUTUP BUKU
+            // =============================
+            $tutupBuku = TutupBuku::create([
+                'periode' => $periode,
+                'tanggal_awal' => $tanggalAwal,
+                'tanggal_akhir' => $tanggalAkhir,
+                'total_penjualan' => $penjualan,
+                'total_hpp' => $hpp,
+                'total_beban_operasional' => $bebanOperasional,
+                'total_beban_lainnya' => $bebanLainnya,
+                'total_pendapatan_lain' => $pendapatanLain,
+                'laba_kotor' => $labaKotor,
+                'laba_bersih' => $labaBersih,
+                'jurnal_umum_id' => $jurnal->id,
+                'user_id' => $userId,
+                'status' => 'final',
+                'catatan' => $catatan,
+            ]);
+
+            Log::info("Tutup buku berhasil", ['tutup_buku_id' => $tutupBuku->id]);
+
+            return $tutupBuku;
+        });
+    }
+
+    /**
+     * Buat jurnal penutup
+     */
+    protected function buatJurnalPenutup(
+        string $tanggal,
+        string $periode,
+        float $penjualan,
+        float $hpp,
+        float $bebanOperasional,
+        float $bebanLainnya,
+        float $pendapatanLain,
+        float $labaBersih
+    ): JurnalUmum {
+        $jurnal = JurnalUmum::create([
+            'tanggal' => $tanggal,
+            'keterangan' => "Jurnal Penutup Periode {$periode}",
+            'ref_type' => 'tutup_buku',
+            'ref_id' => null, // Akan diupdate nanti jika perlu
+        ]);
+
+        $details = [];
+
+        // 1. Tutup Pendapatan (Penjualan)
+        if ($penjualan > 0) {
+            $akunPendapatan = $this->findAkunByPrefix('4'); // Pendapatan
+            $akunIkhtisarLR = $this->getAkunIkhtisarLabaRugi(); // 3-9 atau sesuai COA
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunPendapatan->id,
+                'debit' => $penjualan,
+                'kredit' => 0,
+                'keterangan' => 'Penutupan akun pendapatan',
+            ];
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunIkhtisarLR->id,
+                'debit' => 0,
+                'kredit' => $penjualan,
+                'keterangan' => 'Penutupan akun pendapatan',
+            ];
+        }
+
+        // 2. Tutup HPP
+        if ($hpp > 0) {
+            $akunHPP = $this->findAkunByPrefix('5-1'); // HPP
+            $akunIkhtisarLR = $this->getAkunIkhtisarLabaRugi();
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunIkhtisarLR->id,
+                'debit' => $hpp,
+                'kredit' => 0,
+                'keterangan' => 'Penutupan HPP',
+            ];
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunHPP->id,
+                'debit' => 0,
+                'kredit' => $hpp,
+                'keterangan' => 'Penutupan HPP',
+            ];
+        }
+
+        // 3. Tutup Beban Operasional
+        if ($bebanOperasional > 0) {
+            $akunBeban = $this->findAkunByPrefix('5-2');
+            $akunIkhtisarLR = $this->getAkunIkhtisarLabaRugi();
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunIkhtisarLR->id,
+                'debit' => $bebanOperasional,
+                'kredit' => 0,
+                'keterangan' => 'Penutupan beban operasional',
+            ];
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunBeban->id,
+                'debit' => 0,
+                'kredit' => $bebanOperasional,
+                'keterangan' => 'Penutupan beban operasional',
+            ];
+        }
+
+        // 4. Tutup Beban Lainnya
+        if ($bebanLainnya > 0) {
+            $akunBebanLain = $this->findAkunByPrefix('5-3');
+            $akunIkhtisarLR = $this->getAkunIkhtisarLabaRugi();
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunIkhtisarLR->id,
+                'debit' => $bebanLainnya,
+                'kredit' => 0,
+                'keterangan' => 'Penutupan beban lainnya',
+            ];
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunBebanLain->id,
+                'debit' => 0,
+                'kredit' => $bebanLainnya,
+                'keterangan' => 'Penutupan beban lainnya',
+            ];
+        }
+
+        // 5. Tutup Pendapatan Lain
+        if ($pendapatanLain > 0) {
+            $akunPendapatanLain = $this->findAkunByPrefix('4-2');
+            $akunIkhtisarLR = $this->getAkunIkhtisarLabaRugi();
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunPendapatanLain->id,
+                'debit' => $pendapatanLain,
+                'kredit' => 0,
+                'keterangan' => 'Penutupan pendapatan lain',
+            ];
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunIkhtisarLR->id,
+                'debit' => 0,
+                'kredit' => $pendapatanLain,
+                'keterangan' => 'Penutupan pendapatan lain',
+            ];
+        }
+
+        // 6. Transfer Laba/Rugi ke Modal
+        $akunIkhtisarLR = $this->getAkunIkhtisarLabaRugi();
+        $akunModal = $this->getAkunModal(); // 3-1 (Modal) atau Laba Ditahan
+
+        if ($labaBersih > 0) {
+            // Jika LABA
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunIkhtisarLR->id,
+                'debit' => $labaBersih,
+                'kredit' => 0,
+                'keterangan' => 'Transfer laba bersih ke modal',
+            ];
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunModal->id,
+                'debit' => 0,
+                'kredit' => $labaBersih,
+                'keterangan' => 'Transfer laba bersih ke modal',
+            ];
+        } elseif ($labaBersih < 0) {
+            // Jika RUGI
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunModal->id,
+                'debit' => abs($labaBersih),
+                'kredit' => 0,
+                'keterangan' => 'Transfer rugi bersih dari modal',
+            ];
+
+            $details[] = [
+                'jurnal_umum_id' => $jurnal->id,
+                'akun_id' => $akunIkhtisarLR->id,
+                'debit' => 0,
+                'kredit' => abs($labaBersih),
+                'keterangan' => 'Transfer rugi bersih dari modal',
+            ];
+        }
+
+        // Bulk insert details
+        if (!empty($details)) {
+            JurnalDetail::insert($details);
+        }
+
+        return $jurnal;
+    }
+
+    /**
+     * Hitung saldo akun berdasarkan prefix kode
+     */
+    protected function saldoAkun(
+        string $kodePrefix,
+        string $awal,
+        string $akhir,
+        string $normalBalance = 'debit'
+    ): float {
+        $query = DB::table('jurnal_details as jd')
+            ->join('jurnal_umums as ju', 'ju.id', '=', 'jd.jurnal_umum_id')
+            ->join('akuns as a', 'a.id', '=', 'jd.akun_id')
+            ->where('a.kode', 'like', $kodePrefix . '%')
+            ->whereBetween('ju.tanggal', [$awal, $akhir])
+            // Exclude jurnal tutup buku sebelumnya
+            ->where('ju.ref_type', '!=', 'tutup_buku');
+
+        if ($normalBalance === 'debit') {
+            // Untuk akun debit (beban/biaya), debit menambah
+            return $query->sum(DB::raw('jd.debit - jd.kredit'));
+        } else {
+            // Untuk akun kredit (pendapatan), kredit menambah
+            return $query->sum(DB::raw('jd.kredit - jd.debit'));
+        }
+    }
+
+    /**
+     * Find akun by prefix (untuk handle multiple akun dengan prefix sama)
+     */
+    protected function findAkunByPrefix(string $prefix): Akun
+    {
+        return Akun::where('kode', 'like', $prefix . '%')
+            ->orderBy('kode')
+            ->firstOrFail();
+    }
+
+    /**
+     * Get akun Ikhtisar Laba Rugi (biasanya 3-9)
+     */
+    protected function getAkunIkhtisarLabaRugi(): Akun
+    {
+        return Akun::where('kode', 'like', '3-9%')
+            ->orWhere('nama', 'like', '%ikhtisar%laba%rugi%')
+            ->firstOrFail();
+    }
+
+    /**
+     * Get akun Modal atau Laba Ditahan
+     */
+    protected function getAkunModal(): Akun
+    {
+        // Cari akun Laba Ditahan terlebih dahulu
+        $akun = Akun::where('nama', 'like', '%laba%ditahan%')
+            ->orWhere('kode', 'like', '3-2%')
+            ->first();
+
+        // Jika tidak ada, gunakan Modal
+        if (!$akun) {
+            $akun = Akun::where('kode', 'like', '3-1%')
+                ->orWhere('nama', 'like', '%modal%')
+                ->firstOrFail();
+        }
+
+        return $akun;
+    }
+
+    /**
+     * Validasi apakah ada transaksi di periode yang akan ditutup
+     */
+    public function validatePeriode(string $tanggalAwal, string $tanggalAkhir): bool
+    {
+        $count = DB::table('jurnal_umums')
+            ->whereBetween('tanggal', [$tanggalAwal, $tanggalAkhir])
+            ->where('ref_type', '!=', 'tutup_buku')
+            ->count();
+
+        return $count > 0;
+    }
+
+    /**
+     * Get summary untuk preview sebelum tutup buku
+     */
+    public function getPreview(string $tanggalAwal, string $tanggalAkhir): array
+    {
+        $penjualan = $this->saldoAkun('4', $tanggalAwal, $tanggalAkhir, 'kredit');
+        $hpp = $this->saldoAkun('5-1', $tanggalAwal, $tanggalAkhir, 'debit');
+        $bebanOperasional = $this->saldoAkun('5-2', $tanggalAwal, $tanggalAkhir, 'debit');
+        $bebanLainnya = $this->saldoAkun('5-3', $tanggalAwal, $tanggalAkhir, 'debit');
+        $pendapatanLain = $this->saldoAkun('4-2', $tanggalAwal, $tanggalAkhir, 'kredit');
+
+        $labaKotor = $penjualan - $hpp;
+        $labaBersih = $labaKotor + $pendapatanLain - $bebanOperasional - $bebanLainnya;
+
+        return [
+            'total_penjualan' => $penjualan,
+            'total_hpp' => $hpp,
+            'laba_kotor' => $labaKotor,
+            'total_beban_operasional' => $bebanOperasional,
+            'total_beban_lainnya' => $bebanLainnya,
+            'total_pendapatan_lain' => $pendapatanLain,
+            'laba_bersih' => $labaBersih,
+            'margin_laba_kotor' => $penjualan > 0 ? ($labaKotor / $penjualan) * 100 : 0,
+            'margin_laba_bersih' => $penjualan > 0 ? ($labaBersih / $penjualan) * 100 : 0,
+        ];
+    }
+}

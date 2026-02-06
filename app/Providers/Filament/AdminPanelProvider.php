@@ -20,7 +20,8 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Filament\Facades\Filament;
-use Filament\Support\Enums\MaxWidth;
+use Swis\Filament\Backgrounds\FilamentBackgroundsPlugin;
+use Swis\Filament\Backgrounds\ImageProviders\MyImages;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -33,6 +34,11 @@ class AdminPanelProvider extends PanelProvider
             ->login()
             ->colors([
                 'primary' => '#187FBA',
+                'danger' => Color::Red,
+                'gray' => Color::Zinc,
+                'info' => Color::Blue,
+                'success' => Color::Green,
+                'warning' => Color::Amber,
             ])
             ->topNavigation()
             ->spa()
@@ -46,15 +52,25 @@ class AdminPanelProvider extends PanelProvider
             ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
             ->renderHook('panels::body.end', fn () => view('filament.components.admin-footer'))
             ->pages([
-                Pages\Dashboard::class,
+                // Pages\Dashboard::class,
+                \App\Filament\Pages\Dashboard::class,
             ])
             // ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
-                \App\Filament\Widgets\Produk::class,
-                \App\Filament\Widgets\TransaksiWidget::class,
-                \App\Filament\Widgets\ChartTransaksiPenjualanWidget::class,
-                \App\Filament\Widgets\ChartTransaksiPengeluaranWidget::class,
+                // 1️⃣ Ringkasan inti bisnis (WAJIB)
+                \App\Filament\Widgets\RingkasanBisnisWidget::class,
 
+                // 2️⃣ Arus kas bersih
+                \App\Filament\Widgets\ArusKasWidget::class,
+
+                // 3️⃣ Persediaan FIFO (aset / neraca)
+                \App\Filament\Widgets\PersediaanWidget::class,
+
+                // 4️⃣ Grafik penjualan vs HPP FIFO
+                \App\Filament\Widgets\GrafikPenjualanVsHppWidget::class,
+
+                // 5️⃣ Grafik laba kotor harian
+                \App\Filament\Widgets\GrafikLabaHarianWidget::class,
             ])
             ->middleware([
                 EncryptCookies::class,
@@ -68,7 +84,28 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->plugins([
-                FilamentShieldPlugin::make(),
+                FilamentShieldPlugin::make()
+                    ->gridColumns([
+                        'default' => 1,
+                        'sm' => 2,
+                        'lg' => 3
+                    ])
+                    ->sectionColumnSpan(1)
+                    ->checkboxListColumns([
+                        'default' => 1,
+                        'sm' => 2,
+                        'lg' => 4,
+                    ])
+                    ->resourceCheckboxListColumns([
+                        'default' => 1,
+                        'sm' => 2,
+                    ]),
+                FilamentBackgroundsPlugin::make()
+                    ->showAttribution(false)
+                    ->imageProvider(
+                        MyImages::make()
+                            ->directory('images/backgrounds')
+                    ),
             ])
             ->authMiddleware([
                 Authenticate::class,

@@ -22,6 +22,13 @@ use Filament\Notifications\Notification;
 use Illuminate\Support\Collection;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
+use Filament\Support\Enums\Alignment;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\ProdukExport;
+use App\Exports\ProdukExportWithReference;
+use App\Imports\ProdukImport;
+use Filament\Forms\Components\FileUpload;
 
 class ProdukResource extends Resource
 {
@@ -34,6 +41,8 @@ class ProdukResource extends Resource
     protected static ?string $pluralModelLabel = 'Produk';
 
     protected static ?string $label = 'Produk';
+
+    protected static ?string $slug = 'produk';
 
     protected static ?string $cluster = DataProduk::class;
 
@@ -93,16 +102,17 @@ class ProdukResource extends Resource
                                 Forms\Components\TextInput::make('stok_minimal')
                                     ->numeric()
                                     ->default(0)
+                                    ->helperText('Jika produk memiliki harga eceran, gunakan stok minimal dalam satuan eceran.')
                                     ->maxLength(10),
                                 Forms\Components\TextInput::make('stok')
                                     ->label('Stok')
                                     ->numeric()
                                     ->readOnly()
-                                    ->helperText(new HtmlString('Catatan:<br/><li>Stok tidak bisa diisi di halaman produk. <strong>Pengisian stok melalui mutasi stok</strong> dan stok pada produk akan otomatis terupdate.</li><li>Stok untuk produk dengan kategori <strong>Jasa</strong> akan selalu 0.</li>'))
+                                    ->helperText(new HtmlString('Catatan:<br/><li style="margin-left: 20px;">Stok tidak bisa diisi di halaman produk. <strong>Pengisian stok melalui mutasi stok</strong> dan stok pada produk akan otomatis terupdate.</li><li style="margin-left: 20px;">Stok untuk produk dengan kategori <strong>Jasa</strong> akan selalu 0.</li>'))
                                     ->default(0),
                                 Forms\Components\TextInput::make('keterangan')
                                     ->maxLength(255),
-                        ])
+                            ])
                     ]),
 
                 Forms\Components\Group::make()
@@ -110,36 +120,44 @@ class ProdukResource extends Resource
                         Forms\Components\Section::make('Data Produk')
                             ->schema([
                                 Forms\Components\TextInput::make('harga_beli')
+                                    ->label('Harga Beli (modal)')
                                     ->prefix('Rp ')
-                                    ->currencyMask(thousandSeparator: ',',decimalSeparator: '.',precision: 0)
+                                    ->currencyMask(thousandSeparator: ',', decimalSeparator: '.', precision: 0)
                                     ->maxLength(15)
-                                    ->helperText(new HtmlString('Catatan:<br/><li>Untuk harga beli produk dengan kategori <strong>Jasa</strong> masukkan 0.</li>'))
+                                    ->helperText(new HtmlString('Catatan:<br/><li style="margin-left: 20px;">Untuk harga beli produk dengan kategori <strong>Jasa</strong> masukkan 0.</li>'))
                                     ->required(),
                                 Forms\Components\TextInput::make('harga_jual')
                                     ->prefix('Rp ')
-                                    ->currencyMask(thousandSeparator: ',',decimalSeparator: '.',precision: 0)
+                                    ->currencyMask(thousandSeparator: ',', decimalSeparator: '.', precision: 0)
                                     ->maxLength(15)
                                     ->required(),
                                 Forms\Components\FileUpload::make('gambar')
-                                    ->image()
-                                    ->directory('produk')
-                                    ->disk('public')
-                                    ->visibility('public')
+                                    ->image() // hanya izinkan gambar
+                                    ->directory('produk') // disimpan di storage/app/public/produk
+                                    ->disk('public') // menggunakan disk 'public'
+                                    ->visibility('public') // agar bisa diakses publik
                                     ->preserveFilenames(),
                                 Forms\Components\Toggle::make('is_active')
                                     ->default(true)
                                     ->required(),
-                                Forms\Components\Toggle::make('is_discounted')
-                                    ->disabled()
-                                    ->reactive(),
-                                Forms\Components\TextInput::make('diskon')
-                                    ->prefix('Rp ')
-                                    ->currencyMask(thousandSeparator: ',',decimalSeparator: '.',precision: 0)
-                                    ->maxLength(15)
-                                    ->required(fn (Get $get) => $get('is_discounted') === true)
-                                    ->visible(fn (Get $get) => $get('is_discounted') === true)
-                                    ->required(),
-                        ])
+                                Forms\Components\Toggle::make('allow_kode_diskon')
+                                    ->label('Izinkan Kode Diskon')
+                                    ->default(true)
+                                    ->helperText('Apakah produk ini bisa menggunakan kode diskon voucher?')
+                                    ->columnSpanFull(),
+
+                                Forms\Components\Placeholder::make('info_diskon')
+                                    ->label('Informasi Diskon Tambahan')
+                                    ->content(fn($record) => new HtmlString(
+                                        '<div class="text-sm space-y-1">' .
+                                            '<p>• Diskon Kuantitas: ' . ($record?->has_diskon_kuantitas ? '<strong class="text-green-600">Aktif</strong>' : '<span class="text-gray-500">Tidak Aktif</span>') . '</p>' .
+                                            '<p>• Harga Eceran: ' . ($record?->has_harga_eceran ? '<strong class="text-green-600">Aktif</strong>' : '<span class="text-gray-500">Tidak Aktif</span>') . '</p>' .
+                                            '<p class="text-xs text-gray-500 mt-2">Atur diskon di tab "Diskon Kuantitas" dan "Harga Eceran" setelah menyimpan produk.</p>' .
+                                            '</div>'
+                                    ))
+                                    ->hidden(fn($record) => $record === null)
+                                    ->columnSpanFull(),
+                            ])
                     ]),
             ]);
     }
@@ -148,7 +166,38 @@ class ProdukResource extends Resource
     {
         return $table
             ->deferLoading()
+            ->modifyQueryUsing(fn($query) => $query->with([
+                'hargaEceran.satuanPaket',
+                'hargaEceran.satuanEceran',
+                'satuanProduk',
+                'kategoriProduk'
+            ]))
             ->columns([
+                Tables\Columns\IconColumn::make('status_stok')
+                    ->label('Status Stok')
+                    ->alignment(Alignment::Center)
+                    ->getStateUsing(fn(Produk $record): string => match (true) {
+                        strtolower(optional($record->kategoriProduk)->nama_kategori) === 'jasa' || $record->stok > $record->stok_minimal
+                        => 'aman',
+                        $record->stok > 0 && $record->stok <= $record->stok_minimal
+                        => 'minimal',
+                        default => 'habis',
+                    })
+                    ->icon(fn(string $state): string => match ($state) {
+                        'aman' => 'heroicon-s-check-circle',
+                        'minimal' => 'heroicon-s-exclamation-triangle',
+                        'habis' => 'heroicon-s-x-circle',
+                    })
+                    ->color(fn(string $state): string => match ($state) {
+                        'aman' => 'success',
+                        'minimal' => 'warning',
+                        'habis' => 'danger',
+                    })
+                    ->tooltip(fn(string $state): string => match ($state) {
+                        'aman' => 'Aman',
+                        'minimal' => 'Stok Menipis',
+                        'habis' => 'Stok Habis',
+                    }),
                 Tables\Columns\ImageColumn::make('gambar')
                     ->disk('public')
                     ->label('Gambar')
@@ -163,41 +212,121 @@ class ProdukResource extends Resource
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('harga_beli')
+                    ->label('Harga Beli (modal)')
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('harga_jual')
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('satuanProduk.nama_satuan')
+                    ->label('Satuan')
                     ->searchable()
                     ->sortable(),
+
+                // ========================================
+                // KOLOM STOK YANG LEBIH DETAIL
+                // ========================================
                 Tables\Columns\TextColumn::make('stok')
+                    ->label('Stok')
                     ->numeric()
-                    ->sortable(),
+                    ->sortable()
+                    ->formatStateUsing(function (Produk $record): string {
+                        // Jika produk tidak memiliki harga eceran (penjualan eceran)
+                        if (!$record->has_harga_eceran) {
+                            $satuan = $record->satuanProduk->nama_satuan ?? 'unit';
+                            return number_format($record->stok, 0, ',', '.') . ' ' . $satuan;
+                        }
+
+                        // Jika memiliki harga eceran, ambil data pertama (gunakan first())
+                        $hargaEceran = $record->hargaEceran()->where('is_active', true)->first();
+
+                        if (!$hargaEceran) {
+                            return number_format($record->stok, 0, ',', '.');
+                        }
+
+                        $satuanPaket = $hargaEceran->satuanPaket->nama_satuan ?? 'Pack';
+                        $satuanEceran = $hargaEceran->satuanEceran->nama_satuan ?? 'Pcs';
+                        $jumlahPerPaket = $hargaEceran->jumlah_per_paket ?? 1;
+
+                        // Stok di database sudah dalam satuan terkecil
+                        $stokTerkecil = $record->stok;
+
+                        // Hitung jumlah paket dan sisa eceran
+                        $jumlahPaket = floor($stokTerkecil / $jumlahPerPaket);
+                        $sisaEceran = $stokTerkecil % $jumlahPerPaket;
+
+                        // Format tampilan
+                        if ($jumlahPaket > 0 && $sisaEceran > 0) {
+                            return "{$jumlahPaket} {$satuanPaket} + {$sisaEceran} {$satuanEceran}";
+                        } elseif ($jumlahPaket > 0) {
+                            return "{$jumlahPaket} {$satuanPaket}";
+                        } else {
+                            return "{$sisaEceran} {$satuanEceran}";
+                        }
+                    })
+                    ->description(function (Produk $record): ?string {
+                        // Tampilkan total dalam satuan terkecil sebagai deskripsi
+                        if ($record->has_harga_eceran && $record->stok > 0) {
+                            $hargaEceran = $record->hargaEceran()->where('is_active', true)->first();
+                            if ($hargaEceran) {
+                                $satuanEceran = $hargaEceran->satuanEceran->nama_satuan ?? 'pcs';
+                                return "Total: " . number_format($record->stok, 0, ',', '.') . " {$satuanEceran}";
+                            }
+                        }
+                        return null;
+                    })
+                    ->tooltip(function (Produk $record): ?string {
+                        if ($record->has_harga_eceran) {
+                            $hargaEceran = $record->hargaEceran()->where('is_active', true)->first();
+                            if ($hargaEceran) {
+                                $satuanPaket = $hargaEceran->satuanPaket->nama_satuan ?? 'Pack';
+                                $satuanEceran = $hargaEceran->satuanEceran->nama_satuan ?? 'Pcs';
+                                $jumlahPerPaket = $hargaEceran->jumlah_per_paket ?? 1;
+                                return "Konversi: 1 {$satuanPaket} = {$jumlahPerPaket} {$satuanEceran}";
+                            }
+                        }
+                        return null;
+                    }),
+
                 Tables\Columns\TextColumn::make('stok_minimal')
+                    ->label('Stok Minimal')
                     ->numeric()
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('status_stok')
-                    ->label('Status Stok')
-                    ->badge()
-                    ->colors([
-                        'danger' => fn (Produk $record) => $record->stok === 0,
-                        'warning' => fn (Produk $record) => $record->stok > 0 && $record->stok <= $record->stok_minimal,
-                        'success' => fn (Produk $record) => $record->stok > $record->stok_minimal,
-                    ])
-                    ->getStateUsing(fn (Produk $record) =>
-                        $record->stok === 0 ? 'Stok Habis' :
-                        ($record->stok <= $record->stok_minimal ? 'Warning: Stok Minimal' : 'Aman')
-                    ),
+                    ->sortable()
+                    ->formatStateUsing(function (Produk $record): string {
+                        // Format stok minimal dengan satuan yang sesuai
+                        if (!$record->has_harga_eceran) {
+                            $satuan = $record->satuanProduk->nama_satuan ?? 'unit';
+                            return number_format($record->stok_minimal, 0, ',', '.') . ' ' . $satuan;
+                        }
+
+                        $hargaEceran = $record->hargaEceran()->where('is_active', true)->first();
+                        if ($hargaEceran) {
+                            $satuanEceran = $hargaEceran->satuanEceran->nama_satuan ?? 'pcs';
+                            return number_format($record->stok_minimal, 0, ',', '.') . ' ' . $satuanEceran;
+                        }
+
+                        return number_format($record->stok_minimal, 0, ',', '.');
+                    }),
+
                 Tables\Columns\TextColumn::make('kategoriProduk.nama_kategori')
                     ->searchable()
                     ->sortable(),
-                Tables\Columns\TextColumn::make('keterangan')
-                    ->searchable(),
-                Tables\Columns\IconColumn::make('is_active')
-                    ->boolean(),
-                Tables\Columns\IconColumn::make('is_discounted')
-                    ->boolean(),
+                Tables\Columns\IconColumn::make('allow_kode_diskon')
+                    ->boolean()
+                    ->label('Kode Diskon')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                Tables\Columns\IconColumn::make('has_diskon_kuantitas')
+                    ->boolean()
+                    ->label('Diskon Qty')
+                    ->tooltip(fn($record) => $record->has_diskon_kuantitas ? 'Produk memiliki diskon kuantitas' : 'Tidak ada diskon kuantitas')
+                    ->toggleable(),
+
+                Tables\Columns\IconColumn::make('has_harga_eceran')
+                    ->boolean()
+                    ->label('Harga Eceran')
+                    ->tooltip(fn($record) => $record->has_harga_eceran ? 'Produk memiliki harga eceran' : 'Tidak ada harga eceran')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -235,12 +364,346 @@ class ProdukResource extends Resource
                 Tables\Actions\ForceDeleteAction::make(),
                 Tables\Actions\RestoreAction::make(),
             ])
+            ->headerActions([
+                // Export Sederhana
+                Tables\Actions\Action::make('export')
+                    ->label('Export Excel')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('gray')
+                    ->action(function () {
+                        $fileName = 'produk_' . now()->format('Y-m-d_His') . '.xlsx';
+
+                        Notification::make()
+                            ->title('Export Berhasil')
+                            ->success()
+                            ->body('Data produk berhasil di-export.')
+                            ->send();
+
+                        return Excel::download(new ProdukExport(), $fileName);
+                    }),
+
+                // Export dengan Referensi (Recommended)
+                Tables\Actions\Action::make('export_with_reference')
+                    ->label('Export Excel (dengan Referensi)')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('gray')
+                    ->tooltip('Export data produk dengan sheet referensi kategori, satuan, dan supplier')
+                    ->action(function () {
+                        $fileName = 'produk_lengkap_' . now()->format('Y-m-d_His') . '.xlsx';
+
+                        Notification::make()
+                            ->title('Export Berhasil')
+                            ->success()
+                            ->body('Data produk lengkap dengan referensi berhasil di-export.')
+                            ->send();
+
+                        return Excel::download(new ProdukExportWithReference(), $fileName);
+                    }),
+
+                // Import Excel
+                Tables\Actions\Action::make('import')
+                    ->label('Import Excel')
+                    ->icon('heroicon-o-arrow-up-tray')
+                    ->color('gray')
+                    ->form([
+                        Forms\Components\FileUpload::make('file')
+                            ->label('File Excel')
+                            ->acceptedFileTypes([
+                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                'application/vnd.ms-excel'
+                            ])
+                            ->required()
+                            ->disk('local') // Gunakan disk local untuk temporary storage
+                            ->directory('temp-imports')
+                            ->maxSize(5120) // Max 5MB
+                            ->helperText(new HtmlString('
+                                <div class="text-sm space-y-2">
+                                    <p class="font-semibold text-gray-700">📋 Format Import:</p>
+                                    <ul class="list-disc list-inside space-y-1 text-gray-600">
+                                        <li>Download template dari tombol "Download Template"</li>
+                                        <li><strong>Wajib:</strong> Nama Produk, ID Kategori, ID Satuan, ID Supplier</li>
+                                        <li><strong>Opsional:</strong> Kode/SKU, Barcode, Harga Beli/Jual</li>
+                                        <li>Isi kolom <strong>ID Produk</strong> untuk update, kosongkan untuk data baru</li>
+                                        <li>Stok tidak di-import (gunakan mutasi stok)</li>
+                                        <li>Lihat sheet "Referensi" untuk ID yang valid</li>
+                                    </ul>
+                                </div>
+                            ')),
+                    ])
+                    ->action(function (array $data) {
+                        try {
+                            // ======================================================
+                            // ❌ SALAH (DIHAPUS)
+                            // $filePath = storage_path('app/' . $data['file']);
+                            // ======================================================
+
+                            // ======================================================
+                            // ✅ FIX: cek file via Storage (FILAMENT 3 WAY)
+                            // ======================================================
+                            if (!isset($data['file']) || !Storage::disk('local')->exists($data['file'])) {
+                                throw new \Exception('File tidak ditemukan. Silakan upload ulang.');
+                            }
+
+                            // Create import instance
+                            $import = new ProdukImport();
+
+                            // ======================================================
+                            // ❌ SALAH (DIHAPUS)
+                            // Excel::import($import, $filePath);
+                            // ======================================================
+
+                            // ======================================================
+                            // ✅ FIX: import pakai disk + relative path
+                            // ======================================================
+                            Excel::import(
+                                $import,
+                                $data['file'], // relative path
+                                'local'        // disk
+                            );
+
+                            // Get statistics
+                            $stats = [
+                                'success' => $import->successCount ?? 0,
+                                'updated' => $import->updatedCount ?? 0,
+                                'failed' => count($import->failures() ?? []),
+                            ];
+                            $failures = $import->failures() ?? collect();
+
+                            // Delete temporary file
+                            try {
+                                Storage::disk('local')->delete($data['file']);
+                            } catch (\Exception $e) {
+                                // Ignore deletion errors
+                            }
+
+                            // Build notification based on results
+                            $totalProcessed = $stats['success'] + $stats['updated'] + $stats['failed'];
+
+                            if ($stats['failed'] === 0) {
+                                // ✅ Semua berhasil
+                                Notification::make()
+                                    ->title('🎉 Import Berhasil!')
+                                    ->success()
+                                    ->body(new HtmlString(
+                                        "<div class='space-y-1'>
+                                            <p><strong>Total: {$totalProcessed} baris diproses</strong></p>
+                                            <p>✅ {$stats['success']} produk baru ditambahkan</p>
+                                            <p>🔄 {$stats['updated']} produk diupdate</p>
+                                        </div>"
+                                    ))
+                                    ->duration(5000)
+                                    ->send();
+                            } elseif ($stats['success'] > 0 || $stats['updated'] > 0) {
+                                // ⚠️ Sebagian berhasil
+                                $errorMessages = [];
+                                $displayLimit = 5;
+                                $failuresArray = $failures;
+
+                                foreach ($failuresArray->slice(0, $displayLimit) as $failure) {
+                                    $row = $failure->row();
+                                    $errors = implode(', ', $failure->errors());
+                                    $errorMessages[] = "<li><strong>Baris {$row}:</strong> {$errors}</li>";
+                                }
+
+                                $moreErrors = $failuresArray->count() > $displayLimit
+                                    ? "<li class='text-orange-600'>... dan " . ($failuresArray->count() - $displayLimit) . " error lainnya</li>"
+                                    : "";
+
+                                Notification::make()
+                                    ->title('⚠️ Import Selesai dengan Error')
+                                    ->warning()
+                                    ->body(new HtmlString(
+                                        "<div class='space-y-2'>
+                                            <div>
+                                                <p><strong>Total: {$totalProcessed} baris diproses</strong></p>
+                                                <p>✅ {$stats['success']} produk baru ditambahkan</p>
+                                                <p>🔄 {$stats['updated']} produk diupdate</p>
+                                                <p class='text-orange-600'>❌ {$stats['failed']} produk gagal</p>
+                                            </div>
+                                            <div class='mt-3'>
+                                                <p class='font-semibold text-red-600'>Error Detail:</p>
+                                                <ul class='list-disc list-inside text-sm space-y-1'>
+                                                    " . implode('', $errorMessages) . "
+                                                    {$moreErrors}
+                                                </ul>
+                                            </div>
+                                            <p class='text-xs text-gray-600 mt-2'>💡 Tip: Perbaiki baris yang error dan import ulang</p>
+                                        </div>"
+                                    ))
+                                    ->persistent()
+                                    ->send();
+                            } else {
+                                // ❌ Semua gagal
+                                $errorMessages = [];
+                                $displayLimit = 10;
+                                $failuresArray = $failures;
+
+                                foreach ($failuresArray->slice(0, $displayLimit) as $failure) {
+                                    $row = $failure->row();
+                                    $errors = implode(', ', $failure->errors());
+                                    $errorMessages[] = "<li><strong>Baris {$row}:</strong> {$errors}</li>";
+                                }
+
+                                $moreErrors = $failuresArray->count() > $displayLimit
+                                    ? "<li class='text-red-600'>... dan " . ($failuresArray->count() - $displayLimit) . " error lainnya</li>"
+                                    : "";
+
+                                Notification::make()
+                                    ->title('❌ Import Gagal')
+                                    ->danger()
+                                    ->body(new HtmlString(
+                                        "<div class='space-y-2'>
+                                            <p class='font-semibold'>Semua data gagal di-import ({$stats['failed']} baris)</p>
+                                            <div class='mt-3'>
+                                                <p class='font-semibold text-red-600'>Error Detail:</p>
+                                                <ul class='list-disc list-inside text-sm space-y-1'>
+                                                    " . implode('', $errorMessages) . "
+                                                    {$moreErrors}
+                                                </ul>
+                                            </div>
+                                            <div class='mt-3 p-2 bg-blue-50 rounded'>
+                                                <p class='text-sm'><strong>💡 Kemungkinan Penyebab:</strong></p>
+                                                <ul class='list-disc list-inside text-xs space-y-1 mt-1'>
+                                                    <li>ID Kategori/Satuan/Supplier tidak ada di database</li>
+                                                    <li>Format kolom tidak sesuai template</li>
+                                                    <li>Nama produk kosong atau duplikat</li>
+                                                </ul>
+                                                <p class='text-xs mt-2'>📥 Download template baru dan pastikan format sudah benar</p>
+                                            </div>
+                                        </div>"
+                                    ))
+                                    ->persistent()
+                                    ->send();
+                            }
+                        } catch (\Maatwebsite\Excel\Validators\ValidationException $e) {
+                            // Validation exception dari Laravel Excel
+                            $failures = $e->failures();
+                            $errorMessages = [];
+                            $displayLimit = 8;
+                            $failuresArray = $failures instanceof \Illuminate\Support\Collection ? $failures->toArray() : $failures;
+
+                            foreach (array_slice($failuresArray, 0, $displayLimit) as $failure) {
+                                $row = $failure->row();
+                                $errors = implode(', ', $failure->errors());
+                                $errorMessages[] = "<li><strong>Baris {$row}:</strong> {$errors}</li>";
+                            }
+
+                            $moreErrors = count($failuresArray) > $displayLimit
+                                ? "<li>... dan " . (count($failuresArray) - $displayLimit) . " error lainnya</li>"
+                                : "";
+
+                            // Delete temp file
+                            try {
+                                Storage::disk('local')->delete($data['file']);
+                            } catch (\Exception $e) {
+                            }
+
+                            Notification::make()
+                                ->title('❌ Validasi Import Gagal')
+                                ->danger()
+                                ->body(new HtmlString(
+                                    "<div class='space-y-2'>
+                                        <p>Data tidak sesuai dengan aturan validasi:</p>
+                                        <ul class='list-disc list-inside text-sm space-y-1'>
+                                            " . implode('', $errorMessages) . "
+                                            {$moreErrors}
+                                        </ul>
+                                        <p class='text-xs text-gray-600 mt-2'>💡 Perbaiki data di Excel dan coba lagi</p>
+                                    </div>"
+                                ))
+                                ->persistent()
+                                ->send();
+                        } catch (\Exception $e) {
+                            // General exception
+
+                            // Delete temp file
+                            try {
+                                if (isset($data['file'])) {
+                                    Storage::disk('local')->delete($data['file']);
+                                }
+                            } catch (\Exception $deleteError) {
+                            }
+
+                            // Determine error type
+                            $errorMessage = $e->getMessage();
+                            $helpText = '';
+
+                            if (str_contains($errorMessage, 'file') || str_contains($errorMessage, 'File')) {
+                                $helpText = '📁 Pastikan file Excel yang diupload valid dan tidak corrupt.';
+                            } elseif (str_contains($errorMessage, 'sheet') || str_contains($errorMessage, 'Sheet')) {
+                                $helpText = '📊 Pastikan file Excel memiliki sheet dengan nama yang benar.';
+                            } elseif (str_contains($errorMessage, 'memory') || str_contains($errorMessage, 'timeout')) {
+                                $helpText = '💾 File terlalu besar. Coba pecah menjadi beberapa file lebih kecil.';
+                            } else {
+                                $helpText = '💡 Pastikan format file sesuai template dan coba lagi.';
+                            }
+
+                            Notification::make()
+                                ->title('❌ Import Gagal')
+                                ->danger()
+                                ->body(new HtmlString(
+                                    "<div class='space-y-2'>
+                                        <p><strong>Terjadi kesalahan:</strong></p>
+                                        <p class='text-sm bg-red-50 p-2 rounded'>{$errorMessage}</p>
+                                        <p class='text-xs text-gray-600'>{$helpText}</p>
+                                        <div class='mt-2 text-xs'>
+                                            <p><strong>Langkah troubleshooting:</strong></p>
+                                            <ol class='list-decimal list-inside space-y-1'>
+                                                <li>Download template baru</li>
+                                                <li>Copy data Anda ke template</li>
+                                                <li>Pastikan format sudah sesuai</li>
+                                                <li>Coba import lagi</li>
+                                            </ol>
+                                        </div>
+                                    </div>"
+                                ))
+                                ->persistent()
+                                ->send();
+                        }
+                    })
+                    ->modalHeading('Import Data Produk')
+                    ->modalDescription(new HtmlString('
+                        <div class="space-y-2">
+                            <p>Upload file Excel untuk menambah atau mengupdate data produk.</p>
+                            <div class="bg-blue-50 p-3 rounded-lg mt-3">
+                                <p class="font-semibold text-blue-900">📌 Penting:</p>
+                                <ul class="list-disc list-inside text-sm text-blue-800 space-y-1 mt-1">
+                                    <li>Produk <strong>baru</strong>: kosongkan kolom ID Produk</li>
+                                    <li>Produk <strong>update</strong>: isi kolom ID Produk dengan ID yang ada</li>
+                                    <li>Gunakan sheet "Referensi" untuk mendapatkan ID yang valid</li>
+                                    <li>Hapus sheet "Referensi" pada file Excel yang diupload</li>
+                                </ul>
+                            </div>
+                        </div>
+                    '))
+                    ->modalSubmitActionLabel('Import Sekarang')
+                    ->modalWidth('lg')
+                    ->closeModalByClickingAway(false),
+
+                // Download Template
+                Tables\Actions\Action::make('download_template')
+                    ->label('Download Template')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->tooltip('Download template kosong untuk import')
+                    ->action(function () {
+                        // Export template dengan data kosong dari referensi saja
+                        $fileName = 'template_import_produk_' . now()->format('Y-m-d') . '.xlsx';
+
+                        Notification::make()
+                            ->title('Download Template')
+                            ->success()
+                            ->body('Template import produk siap digunakan.')
+                            ->send();
+
+                        return Excel::download(new ProdukExportWithReference(), $fileName);
+                    }),
+            ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\BulkAction::make('generate_sku')
                         ->label('Generate SKU')
                         ->icon('heroicon-o-tag')
-                        ->color('warning')
                         ->requiresConfirmation()
                         ->modalHeading('Generate SKU')
                         ->modalDescription('Apakah Anda yakin ingin generate SKU untuk produk yang dipilih? Hanya produk yang belum memiliki SKU yang akan di-generate.')
@@ -280,7 +743,6 @@ class ProdukResource extends Resource
                     Tables\Actions\BulkAction::make('generate_barcode')
                         ->label('Generate Barcode')
                         ->icon('heroicon-o-qr-code')
-                        ->color('success')
                         ->requiresConfirmation()
                         ->modalHeading('Generate Barcode')
                         ->modalDescription('Apakah Anda yakin ingin generate barcode untuk produk yang dipilih? Hanya produk yang belum memiliki barcode yang akan di-generate.')
@@ -317,12 +779,19 @@ class ProdukResource extends Resource
                     Tables\Actions\BulkAction::make('print_barcode')
                         ->label('Cetak Barcode')
                         ->icon('heroicon-o-printer')
-                        ->color('primary')
                         ->requiresConfirmation()
                         ->modalHeading('Cetak Barcode')
-                        ->modalDescription('Apakah Anda yakin ingin mencetak barcode untuk produk yang dipilih?')
+                        ->modalDescription('Masukkan jumlah copy barcode yang ingin dicetak untuk setiap produk.')
                         ->modalSubmitActionLabel('Ya, Cetak')
-                        ->action(function (Collection $records) {
+                        ->form([
+                            Forms\Components\TextInput::make('copies')
+                                ->label('Jumlah Copy')
+                                ->numeric()
+                                ->default(1)
+                                ->minValue(1)
+                                ->required(),
+                        ])
+                        ->action(function (Collection $records, array $data) {
                             // Cek produk yang tidak memiliki barcode
                             $withoutBarcode = $records->filter(fn($record) => empty($record->barcode));
 
@@ -339,7 +808,20 @@ class ProdukResource extends Resource
                                 return;
                             }
 
-                            return self::printBarcodes($records);
+                            return self::printBarcodes($records, (int) $data['copies']);
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    // Export Selected
+                    Tables\Actions\BulkAction::make('export_selected')
+                        ->label('Export Terpilih')
+                        ->icon('heroicon-o-arrow-down-tray')
+                        ->action(function (Collection $records) {
+                            $ids = $records->pluck('id')->toArray();
+
+                            return Excel::download(
+                                new ProdukExport($ids),
+                                'produk-terpilih-' . now()->format('Y-m-d-His') . '.xlsx'
+                            );
                         })
                         ->deselectRecordsAfterCompletion(),
                     Tables\Actions\DeleteBulkAction::make(),
@@ -371,14 +853,11 @@ class ProdukResource extends Resource
     /**
      * Print barcodes to PDF
      */
-    public static function printBarcodes(Collection $products)
+    public static function printBarcodes(Collection $products, int $copies = 1)
     {
         // Filter hanya produk yang memiliki barcode
-        $productsWithBarcode = $products->filter(function($product) {
-            return !empty($product->barcode);
-        });
+        $productsWithBarcode = $products->filter(fn($product) => !empty($product->barcode));
 
-        // Jika tidak ada produk dengan barcode
         if ($productsWithBarcode->count() === 0) {
             Notification::make()
                 ->title('Tidak Ada Barcode')
@@ -388,8 +867,16 @@ class ProdukResource extends Resource
             return null;
         }
 
+        // Gandakan produk sesuai jumlah copy
+        $expandedProducts = collect();
+        foreach ($productsWithBarcode as $product) {
+            for ($i = 0; $i < $copies; $i++) {
+                $expandedProducts->push($product);
+            }
+        }
+
         $pdf = Pdf::loadView('pdf.barcode', [
-            'products' => $productsWithBarcode
+            'products' => $expandedProducts,
         ]);
 
         $pdf->setPaper('a4', 'portrait');
@@ -439,15 +926,16 @@ class ProdukResource extends Resource
             ]);
     }
 
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->hasRole('admin');
-    }
+    // public static function canAccess(): bool
+    // {
+    //     return auth()->user()?->hasRole('admin');
+    // }
 
     public static function getRelations(): array
     {
         return [
-            //
+            RelationManagers\DiskonKuantitasRelationManager::class,
+            RelationManagers\HargaEceranRelationManager::class,
         ];
     }
 

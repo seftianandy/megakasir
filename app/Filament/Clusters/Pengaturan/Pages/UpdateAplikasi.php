@@ -7,9 +7,12 @@ use Filament\Pages\Page;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Artisan;
 use Livewire\Attributes\On;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 
 class UpdateAplikasi extends Page
 {
+    use HasPageShield;
+
     protected static ?string $navigationIcon = 'carbon-update-now';
 
     protected static string $view = 'filament.clusters.pengaturan.pages.update-aplikasi';
@@ -21,10 +24,10 @@ class UpdateAplikasi extends Page
     public string $osName;
     public string $updateLog = "";
 
-    public static function shouldRegisterNavigation(): bool
-    {
-        return auth()->user()->hasRole('superadmin');
-    }
+    // public static function shouldRegisterNavigation(): bool
+    // {
+    //     return auth()->user()->hasRole('super_admin');
+    // }
 
     /**
      * Deteksi OS saat halaman dibuka.

@@ -28,13 +28,13 @@ class DetailProdukWidget extends BaseWidget
 
         return [
             Stat::make('', $totalProduk)
-                ->description('Total Produk')
+                ->description('Semua Produk')
                 ->descriptionIcon('fluentui-box-24', IconPosition::Before),
             Stat::make('', $totalJasa)
-                ->description('Total Produk Jasa')
+                ->description('Produk Jasa')
                 ->descriptionIcon('fluentui-layer-diagonal-20', IconPosition::Before),
             Stat::make('', $stokDiAmbangBatasMinimal)
-                ->description('Stok Di Batas Minimal')
+                ->description('Stok Menipis')
                 ->descriptionIcon('fluentui-text-bullet-list-square-warning-24-o', IconPosition::Before)
                 ->color('warning'),
             Stat::make('', $stokHabis)

@@ -28,6 +28,8 @@ class StokKeluarResource extends Resource
     protected static ?string $pluralModelLabel = 'Stok Keluar (Rusak dsb)';
 
     protected static ?string $label = 'Stok Keluar (Rusak dsb)';
+    
+    protected static ?string $slug = 'stok-keluar';
 
     protected static ?string $cluster = Stok::class;
 
@@ -163,10 +165,10 @@ class StokKeluarResource extends Resource
             ->latest();
     }
 
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->hasRole('admin');
-    }
+    // public static function canAccess(): bool
+    // {
+    //     return auth()->user()?->hasRole('admin');
+    // }
 
     public static function getRelations(): array
     {

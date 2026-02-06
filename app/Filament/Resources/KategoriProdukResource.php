@@ -26,6 +26,8 @@ class KategoriProdukResource extends Resource
 
     protected static ?string $label = 'Kategori Produk';
 
+    protected static ?string $slug = 'kategori-produk';
+
     protected static ?string $cluster = DataProduk::class;
 
     protected static ?int $navigationSort = 2;
@@ -93,10 +95,10 @@ class KategoriProdukResource extends Resource
             ]);
     }
 
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->hasRole('admin');
-    }
+    // public static function canAccess(): bool
+    // {
+    //     return auth()->user()?->hasRole('admin');
+    // }
 
     public static function getRelations(): array
     {

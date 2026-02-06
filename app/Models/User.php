@@ -47,4 +47,9 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    public function stokMasuk()
+    {
+        return $this->hasMany(StokMasuk::class, 'user_id');
+    }
 }

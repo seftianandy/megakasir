@@ -14,10 +14,12 @@ use Livewire\WithPagination;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\TransaksiExport;
 use Barryvdh\DomPDF\Facade\Pdf;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LaporanPenjualanHarian extends Page implements HasForms
 {
-    use InteractsWithForms, WithPagination;
+    use InteractsWithForms, WithPagination, HasPageShield;
 
     protected static ?string $navigationIcon = 'heroicon-o-document-text';
 
@@ -48,78 +50,138 @@ class LaporanPenjualanHarian extends Page implements HasForms
 
     public function getTransaksisProperty()
     {
-        return Transaksi::with(['detailTransaksi.produk', 'user'])
-            ->whereDate('created_at', $this->tanggal)
-            ->latest()
+        return Transaksi::with(['detailTransaksi.produk', 'user', 'pelanggan', 'metodePembayaran'])
+            ->whereDate('tanggal_transaksi', $this->tanggal)
+            ->latest('tanggal_transaksi')
             ->paginate($this->perPage);
     }
 
     public function getTotalPenjualanProperty(): float
     {
-        return $this->transaksis->sum('total_setelah_diskon');
+        return Transaksi::whereDate('tanggal_transaksi', $this->tanggal)
+            ->where('status_transaksi', '!=', 'batal')
+            ->sum('grand_total');
     }
 
     public function getTotalItemTerjualProperty(): int
     {
-        return collect($this->transaksis->items())->flatMap->detailTransaksi->sum('jumlah');
+        return Transaksi::whereDate('tanggal_transaksi', $this->tanggal)
+            ->where('status_transaksi', '!=', 'batal')
+            ->withSum('detailTransaksi', 'jumlah')
+            ->get()
+            ->sum('detail_transaksi_sum_jumlah');
+    }
+
+    public function getTotalTransaksiProperty(): int
+    {
+        return Transaksi::whereDate('tanggal_transaksi', $this->tanggal)
+            ->where('status_transaksi', '!=', 'batal')
+            ->count();
+    }
+
+    public function getTotalLunasProperty(): int
+    {
+        return Transaksi::whereDate('tanggal_transaksi', $this->tanggal)
+            ->where('status_pembayaran', 'lunas')
+            ->where('status_transaksi', '!=', 'batal')
+            ->count();
+    }
+
+    public function getTotalKasbonProperty(): int
+    {
+        return Transaksi::whereDate('tanggal_transaksi', $this->tanggal)
+            ->whereIn('status_pembayaran', ['kasbon', 'cicilan'])
+            ->where('status_transaksi', '!=', 'batal')
+            ->count();
+    }
+
+    public function getTotalSisaPembayaranProperty(): float
+    {
+        return Transaksi::whereDate('tanggal_transaksi', $this->tanggal)
+            ->whereIn('status_pembayaran', ['kasbon', 'cicilan'])
+            ->where('status_transaksi', '!=', 'batal')
+            ->sum('sisa_pembayaran');
     }
 
     public function exportExcel()
     {
         $tanggal = $this->tanggal;
-        $transaksis = Transaksi::with(['user', 'detailTransaksi.produk'])
-            ->whereDate('created_at', $tanggal)
+        $transaksis = Transaksi::with(['user', 'detailTransaksi.produk', 'pelanggan', 'metodePembayaran'])
+            ->whereDate('tanggal_transaksi', $tanggal)
             ->get();
 
         $rows = [];
         foreach ($transaksis as $trx) {
             foreach ($trx->detailTransaksi as $item) {
                 $rows[] = [
-                    'nota'     => $trx->nota_transaksi,
-                    'kasir'    => $trx->user->name ?? '-',
-                    'item'     => $item->produk->nama_produk ?? '-',
-                    'harga'    => $item->harga_satuan,
-                    'jumlah'   => $item->jumlah,
-                    'subtotal' => $item->total_harga,
-                    'total'    => $trx->total_bayar,
-                    'tanggal'  => Carbon::parse($trx->created_at)->format('d-m-Y H:i:s'),
+                    'nota'              => $trx->nota_transaksi,
+                    'tanggal'           => Carbon::parse($trx->tanggal_transaksi)->format('d-m-Y H:i:s'),
+                    'kasir'             => $trx->user->name ?? '-',
+                    'pelanggan'         => $trx->pelanggan->nama_pelanggan ?? 'Umum',
+                    'item'              => $item->nama_produk ?? '-',
+                    'satuan'            => $item->nama_satuan ?? '-',
+                    'harga'             => $item->harga_satuan,
+                    'jumlah'            => $item->jumlah,
+                    'subtotal'          => $item->subtotal,
+                    'diskon_item'       => $item->total_diskon,
+                    'total_item'        => $item->total_akhir,
+                    'subtotal_transaksi'=> $trx->subtotal,
+                    'total_diskon'      => $trx->total_diskon,
+                    'pajak'             => $trx->nilai_pajak,
+                    'grand_total'       => $trx->grand_total,
+                    'total_bayar'       => $trx->total_bayar,
+                    'kembalian'         => $trx->kembalian,
+                    'sisa_pembayaran'   => $trx->sisa_pembayaran,
+                    'status_pembayaran' => ucfirst($trx->status_pembayaran),
+                    'status_transaksi'  => ucfirst($trx->status_transaksi ?? 'normal'),
+                    'metode_pembayaran' => $trx->metodePembayaran->nama_metode ?? '-',
                 ];
             }
         }
 
-        return \Maatwebsite\Excel\Facades\Excel::download(new TransaksiExport($rows), 'laporan-harian.xlsx');
+        return \Maatwebsite\Excel\Facades\Excel::download(new TransaksiExport($rows), 'laporan-harian-' . $tanggal . '.xlsx');
     }
 
-    // Laporan bentuk PDF masih error
-    public function exportPDF()
-    {
-        $tanggal = $this->tanggal;
+    // public function exportPDF()
+    // {
+    //     $tanggal = $this->tanggal;
 
-        $transaksis = Transaksi::with(['user', 'detailTransaksi.produk'])
-            ->whereDate('created_at', $tanggal)
-            ->get();
+    //     $transaksis = Transaksi::with(['user', 'detailTransaksi.produk', 'pelanggan', 'metodePembayaran'])
+    //         ->whereDate('tanggal_transaksi', $tanggal)
+    //         ->get();
 
-        $rows = [];
-        foreach ($transaksis as $trx) {
-            foreach ($trx->detailTransaksi as $item) {
-                $rows[] = [
-                    'nota'     => $trx->nota_transaksi,
-                    'kasir'    => $trx->user->name ?? '-',
-                    'item'     => $item->produk->nama_produk ?? '-',
-                    'harga'    => number_format($item->harga_satuan, 0, ',', '.'),
-                    'jumlah'   => $item->jumlah,
-                    'subtotal' => number_format($item->total_harga, 0, ',', '.'),
-                    'total'    => number_format($trx->total_setelah_diskon, 0, ',', '.'),
-                ];
-            }
-        }
+    //     $rows = [];
+    //     foreach ($transaksis as $trx) {
+    //         foreach ($trx->detailTransaksi as $item) {
+    //             $rows[] = [
+    //                 'nota'      => (string) $trx->nota_transaksi,
+    //                 'kasir'     => (string) ($trx->user->name ?? '-'),
+    //                 'pelanggan' => (string) ($trx->pelanggan->nama_pelanggan ?? 'Umum'),
+    //                 'item'      => (string) ($item->nama_produk ?? '-'),
+    //                 'harga'     => number_format($item->harga_satuan, 0, ',', '.'),
+    //                 'jumlah'    => $item->jumlah . ' ' . ($item->nama_satuan ?? ''),
+    //                 'diskon'    => number_format($item->total_diskon, 0, ',', '.'),
+    //                 'subtotal'  => number_format($item->total_akhir, 0, ',', '.'),
+    //                 'tanggal'   => (string) $item->created_at,
+    //             ];
+    //         }
+    //     }
 
-        $pdf = Pdf::loadView('exports.laporan-harian', [
-            'rows' => $rows,
-            'tanggal' => \Carbon\Carbon::parse($tanggal)->translatedFormat('d F Y'),
-        ])->setPaper('a4', 'portrait');
+    //     $summary = [
+    //         'total_transaksi'  => $this->totalTransaksi,
+    //         'total_penjualan'  => number_format($this->totalPenjualan, 0, ',', '.'),
+    //         'total_item'       => $this->totalItemTerjual,
+    //     ];
 
-        return $pdf->download('laporan-penjualan-harian-' . now()->format('Ymd') . '.pdf');
-    }
-
+    //     return response()->streamDownload(function () use ($rows, $summary, $tanggal) {
+    //         echo Pdf::loadView('exports.laporan-harian', [
+    //             'rows'    => $rows,
+    //             'summary' => $summary,
+    //             'tanggal' => \Carbon\Carbon::parse($tanggal)->translatedFormat('d F Y'),
+    //             'periode' => \Carbon\Carbon::parse($tanggal)->translatedFormat('d F Y'),
+    //         ])
+    //         ->setPaper('a4', 'landscape')
+    //         ->output();
+    //     }, 'laporan-penjualan-harian-' . $tanggal . '.pdf');
+    // }
 }

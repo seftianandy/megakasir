@@ -3,7 +3,7 @@
 }
 
 # The domain name of your server
-localhost:8000 {
+localhost {
 	# Set the webroot to the public/ directory
 	root public/
 	# Enable compression (optional)

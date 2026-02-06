@@ -7,9 +7,12 @@ use Filament\Pages\Page;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 
 class Backup extends Page
 {
+    use HasPageShield;
+
     protected static ?string $navigationIcon = 'carbon-ibm-cloud-databases';
 
     protected static string $view = 'filament.clusters.pengaturan.pages.backup';
@@ -18,10 +21,10 @@ class Backup extends Page
 
     protected static ?int $navigationSort = 3;
 
-    public static function shouldRegisterNavigation(): bool
-    {
-        return auth()->user()->hasRole('superadmin');
-    }
+    // public static function shouldRegisterNavigation(): bool
+    // {
+    //     return auth()->user()->hasRole('super_admin');
+    // }
 
     public function runBackup()
     {

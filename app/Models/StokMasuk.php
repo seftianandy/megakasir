@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Log;
+use App\Services\JurnalService;
 
 class StokMasuk extends Model
 {
@@ -16,82 +18,102 @@ class StokMasuk extends Model
         'produk_id',
         'jumlah',
         'sisa_jumlah',
+        'satuan_id', // BARU
+        'jumlah_terkecil', // BARU
+        'sisa_terkecil', // BARU
         'tanggal_masuk',
         'keterangan',
         'harga_beli',
+        'user_id',
     ];
 
     protected $casts = [
         'tanggal_masuk' => 'datetime',
-        'created_at' => 'datetime',
-        'updated_at' => 'datetime',
-        'deleted_at' => 'datetime',
+        'jumlah' => 'integer',
+        'sisa_jumlah' => 'integer',
+        'jumlah_terkecil' => 'integer',
+        'sisa_terkecil' => 'integer',
+        'harga_beli' => 'decimal:2',
     ];
 
     protected static function booted()
     {
-        static::created(function ($stokMasuk) {
-            // Tambahkan jumlah ke stok produk
-            $stokMasuk->produk->increment('stok', $stokMasuk->jumlah);
-
-            // Ambil harga beli dari produk
-            $hargaBeli = $stokMasuk->produk->harga_beli;
-            $hargaBeliFormat = number_format($hargaBeli, 0, ',', '.');
-
-            // Simpan catatan pengeluaran
-            Pengeluaran::create([
-                'nama_pengeluaran' => 'Pembelian Stok: ' . $stokMasuk->produk->nama_produk,
-                'jumlah_pengeluaran' => $stokMasuk->jumlah * $hargaBeli,
-                'tanggal_pengeluaran' => $stokMasuk->tanggal_masuk,
-                'deskripsi' => 'Stok masuk ' .$stokMasuk->jumlah. ' item @' .$hargaBeliFormat. ' . Stok masuk otomatis, ID StokMasuk #' . $stokMasuk->id,
-                'stok_masuk_id' => $stokMasuk->id,
+        static::creating(function ($stokMasuk) {
+            Log::info('StokMasuk CREATING', [
+                'produk_id' => $stokMasuk->produk_id,
+                'jumlah' => $stokMasuk->jumlah,
+                'satuan_id' => $stokMasuk->satuan_id,
             ]);
-
-            // Set sisa_jumlah tanpa memicu event updated()
-            $stokMasuk->forceFill([
-                'sisa_jumlah' => $stokMasuk->jumlah,
-                'harga_beli' => $hargaBeli
-            ])->saveQuietly();
         });
 
-        // static::updated(function ($stokMasuk) {
-        //     // Ambil stok sebelumnya (harus enable "dirty" tracking)
-        //     $originalJumlah = $stokMasuk->getOriginal('jumlah');
-        //     $selisihStok = $stokMasuk->jumlah - $originalJumlah;
+        static::created(function ($stokMasuk) {
 
-        //     $hargaBeli = $stokMasuk->produk->harga_beli;
-        //     $hargaBeliFormat = number_format($hargaBeli, 0, ',', '.');
+            $produk = $stokMasuk->produk;
 
-        //     if ($selisihStok !== 0) {
-        //         $stokMasuk->produk->increment('stok', $selisihStok);
-        //     }
+            // 1️⃣ Pastikan harga beli ada
+            if (!$stokMasuk->harga_beli || $stokMasuk->harga_beli <= 0) {
+                $stokMasuk->harga_beli = $produk->harga_beli;
+            }
 
-        //     // Update sisa_jumlah disamakan dengan jumlah terbaru
-        //     $stokMasuk->updateQuietly([
-        //         'sisa_jumlah' => $stokMasuk->jumlah,
-        //     ]);
+            // 2️⃣ Konversi ke satuan terkecil
+            $satuanId = $stokMasuk->satuan_id ?? $produk->satuan_produk_id;
+            $jumlahTerkecil = $produk->konversiKeSatuanTerkecil(
+                $stokMasuk->jumlah,
+                $satuanId
+            );
 
-        //     // Update juga pengeluaran jika ada
-        //     $pengeluaran = $stokMasuk->pengeluaran;
-        //     if ($pengeluaran) {
-        //         $pengeluaran->update([
-        //             'jumlah_pengeluaran' => $stokMasuk->jumlah * $stokMasuk->produk->harga_beli,
-        //             'tanggal_pengeluaran' => $stokMasuk->tanggal_masuk,
-        //             'deskripsi' => 'Stok masuk ' .$stokMasuk->jumlah. ' item @' .$hargaBeliFormat. '. Diperbarui otomatis dari StokMasuk #' . $stokMasuk->id,
-        //         ]);
-        //     }
-        // });
+            // 3️⃣ Update stok produk
+            $produk->increment('stok', $jumlahTerkecil);
 
-        // // Jika kamu ingin juga mengurangi stok saat record dihapus
-        // static::deleted(function ($stokMasuk) {
-        //     $stokMasuk->produk->decrement('stok', $stokMasuk->jumlah);
-        // });
+            // 4️⃣ Catat pengeluaran pembelian (bukan operasional)
+            $nilaiPembelian = $stokMasuk->jumlah * $stokMasuk->harga_beli;
+
+            Pengeluaran::create([
+                'nama_pengeluaran'   => 'Pembelian Stok: ' . $produk->nama_produk,
+                'jumlah_pengeluaran' => $nilaiPembelian,
+                'tanggal_pengeluaran'=> $stokMasuk->tanggal_masuk,
+                'stok_masuk_id'      => $stokMasuk->id,
+                'deskripsi'          => "Pembelian {$stokMasuk->jumlah} unit",
+            ]);
+
+            // 5️⃣ Set field final stok masuk
+            $stokMasuk->forceFill([
+                'sisa_jumlah'     => $stokMasuk->jumlah,
+                'satuan_id'       => $satuanId,
+                'jumlah_terkecil' => $jumlahTerkecil,
+                'sisa_terkecil'   => $jumlahTerkecil,
+                'harga_beli'      => $stokMasuk->harga_beli,
+            ])->saveQuietly();
+
+            // 6️⃣ BARU BUAT JURNAL (INI YANG PENTING)
+            if (!$stokMasuk->harga_beli) {
+                $stokMasuk->harga_beli = $stokMasuk->produk->harga_beli;
+                $stokMasuk->saveQuietly();
+            }
+            
+            app(\App\Services\JurnalService::class)->pembelianStok($stokMasuk);
+
+            Log::info('StokMasuk & Jurnal OK', [
+                'stok_masuk_id' => $stokMasuk->id,
+                'nilai' => $nilaiPembelian,
+            ]);
+        });
     }
+
+    // ==========================================
+    // RELASI
+    // ==========================================
 
     public function produk()
     {
         return $this->belongsTo(Produk::class, 'produk_id');
     }
+
+    public function satuan()
+    {
+        return $this->belongsTo(SatuanProduk::class, 'satuan_id');
+    }
+
     public function pengeluaran()
     {
         return $this->hasOne(Pengeluaran::class, 'stok_masuk_id');
@@ -100,5 +122,69 @@ class StokMasuk extends Model
     public function transaksiFifoDetails()
     {
         return $this->hasMany(DetailTransaksiFifo::class, 'stok_masuk_id');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    // ==========================================
+    // METHOD FIFO (BARU)
+    // ==========================================
+
+    /**
+     * Kurangi stok tersisa dalam satuan terkecil (untuk FIFO)
+     */
+    public function kurangiStokTerkecil(int $qtyTerkecil): bool
+    {
+        if ($this->sisa_terkecil < $qtyTerkecil) {
+            return false; // Stok tidak cukup
+        }
+
+        $this->sisa_terkecil -= $qtyTerkecil;
+
+        // Update juga sisa_jumlah dalam satuan input (untuk display)
+        if ($this->produk && $this->produk->has_harga_eceran) {
+            $converted = $this->produk->konversiDariSatuanTerkecil($this->sisa_terkecil, $this->satuan_id);
+            $this->sisa_jumlah = $converted['qty_paket'] ?? $converted['qty'];
+        } else {
+            $this->sisa_jumlah = $this->sisa_terkecil;
+        }
+
+        $this->save();
+
+        return true;
+    }
+
+    /**
+     * Scope untuk batch yang masih ada stoknya (dalam satuan terkecil)
+     */
+    public function scopeHasStock($query)
+    {
+        return $query->where('sisa_terkecil', '>', 0);
+    }
+
+    /**
+     * Scope FIFO (oldest first)
+     */
+    public function scopeFifo($query)
+    {
+        return $query->orderBy('tanggal_masuk', 'asc')
+                     ->orderBy('id', 'asc');
+    }
+
+    /**
+     * Accessor: Display stok tersisa
+     */
+    public function getSisaStokDisplayAttribute(): string
+    {
+        if (!$this->produk || !$this->produk->has_harga_eceran) {
+            return $this->sisa_terkecil . ' ' . ($this->satuan->nama_satuan ?? 'unit');
+        }
+
+        $converted = $this->produk->konversiDariSatuanTerkecil($this->sisa_terkecil, $this->satuan_id);
+
+        return $converted['display'] ?? ($this->sisa_terkecil . ' unit');
     }
 }

@@ -26,6 +26,8 @@ class MetodePembayaranResource extends Resource
 
     protected static ?string $label = 'Metode Pembayaran';
 
+    protected static ?string $slug = 'metode-pembayaran';
+
     protected static ?string $cluster = Master::class;
 
     protected static ?int $navigationSort = 2;
@@ -106,10 +108,10 @@ class MetodePembayaranResource extends Resource
             ]);
     }
 
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->hasRole('admin');
-    }
+    // public static function canAccess(): bool
+    // {
+    //     return auth()->user()?->hasRole('admin');
+    // }
 
     public static function getRelations(): array
     {

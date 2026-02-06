@@ -2,88 +2,237 @@
 
 namespace App\Filament\Clusters\Pelaporan\Pages;
 
-use App\Filament\Clusters\Pelaporan;
 use App\Models\Transaksi;
+use App\Filament\Clusters\Pelaporan;
 use Filament\Pages\Page;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Grid;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Concerns\InteractsWithForms;
-use Maatwebsite\Excel\Facades\Excel;
-use App\Exports\TransaksiExport;
 use Illuminate\Support\Carbon;
+use Livewire\WithPagination;
+use Maatwebsite\Excel\Facades\Excel;
+use Barryvdh\DomPDF\Facade\Pdf;
+use App\Exports\TransaksiBerkalaExport;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Forms\Components\Grid;
 
 class LaporanPenjualanBerkala extends Page implements HasForms
 {
-    use InteractsWithForms;
+    use InteractsWithForms, HasPageShield, WithPagination;
 
-    protected static ?string $navigationIcon = 'heroicon-o-document-text';
-
+    protected static ?string $navigationIcon = 'heroicon-o-calendar';
     protected static string $view = 'filament.clusters.pelaporan.pages.laporan-penjualan-berkala';
-
     protected static ?string $cluster = Pelaporan::class;
-
     protected static ?int $navigationSort = 2;
 
-    public ?string $tanggalAwal = null;
-    public ?string $tanggalAkhir = null;
+    public ?string $tanggal_mulai = null;
+    public ?string $tanggal_akhir = null;
 
     public function mount(): void
     {
-        $this->tanggalAwal = now()->startOfMonth()->toDateString();
-        $this->tanggalAkhir = now()->toDateString();
+        $this->tanggal_mulai = now()->startOfMonth()->toDateString();
+        $this->tanggal_akhir = now()->toDateString();
     }
 
-    public function getFormSchema(): array
+    protected function getDateRange(): array
     {
         return [
-            Grid::make(2)->schema([
-                DatePicker::make('tanggalAwal')->label('Dari Tanggal')->native(false)->reactive(),
-                DatePicker::make('tanggalAkhir')->label('Sampai Tanggal')->native(false)->reactive(),
+            Carbon::parse($this->tanggal_mulai)->startOfDay(),
+            Carbon::parse($this->tanggal_akhir)->endOfDay(),
+        ];
+    }
+
+    protected function getFormSchema(): array
+    {
+        return [
+            Grid::make(12)->schema([
+
+                DatePicker::make('tanggal_mulai')
+                    ->label('Tanggal Mulai')
+                    ->native(false)
+                    ->required()
+                    ->reactive()
+                    ->debounce(500)
+                    ->maxDate(fn () => $this->tanggal_akhir ?: now())
+                    ->afterStateUpdated(fn () => $this->resetPage())
+                    ->columnSpan(6),
+
+                DatePicker::make('tanggal_akhir')
+                    ->label('Tanggal Akhir')
+                    ->native(false)
+                    ->required()
+                    ->reactive()
+                    ->debounce(500)
+                    ->minDate(fn () => $this->tanggal_mulai)
+                    ->maxDate(now())
+                    ->afterStateUpdated(fn () => $this->resetPage())
+                    ->columnSpan(6),
+
             ]),
         ];
     }
 
     public function getTransaksisProperty()
     {
-        return Transaksi::with(['detailTransaksi.produk', 'user'])
-            ->whereBetween('created_at', [$this->tanggalAwal, $this->tanggalAkhir])
-            ->orderByDesc('created_at')
-            ->get(); // Tanpa paginate()
+        [$mulai, $akhir] = $this->getDateRange();
+
+        return Transaksi::with([
+            'detailTransaksi.produk',
+            'detailTransaksi.satuan',
+            'user',
+            'pelanggan',
+            'metodePembayaran'
+        ])
+            ->whereBetween('tanggal_transaksi', [$mulai, $akhir])
+            ->orderBy('tanggal_transaksi', 'desc')
+            ->paginate(10);
+    }
+
+    // Statistik
+    public function getTotalTransaksiProperty(): int
+    {
+        [$mulai, $akhir] = $this->getDateRange();
+
+        return Transaksi::whereBetween('tanggal_transaksi', [$mulai, $akhir])
+        ->where('status_transaksi', '!=', 'batal')
+        ->count();
     }
 
     public function getTotalPenjualanProperty(): float
     {
-        return $this->transaksis->sum('total_setelah_diskon');
+        [$mulai, $akhir] = $this->getDateRange();
+
+        return Transaksi::whereBetween('tanggal_transaksi', [$mulai, $akhir])
+        ->where('status_transaksi', '!=', 'batal')
+        ->sum('grand_total');
     }
 
     public function getTotalItemTerjualProperty(): int
     {
-        return $this->transaksis->flatMap->detailTransaksi->sum('jumlah');
+        [$mulai, $akhir] = $this->getDateRange();
+
+        // FIX: Gunakan qty_real untuk akurasi
+        return \App\Models\DetailTransaksi::whereHas('transaksi', function ($q) use ($mulai, $akhir) {
+            $q->whereBetween('tanggal_transaksi', [$mulai, $akhir])
+            ->where('status_transaksi', '!=', 'batal');
+        })->sum('qty_real');
+    }
+
+    public function getTotalDiskonProperty(): float
+    {
+        [$mulai, $akhir] = $this->getDateRange();
+
+        return Transaksi::whereBetween('tanggal_transaksi', [$mulai, $akhir])
+        ->where('status_transaksi', '!=', 'batal')
+        ->sum('total_diskon');
+    }
+
+    public function getTotalPajakProperty(): float
+    {
+        [$mulai, $akhir] = $this->getDateRange();
+
+        return Transaksi::whereBetween('tanggal_transaksi', [$mulai, $akhir])
+        ->where('status_transaksi', '!=', 'batal')
+        ->sum('nilai_pajak');
+    }
+
+    public function getTotalLunasProperty(): int
+    {
+        [$mulai, $akhir] = $this->getDateRange();
+
+        return Transaksi::whereBetween('tanggal_transaksi', [$mulai, $akhir])
+        ->where('status_transaksi', '!=', 'batal')
+        ->where('status_pembayaran', 'lunas')
+        ->count();
+    }
+
+    public function getTotalKasbonProperty(): int
+    {
+        [$mulai, $akhir] = $this->getDateRange();
+
+        return Transaksi::whereBetween('tanggal_transaksi', [$mulai, $akhir])
+        ->where('status_transaksi', '!=', 'batal')
+        ->whereIn('status_pembayaran', ['kasbon', 'cicilan'])
+        ->count();
+    }
+
+    public function getTotalSisaPembayaranProperty(): float
+    {
+        [$mulai, $akhir] = $this->getDateRange();
+
+        return Transaksi::whereBetween('tanggal_transaksi', [$mulai, $akhir])
+        ->where('status_transaksi', '!=', 'batal')
+        ->whereIn('status_pembayaran', ['kasbon', 'cicilan'])
+        ->sum('sisa_pembayaran');
+    }
+
+    public function getTotalBatalProperty(): int
+    {
+        [$mulai, $akhir] = $this->getDateRange();
+
+        return Transaksi::whereBetween('tanggal_transaksi', [$mulai, $akhir])
+        ->where('status_transaksi', 'batal')
+        ->count();
     }
 
     public function exportExcel()
     {
-        $transaksis = Transaksi::with(['user', 'detailTransaksi.produk'])
-            ->whereBetween('created_at', [$this->tanggalAwal, $this->tanggalAkhir])
+        [$mulai, $akhir] = $this->getDateRange();
+
+        $transaksis = Transaksi::with(['user', 'pelanggan', 'detailTransaksi.produk', 'metodePembayaran'])
+            ->whereBetween('tanggal_transaksi', [$mulai, $akhir])
+            ->orderBy('tanggal_transaksi', 'desc')
             ->get();
 
-        $rows = [];
-        foreach ($transaksis as $trx) {
-            foreach ($trx->detailTransaksi as $item) {
-                $rows[] = [
-                    'nota'     => $trx->nota_transaksi,
-                    'kasir'    => $trx->user->name ?? '-',
-                    'item'     => $item->produk->nama_produk ?? '-',
-                    'harga'    => $item->harga_satuan,
-                    'jumlah'   => $item->jumlah,
-                    'subtotal' => $item->harga_satuan * $item->jumlah,
-                    'total'    => $trx->total_setelah_diskon,
-                    'tanggal'  => $trx->created_at->format('Y-m-d H:i'),
-                ];
-            }
-        }
+        $data = [
+            'transaksis' => $transaksis,
+            'tanggal_mulai' => $mulai,
+            'tanggal_akhir' => $akhir,
+            'statistik' => [
+                'total_transaksi' => $this->totalTransaksi,
+                'total_penjualan' => $this->totalPenjualan,
+                'total_item' => $this->totalItemTerjual,
+                'total_diskon' => $this->totalDiskon,
+                'total_pajak' => $this->totalPajak,
+                'total_lunas' => $this->totalLunas,
+                'total_kasbon' => $this->totalKasbon,
+                'total_sisa_bayar' => $this->totalSisaPembayaran,
+                'total_batal' => $this->totalBatal,
+            ]
+        ];
 
-        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\TransaksiExport($rows), 'laporan-penjualan-berkala.xlsx');
+        return Excel::download(
+            new TransaksiBerkalaExport($data),
+            'laporan-penjualan-' . $mulai . '-sd-' . $akhir . '.xlsx'
+        );
+    }
+
+    public function exportPDF()
+    {
+        [$mulai, $akhir] = $this->getDateRange();
+
+        $transaksis = Transaksi::with(['user', 'pelanggan', 'detailTransaksi.produk', 'metodePembayaran'])
+            ->whereBetween('tanggal_transaksi', [$mulai, $akhir])
+            ->orderBy('tanggal_transaksi', 'desc')
+            ->get();
+
+        $data = [
+            'transaksis' => $transaksis,
+            'tanggal_mulai' => $mulai,
+            'tanggal_akhir' => $akhir,
+            'statistik' => [
+                'total_transaksi' => $this->totalTransaksi,
+                'total_penjualan' => $this->totalPenjualan,
+                'total_item' => $this->totalItemTerjual,
+                'total_diskon' => $this->totalDiskon,
+                'total_pajak' => $this->totalPajak,
+            ],
+            'toko' => \App\Models\PengaturanToko::first(),
+        ];
+
+        $pdf = Pdf::loadView('exports.laporan-penjualan-berkala-pdf', $data)
+            ->setPaper('a4', 'landscape');
+
+        return $pdf->download('laporan-penjualan-berkala-' . $mulai . '-sd-' . $akhir . '.pdf');
     }
 }

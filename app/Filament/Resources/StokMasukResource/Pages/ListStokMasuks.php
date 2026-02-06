@@ -14,7 +14,16 @@ class ListStokMasuks extends ListRecords
     {
         return [
             Actions\CreateAction::make()
-                ->label('Tambah Stok Masuk'),
+                ->label('Tambah Stok Masuk')
+                ->icon('heroicon-o-plus'),
+        ];
+    }
+
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            StokMasukResource\Widgets\StokMasukStatsWidget::class,
+            // StokMasukResource\Widgets\StokMasukChartWidget::class,
         ];
     }
 }

@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+// ============================================
+// Model HargaEceran
+// ============================================
+class HargaEceran extends Model
+{
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'harga_eceran';
+
+    protected $fillable = [
+        'produk_id',
+        'satuan_paket_id',
+        'satuan_eceran_id',
+        'jumlah_per_paket',
+        'harga_paket',
+        'harga_per_eceran',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'harga_paket' => 'decimal:2',
+        'harga_per_eceran' => 'decimal:2',
+        'is_active' => 'boolean',
+    ];
+
+    /**
+     * Relasi ke Produk
+     */
+    public function produk()
+    {
+        return $this->belongsTo(Produk::class);
+    }
+
+    /**
+     * Relasi ke Satuan Paket
+     */
+    public function satuanPaket()
+    {
+        return $this->belongsTo(SatuanProduk::class, 'satuan_paket_id');
+    }
+
+    /**
+     * Relasi ke Satuan Eceran
+     */
+    public function satuanEceran()
+    {
+        return $this->belongsTo(SatuanProduk::class, 'satuan_eceran_id');
+    }
+
+    /**
+     * Hitung harga berdasarkan qty dan tipe satuan
+     */
+    public function hitungHarga($qty, $tipeSatuan = 'paket'): float
+    {
+        if ($tipeSatuan === 'eceran') {
+            return $this->harga_per_eceran * $qty;
+        }
+
+        return $this->harga_paket * $qty;
+    }
+
+    /**
+     * Konversi qty dari paket ke eceran atau sebaliknya
+     */
+    public function konversi($qty, $dari = 'paket', $ke = 'eceran')
+    {
+        if ($dari === 'paket' && $ke === 'eceran') {
+            return $qty * $this->jumlah_per_paket;
+        }
+
+        if ($dari === 'eceran' && $ke === 'paket') {
+            return $qty / $this->jumlah_per_paket;
+        }
+
+        return $qty;
+    }
+}

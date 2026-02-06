@@ -26,6 +26,8 @@ class SupplierResource extends Resource
 
     protected static ?string $label = 'Supplier';
 
+    protected static ?string $slug = 'supplier';
+
     protected static ?string $cluster = Master::class;
 
     protected static ?int $navigationSort = 1;
@@ -101,10 +103,10 @@ class SupplierResource extends Resource
             ]);
     }
 
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->hasRole('admin');
-    }
+    // public static function canAccess(): bool
+    // {
+    //     return auth()->user()?->hasRole('admin');
+    // }
 
     public static function getRelations(): array
     {

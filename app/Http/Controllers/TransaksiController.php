@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Transaksi;
 use App\Models\PengaturanToko;
 use App\Models\PengaturanPrinter;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Mike42\Escpos\Printer;
 use Mike42\Escpos\PrintConnectors\WindowsPrintConnector;
@@ -17,61 +18,40 @@ class TransaksiController extends Controller
     {
         $pengaturanPrinter = PengaturanPrinter::first();
 
-        $transaksi = Transaksi::with(['user', 'detailTransaksi.produk', 'metodePembayaran'])->findOrFail($id);
+        $transaksi = Transaksi::with([
+            'user',
+            'detailTransaksi.produk',
+            'metodePembayaran',
+            'pelanggan',
+            'kodeDiskon',
+            'pajakPpn'
+        ])->findOrFail($id);
+
         $toko = PengaturanToko::first();
 
         try {
             // 🔹 DETEKSI SISTEM OPERASI
             $os = PHP_OS_FAMILY;
-            if ($os === 'Windows') {
-                $connector = new WindowsPrintConnector($pengaturanPrinter->windows_print_connector); // Ganti nama printer sesuai sistem Windows
+
+            if ($os === 'Darwin') { // macOS
+                $printerName = $pengaturanPrinter->macos_print_connector;
+
+                // Format struk lengkap dengan struktur baru
+                $struk = $this->generateStrukText($transaksi, $toko);
+
+                // Kirim ke CUPS dengan format string penuh
+                exec("echo '$struk' | lp -d $printerName -o raw");
+
+                return back()->with('success', 'Struk berhasil dicetak!');
+            } elseif ($os === 'Windows') {
+                $connector = new WindowsPrintConnector($pengaturanPrinter->windows_print_connector);
             } elseif ($os === 'Linux') {
-                $connector = new FilePrintConnector($pengaturanPrinter->linux_print_connector); // Ganti sesuai lokasi printer di Linux
-            } elseif ($os === 'Darwin') { // macOS
-                if ($os === 'Darwin') { // macOS
-                    $printerName = $pengaturanPrinter->macos_print_connector; // Ganti dengan nama printer dari `lpstat -p -d`
-
-                    // Format struk lengkap
-                    $struk = "===========================\n";
-                    $struk .= strtoupper($toko->nama_toko) . "\n";
-                    $struk .= $toko->alamat . "\n";
-                    $struk .= "Telp: " . $toko->telepon . "\n";
-                    $struk .= date('d/m/Y H:i') . "\n";
-                    $struk .= "===========================\n";
-                    $struk .= "Kode: " . $transaksi->nota_transaksi . "\n";
-                    $struk .= "Kasir: " . $transaksi->user->name . "\n";
-                    $struk .= str_repeat("-", 32) . "\n";
-
-                    foreach ($transaksi->detailTransaksi as $item) {
-                        $struk .= $item->produk->nama_produk . "\n";
-                        $struk .= sprintf("%-3s x %-8s %13s\n",
-                            $item->jumlah,
-                            number_format($item->harga_satuan, 0, ',', '.'),
-                            number_format($item->total_harga, 0, ',', '.')
-                        );
-                    }
-
-                    $struk .= str_repeat("=", 32) . "\n";
-                    $struk .= sprintf("TOTAL     : Rp%s\n", number_format($transaksi->total_setelah_diskon, 0, ',', '.'));
-                    $struk .= sprintf("BAYAR     : Rp%s\n", number_format($transaksi->total_bayar, 0, ',', '.'));
-                    $kembalian = $transaksi->total_bayar - $transaksi->total_setelah_diskon;
-                    $struk .= sprintf("KEMBALI   : Rp%s\n", number_format($kembalian, 0, ',', '.'));
-                    $struk .= "Metode    : " . ($transaksi->metodePembayaran->nama_metode ?? '-') . "\n";
-                    $struk .= "===========================\n";
-                    $struk .= "~ Terima Kasih ~\n";
-                    $struk .= "Barang yang sudah dibeli\n";
-                    $struk .= "tidak dapat dikembalikan.\n\n\n\n\n";
-
-                    // Kirim ke CUPS dengan format string penuh
-                    exec("echo '$struk' | lp -d $printerName -o raw");
-
-                    return back()->with('success', 'Struk berhasil dicetak!');
-                }
+                $connector = new FilePrintConnector($pengaturanPrinter->linux_print_connector);
             } else {
                 throw new \Exception("Sistem operasi tidak didukung.");
             }
 
-            // 🔹 INISIALISASI PRINTER
+            // 🔹 INISIALISASI PRINTER (untuk Windows & Linux)
             $printer = new Printer($connector);
 
             // 🔹 Cetak Logo
@@ -81,44 +61,127 @@ class TransaksiController extends Controller
                 $printer->graphics($logo);
             }
 
-            // 🔹 Cetak Detail Struk
+            // 🔹 Header Toko
             $printer->setJustification(Printer::JUSTIFY_CENTER);
             $printer->setEmphasis(true);
             $printer->text(strtoupper($toko->nama_toko) . "\n");
             $printer->setEmphasis(false);
             $printer->text($toko->alamat . "\n");
             $printer->text("Telp: " . $toko->telepon . "\n");
-            $printer->text(date('d/m/Y H:i') . "\n");
+            $printer->text(date('d/m/Y H:i', strtotime($transaksi->tanggal_transaksi)) . "\n");
+            $printer->text(str_repeat("=", 32) . "\n");
             $printer->feed();
 
-            // 🔹 Cetak Info Transaksi
+            // 🔹 Info Transaksi
             $printer->setJustification(Printer::JUSTIFY_LEFT);
             $printer->text("Kode: " . $transaksi->nota_transaksi . "\n");
             $printer->text("Kasir: " . $transaksi->user->name . "\n");
+
+            if ($transaksi->pelanggan) {
+                $printer->text("Pelanggan: " . $transaksi->pelanggan->nama_pelanggan . "\n");
+            }
+
+            $printer->text("Status: " . strtoupper($transaksi->status_pembayaran) . "\n");
             $printer->text(str_repeat("-", 32) . "\n");
 
             // 🔹 Detail Barang
             foreach ($transaksi->detailTransaksi as $item) {
-                $printer->text($item->produk->nama_produk . "\n");
+                $printer->text($item->nama_produk . "\n");
+
                 $line = sprintf(
                     "%-3s x %-8s Rp%-10s\n",
-                    $item->jumlah,
+                    $item->jumlah . ' ' . $item->nama_satuan,
                     number_format($item->harga_satuan, 0, ',', '.'),
-                    number_format($item->total_harga, 0, ',', '.')
+                    number_format($item->subtotal, 0, ',', '.')
                 );
                 $printer->text($line);
+
+                // Tampilkan diskon per item jika ada
+                if ($item->total_diskon > 0) {
+                    $printer->text(sprintf("  Diskon Item: -Rp%s\n",
+                        number_format($item->total_diskon, 0, ',', '.')
+                    ));
+                }
             }
 
             // 🔹 Ringkasan Pembayaran
             $printer->text(str_repeat("=", 32) . "\n");
-            $printer->text(sprintf("TOTAL     : Rp%s\n", number_format($transaksi->total_setelah_diskon, 0, ',', '.')));
-            $printer->text(sprintf("BAYAR     : Rp%s\n", number_format($transaksi->total_bayar, 0, ',', '.')));
-            $kembalian = $transaksi->total_bayar - $transaksi->total_setelah_diskon;
-            $printer->text(sprintf("KEMBALI   : Rp%s\n", number_format($kembalian, 0, ',', '.')));
-            $printer->text("Metode    : " . ($transaksi->metodePembayaran->nama_metode ?? '-') . "\n");
+            $printer->text(sprintf("Subtotal  : Rp%s\n",
+                number_format($transaksi->subtotal, 0, ',', '.')
+            ));
 
+            // Total Diskon Produk
+            if ($transaksi->total_diskon_produk > 0) {
+                $printer->text(sprintf("Diskon Produk: -Rp%s\n",
+                    number_format($transaksi->total_diskon_produk, 0, ',', '.')
+                ));
+            }
+
+            // Diskon Kode
+            if ($transaksi->total_diskon_kode > 0) {
+                $kodeDiskonText = "Diskon Kode";
+                if ($transaksi->kodeDiskon) {
+                    $kodeDiskonText .= " (" . $transaksi->kodeDiskon->kode . ")";
+                }
+                $printer->text(sprintf("%s: -Rp%s\n",
+                    $kodeDiskonText,
+                    number_format($transaksi->total_diskon_kode, 0, ',', '.')
+                ));
+            }
+
+            // Total Diskon
+            if ($transaksi->total_diskon > 0) {
+                $printer->text(sprintf("Total Diskon: -Rp%s\n",
+                    number_format($transaksi->total_diskon, 0, ',', '.')
+                ));
+            }
+
+            if ($transaksi->nilai_pajak > 0) {
+                // Total Akhir (setelah diskon)
+                $printer->text(str_repeat("-", 32) . "\n");
+                $printer->text(sprintf("Total Akhir: Rp%s\n",
+                    number_format($transaksi->total_akhir ?? ($transaksi->subtotal - $transaksi->total_diskon), 0, ',', '.')
+                ));
+
+                // PPN
+                $persen = $transaksi->pajakPpn ? $transaksi->pajakPpn->persen : 11;
+                $printer->text(sprintf("PPN %s%%   : +Rp%s\n",
+                    $persen,
+                    number_format($transaksi->nilai_pajak, 0, ',', '.')
+                ));
+            }
+
+            // Grand Total
+            $printer->setEmphasis(true);
+            $printer->text(sprintf("GRAND TOTAL: Rp%s\n",
+                number_format($transaksi->grand_total, 0, ',', '.')
+            ));
+            $printer->setEmphasis(false);
+
+            $printer->text(str_repeat("-", 32) . "\n");
+
+            // Uang yang dibayar
+            $printer->text(sprintf("Uang Bayar : Rp%s\n",
+                number_format($transaksi->total_bayar, 0, ',', '.')
+            ));
+
+            // Kembalian atau Sisa Pembayaran
+            if ($transaksi->status_pembayaran === 'lunas') {
+                $printer->text(sprintf("Kembalian  : Rp%s\n",
+                    number_format($transaksi->kembalian, 0, ',', '.')
+                ));
+            } else {
+                $printer->text(sprintf("Sisa Bayar : Rp%s\n",
+                    number_format($transaksi->sisa_pembayaran, 0, ',', '.')
+                ));
+            }
+
+            $printer->text("Metode     : " . ($transaksi->metodePembayaran->nama_metode ?? '-') . "\n");
+
+            // 🔹 Footer
             $printer->feed();
             $printer->setJustification(Printer::JUSTIFY_CENTER);
+            $printer->text(str_repeat("=", 32) . "\n");
             $printer->text("~ Terima Kasih ~\n");
             $printer->text("Barang yang sudah dibeli\n");
             $printer->text("tidak dapat dikembalikan.\n");
@@ -128,8 +191,126 @@ class TransaksiController extends Controller
             $printer->close();
 
             return back()->with('success', 'Struk berhasil dicetak!');
+
         } catch (\Exception $e) {
             return back()->with('error', 'Gagal mencetak struk: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Generate teks struk untuk macOS
+     */
+    private function generateStrukText($transaksi, $toko)
+    {
+        $struk = str_repeat("=", 32) . "\n";
+        $struk .= strtoupper($toko->nama_toko) . "\n";
+        $struk .= $toko->alamat . "\n";
+        $struk .= "Telp: " . $toko->telepon . "\n";
+        $struk .= date('d/m/Y H:i', strtotime($transaksi->tanggal_transaksi)) . "\n";
+        $struk .= str_repeat("=", 32) . "\n";
+
+        $struk .= "Kode: " . $transaksi->nota_transaksi . "\n";
+        $struk .= "Kasir: " . $transaksi->user->name . "\n";
+
+        if ($transaksi->pelanggan) {
+            $struk .= "Pelanggan: " . $transaksi->pelanggan->nama_pelanggan . "\n";
+        }
+
+        $struk .= "Status: " . strtoupper($transaksi->status_pembayaran) . "\n";
+        $struk .= str_repeat("-", 32) . "\n";
+
+        // Detail Barang
+        foreach ($transaksi->detailTransaksi as $item) {
+            $struk .= $item->nama_produk . "\n";
+            $struk .= sprintf("%-3s x %-8s %13s\n",
+                $item->jumlah . ' ' . $item->nama_satuan,
+                number_format($item->harga_satuan, 0, ',', '.'),
+                number_format($item->subtotal, 0, ',', '.')
+            );
+
+            if ($item->total_diskon > 0) {
+                $struk .= sprintf("  Diskon Item: -%s\n",
+                    number_format($item->total_diskon, 0, ',', '.')
+                );
+            }
+        }
+
+        // Ringkasan
+        $struk .= str_repeat("=", 32) . "\n";
+        $struk .= sprintf("Subtotal  : Rp%s\n", number_format($transaksi->subtotal, 0, ',', '.'));
+
+        if ($transaksi->total_diskon_produk > 0) {
+            $struk .= sprintf("Diskon Produk: -Rp%s\n", number_format($transaksi->total_diskon_produk, 0, ',', '.'));
+        }
+
+        if ($transaksi->total_diskon_kode > 0) {
+            $kodeText = "Diskon Kode";
+            if ($transaksi->kodeDiskon) {
+                $kodeText .= " (" . $transaksi->kodeDiskon->kode . ")";
+            }
+            $struk .= sprintf("%s: -Rp%s\n", $kodeText, number_format($transaksi->total_diskon_kode, 0, ',', '.'));
+        }
+
+        if ($transaksi->total_diskon > 0) {
+            $struk .= sprintf("Total Diskon: -Rp%s\n", number_format($transaksi->total_diskon, 0, ',', '.'));
+        }
+
+        $struk .= str_repeat("-", 32) . "\n";
+        $struk .= sprintf("Total Akhir: Rp%s\n",
+            number_format($transaksi->total_akhir ?? ($transaksi->subtotal - $transaksi->total_diskon), 0, ',', '.')
+        );
+
+        if ($transaksi->nilai_pajak > 0) {
+            $persen = $transaksi->pajakPpn ? $transaksi->pajakPpn->persen : 11;
+            $struk .= sprintf("PPN %s%%   : +Rp%s\n", $persen, number_format($transaksi->nilai_pajak, 0, ',', '.'));
+        }
+
+        $struk .= sprintf("GRAND TOTAL: Rp%s\n", number_format($transaksi->grand_total, 0, ',', '.'));
+        $struk .= str_repeat("-", 32) . "\n";
+
+        $struk .= sprintf("Uang Bayar : Rp%s\n", number_format($transaksi->total_bayar, 0, ',', '.'));
+
+        if ($transaksi->status_pembayaran === 'lunas') {
+            $struk .= sprintf("Kembalian  : Rp%s\n", number_format($transaksi->kembalian, 0, ',', '.'));
+        } else {
+            $struk .= sprintf("Kurang Bayar : Rp%s\n", number_format($transaksi->sisa_pembayaran, 0, ',', '.'));
+        }
+
+        $struk .= "Metode     : " . ($transaksi->metodePembayaran->nama_metode ?? '-') . "\n";
+        $struk .= str_repeat("=", 32) . "\n";
+        $struk .= "~ Terima Kasih ~\n";
+        $struk .= "Barang yang sudah dibeli\n";
+        $struk .= "tidak dapat dikembalikan.\n\n\n\n\n";
+
+        return $struk;
+    }
+
+    /**
+     * Cetak Invoice dalam format PDF
+     */
+    public function cetakInvoice($id)
+    {
+        $transaksi = Transaksi::with([
+            'user',
+            'pelanggan',
+            'detailTransaksi.produk',
+            'detailTransaksi.satuan',
+            'metodePembayaran',
+            'kodeDiskon',
+            'pajakPpn',
+            'shiftKerja'
+        ])->findOrFail($id);
+
+        $toko = PengaturanToko::first();
+
+        $pdf = Pdf::loadView('exports.invoice-transaksi', [
+            'transaksi' => $transaksi,
+            'toko' => $toko,
+        ])->setPaper('a4', 'portrait');
+
+        $filename = 'invoice-' . preg_replace('/[^A-Za-z0-9_-]/', '', $transaksi->nota_transaksi) . '.pdf';
+
+        return $pdf->download($filename);
+
     }
 }

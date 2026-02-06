@@ -19,6 +19,7 @@ class PengaturanToko extends Model
         'email',
         'logo',
         'keterangan',
+        'modal_awal'
     ];
 
     protected $casts = [

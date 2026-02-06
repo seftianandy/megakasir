@@ -26,6 +26,8 @@ class PengaturanTokoResource extends Resource
 
     protected static ?string $label = 'Pengaturan Toko';
 
+    protected static ?string $slug = 'pengaturan-toko';
+
     protected static ?string $cluster = Pengaturan::class;
 
     protected static ?int $navigationSort = 1;
@@ -62,8 +64,7 @@ class PengaturanTokoResource extends Resource
                 Tables\Columns\ImageColumn::make('logo')
                     ->disk('public')
                     ->size(50)
-                    ->square()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->square(),
                 Tables\Columns\TextColumn::make('nama_toko')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('alamat')
@@ -98,10 +99,10 @@ class PengaturanTokoResource extends Resource
             ]);
     }
 
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->hasRole('admin') ?? false;
-    }
+    // public static function canAccess(): bool
+    // {
+    //     return auth()->user()?->hasRole('admin') ?? false;
+    // }
 
     public static function getRelations(): array
     {

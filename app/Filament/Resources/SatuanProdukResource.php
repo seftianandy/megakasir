@@ -26,6 +26,8 @@ class SatuanProdukResource extends Resource
 
     protected static ?string $label = 'Satuan Produk';
 
+    protected static ?string $slug = 'satuan-produk';
+
     protected static ?string $cluster = DataProduk::class;
 
     protected static ?int $navigationSort = 3;
@@ -93,10 +95,10 @@ class SatuanProdukResource extends Resource
             ]);
     }
 
-    public static function canAccess(): bool
-    {
-        return auth()->user()?->hasRole('admin');
-    }
+    // public static function canAccess(): bool
+    // {
+    //     return auth()->user()?->hasRole('admin');
+    // }
 
     public static function getRelations(): array
     {

@@ -12,8 +12,8 @@ class Stok extends Cluster
 
     protected static ?int $navigationSort = 4;
 
-    public static function shouldRegisterNavigation(): bool
-    {
-        return auth()->user()->hasRole('admin');
-    }
+    // public static function shouldRegisterNavigation(): bool
+    // {
+    //     return auth()->user()->hasRole('admin');
+    // }
 }

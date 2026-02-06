@@ -16,7 +16,6 @@ class Supplier extends Model
         'name',
         'alamat',
         'telepon',
-        'email',
         'keterangan',
     ];
 

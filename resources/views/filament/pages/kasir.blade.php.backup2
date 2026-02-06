@@ -1,0 +1,510 @@
+<x-filament-panels::page>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {{-- KOLOM KIRI: INPUT PRODUK & CART --}}
+        <div class="lg:col-span-2 space-y-6">
+
+            {{-- CARD: INPUT PRODUK --}}
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                <h3 class="text-lg font-semibold mb-4">Input Produk</h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    {{-- Pilih Produk --}}
+                    <div class="md:col-span-5">
+                        <label class="block text-sm font-medium mb-2">Produk</label>
+                        <select
+                            wire:model.live="produkId"
+                            class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"
+                            x-init="$el.focus()"
+                            x-on:fokus-produk.window="$el.focus()"
+                        >
+                            <option value="">-- Pilih Produk --</option>
+                            @foreach(\App\Models\Produk::where('is_active', true)->orderBy('nama_produk')->get() as $p)
+                                <option value="{{ $p->id }}">
+                                    {{ $p->nama_produk }}
+                                    @if($p->barcode)
+                                        ({{ $p->barcode }})
+                                    @endif
+                                    - Stok: {{ $p->stok }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    {{-- Pilih Satuan (Jika ada opsi) --}}
+                    @if(!empty($opsiSatuan) && count($opsiSatuan) > 1)
+                        <div class="md:col-span-3">
+                            <label class="block text-sm font-medium mb-2">Satuan</label>
+                            <select
+                                wire:model.live="selectedSatuan"
+                                class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"
+                            >
+                                @foreach($opsiSatuan as $opsi)
+                                    <option value="{{ $opsi['value'] }}">
+                                        {{ $opsi['label'] }}
+                                        @if(isset($opsi['isi']))
+                                            - {{ $opsi['isi'] }}
+                                        @endif
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            {{-- Info Harga --}}
+                            @if($selectedProduk && $selectedSatuan)
+                                @php
+                                    $hargaInfo = collect($opsiSatuan)->firstWhere('value', $selectedSatuan);
+                                @endphp
+                                <p class="text-xs text-gray-500 mt-1">
+                                    Harga: Rp {{ number_format($hargaInfo['harga'] ?? 0, 0, ',', '.') }}
+                                </p>
+                            @endif
+                        </div>
+                    @endif
+
+                    {{-- Jumlah --}}
+                    <div class="{{ !empty($opsiSatuan) && count($opsiSatuan) > 1 ? 'md:col-span-2' : 'md:col-span-5' }}">
+                        <label class="block text-sm font-medium mb-2">Jumlah</label>
+                        <input
+                            type="number"
+                            wire:model="jumlah"
+                            min="1"
+                            class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"
+                        >
+                    </div>
+
+                    {{-- Tombol Tambah --}}
+                    <div class="md:col-span-2 flex items-end">
+                        <button
+                            wire:click="tambahKeKeranjang"
+                            wire:loading.attr="disabled"
+                            class="w-full bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg font-medium disabled:opacity-50"
+                        >
+                            <span wire:loading.remove wire:target="tambahKeKeranjang">
+                                <i class="fas fa-plus mr-2"></i> Tambah
+                            </span>
+                            <span wire:loading wire:target="tambahKeKeranjang">
+                                <i class="fas fa-spinner fa-spin mr-2"></i> Loading...
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Preview Produk Terpilih --}}
+                @if($selectedProduk)
+                    <div class="mt-4 p-4 bg-gray-50 dark:bg-gray-900 rounded-lg">
+                        <div class="flex items-center gap-4">
+                            @if($selectedProduk->gambar)
+                                <img src="{{ asset('storage/' . $selectedProduk->gambar) }}"
+                                     alt="{{ $selectedProduk->nama_produk }}"
+                                     class="w-16 h-16 object-cover rounded">
+                            @endif
+                            <div class="flex-1">
+                                <h4 class="font-semibold">{{ $selectedProduk->nama_produk }}</h4>
+                                <p class="text-sm text-gray-600 dark:text-gray-400">
+                                    Stok: {{ $selectedProduk->stok }} {{ $selectedProduk->satuanProduk->nama_satuan }}
+                                </p>
+                                @if($selectedProduk->has_diskon_kuantitas)
+                                    <p class="text-xs text-green-600 dark:text-green-400 mt-1">
+                                        <i class="fas fa-tag"></i> Tersedia diskon kuantitas
+                                    </p>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            </div>
+
+            {{-- CARD: KERANJANG BELANJA --}}
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow">
+                <div class="p-4 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                    <h3 class="text-lg font-semibold">
+                        Keranjang Belanja
+                        <span class="text-sm text-gray-500">({{ $totalItemDanQty ?? '0 (0)' }})</span>
+                    </h3>
+                    @if(!empty($cart))
+                        <button
+                            wire:click="resetKeranjang"
+                            wire:confirm="Yakin ingin mengosongkan keranjang?"
+                            class="text-sm text-red-600 hover:text-red-700"
+                        >
+                            <i class="fas fa-trash"></i> Kosongkan
+                        </button>
+                    @endif
+                </div>
+
+                <div class="p-4">
+                    @if(empty($cart))
+                        <div class="text-center py-12 text-gray-400">
+                            <i class="fas fa-shopping-cart text-5xl mb-4"></i>
+                            <p>Keranjang masih kosong</p>
+                        </div>
+                    @else
+                        <div class="space-y-3 max-h-96 overflow-y-auto">
+                            @foreach($cart as $index => $item)
+                                <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-3 hover:shadow-md transition">
+                                    <div class="flex gap-3">
+                                        {{-- Gambar --}}
+                                        @if($item['gambar'])
+                                            <img src="{{ $item['gambar'] }}"
+                                                 alt="{{ $item['nama'] }}"
+                                                 class="w-12 h-12 object-cover rounded">
+                                        @endif
+
+                                        {{-- Info Produk --}}
+                                        <div class="flex-1">
+                                            <h4 class="font-semibold text-sm">{{ $item['nama'] }}</h4>
+                                            <p class="text-xs text-gray-500">
+                                                {{ $item['nama_satuan'] }}
+                                                @if($item['tipe_satuan'] !== 'standar')
+                                                    <span class="text-blue-600">({{ ucfirst($item['tipe_satuan']) }})</span>
+                                                @endif
+                                            </p>
+                                            <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                                                Rp {{ number_format($item['harga_satuan'], 0, ',', '.') }}
+                                                × {{ $item['jumlah'] }}
+                                                = Rp {{ number_format($item['subtotal'], 0, ',', '.') }}
+                                            </p>
+
+                                            {{-- Diskon Qty --}}
+                                            @if($item['diskon_qty'] > 0)
+                                                <p class="text-xs text-green-600 dark:text-green-400">
+                                                    <i class="fas fa-tag"></i>
+                                                    Diskon: -Rp {{ number_format($item['diskon_qty'], 0, ',', '.') }}
+                                                </p>
+                                            @endif
+                                        </div>
+
+                                        {{-- Input Jumlah & Actions --}}
+                                        <div class="flex flex-col items-end gap-2">
+                                            <input
+                                                type="number"
+                                                wire:model.blur="cart.{{ $index }}.jumlah"
+                                                wire:change="updateJumlah({{ $index }}, $event.target.value)"
+                                                min="1"
+                                                class="w-20 text-center rounded border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm"
+                                            >
+
+                                            {{-- Total --}}
+                                            <p class="font-bold text-primary-600">
+                                                Rp {{ number_format($item['total'], 0, ',', '.') }}
+                                            </p>
+
+                                            {{-- Hapus --}}
+                                            <button
+                                                wire:click="hapusItem({{ $index }})"
+                                                class="text-red-600 hover:text-red-700 text-xs"
+                                            >
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        {{-- KOLOM KANAN: SUMMARY & PEMBAYARAN --}}
+        <div class="space-y-6">
+
+            {{-- CARD: KODE DISKON --}}
+            @if(!empty($cart))
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+                    <h3 class="text-sm font-semibold mb-3">Kode Diskon (Opsional)</h3>
+
+                    <div class="flex gap-2">
+                        <input
+                            type="text"
+                            wire:model="kodeDiskon"
+                            placeholder="Masukkan kode diskon"
+                            class="flex-1 rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm uppercase"
+                            @if($kodeDiskonValid) disabled @endif
+                        >
+
+                        @if($kodeDiskonValid)
+                            <button
+                                wire:click="hapusKodeDiskon"
+                                class="px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm"
+                            >
+                                <i class="fas fa-times"></i>
+                            </button>
+                        @else
+                            <button
+                                wire:click="validateKodeDiskon"
+                                wire:loading.attr="disabled"
+                                class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm disabled:opacity-50"
+                            >
+                                <span wire:loading.remove wire:target="validateKodeDiskon">
+                                    Pakai
+                                </span>
+                                <span wire:loading wire:target="validateKodeDiskon">
+                                    <i class="fas fa-spinner fa-spin"></i>
+                                </span>
+                            </button>
+                        @endif
+                    </div>
+
+                    @if($kodeDiskonValid)
+                        <div class="mt-2 p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded text-xs">
+                            <p class="text-green-800 dark:text-green-200 font-semibold">
+                                <i class="fas fa-check-circle"></i> {{ $kodeDiskonValid->nama_diskon }}
+                            </p>
+                            <p class="text-green-600 dark:text-green-300">
+                                Diskon:
+                                @if($kodeDiskonValid->tipe_diskon === 'persen')
+                                    {{ $kodeDiskonValid->nilai_diskon }}%
+                                @else
+                                    Rp {{ number_format($kodeDiskonValid->nilai_diskon, 0, ',', '.') }}
+                                @endif
+                            </p>
+                        </div>
+                    @endif
+                </div>
+
+                {{-- CARD: SHIFT & PPN --}}
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4 space-y-3">
+                    {{-- Pilih Shift --}}
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Shift Kerja</label>
+                        <select
+                            wire:model="shiftId"
+                            class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm"
+                        >
+                            <option value="">Tanpa Shift</option>
+                            @foreach($shifts as $shift)
+                                <option value="{{ $shift->id }}">
+                                    {{ $shift->nama_lengkap }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    {{-- Checkbox PPN --}}
+                    @if($pajakPpn)
+                        <div class="flex items-center gap-2">
+                            <input
+                                type="checkbox"
+                                wire:model.live="gunakan_ppn"
+                                id="gunakan_ppn"
+                                class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                            >
+                            <label for="gunakan_ppn" class="text-sm cursor-pointer">
+                                Gunakan {{ $pajakPpn->nama }} ({{ $pajakPpn->persen }}%)
+                            </label>
+                        </div>
+                    @endif
+                </div>
+
+                {{-- CARD: SUMMARY TOTAL --}}
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+                    <h3 class="text-sm font-semibold mb-3 border-b pb-2">Ringkasan Pembayaran</h3>
+
+                    <div class="space-y-2 text-sm">
+                        {{-- Subtotal --}}
+                        <div class="flex justify-between">
+                            <span class="text-gray-600 dark:text-gray-400">Subtotal</span>
+                            <span class="font-medium">
+                                Rp {{ number_format($subtotal ?? 0, 0, ',', '.') }}
+                            </span>
+                        </div>
+
+                        {{-- Diskon Produk --}}
+                        @if(($total_diskon_produk ?? 0) > 0)
+                            <div class="flex justify-between text-green-600 dark:text-green-400">
+                                <span>Diskon Kuantitas</span>
+                                <span>-Rp {{ number_format($total_diskon_produk, 0, ',', '.') }}</span>
+                            </div>
+                        @endif
+
+                        {{-- Diskon Kode --}}
+                        @if(($total_diskon_kode ?? 0) > 0)
+                            <div class="flex justify-between text-green-600 dark:text-green-400">
+                                <span>Diskon Kode ({{ $kodeDiskonValid->kode }})</span>
+                                <span>-Rp {{ number_format($total_diskon_kode, 0, ',', '.') }}</span>
+                            </div>
+                        @endif
+
+                        {{-- Total Diskon --}}
+                        @if(($total_diskon ?? 0) > 0)
+                            <div class="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-700">
+                                <span class="font-medium">Total Diskon</span>
+                                <span class="font-medium text-green-600 dark:text-green-400">
+                                    -Rp {{ number_format($total_diskon, 0, ',', '.') }}
+                                </span>
+                            </div>
+                        @endif
+
+                        {{-- Total Akhir (Sebelum Pajak) --}}
+                        <div class="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-700">
+                            <span class="font-medium">Total Akhir</span>
+                            <span class="font-semibold">
+                                Rp {{ number_format($total_akhir ?? 0, 0, ',', '.') }}
+                            </span>
+                        </div>
+
+                        {{-- Pajak PPN --}}
+                        @if(($nilai_pajak ?? 0) > 0)
+                            <div class="flex justify-between text-orange-600 dark:text-orange-400">
+                                <span>{{ $pajakPpn->nama }}</span>
+                                <span>+Rp {{ number_format($nilai_pajak, 0, ',', '.') }}</span>
+                            </div>
+                        @endif
+
+                        {{-- Grand Total --}}
+                        <div class="flex justify-between pt-3 border-t-2 border-gray-300 dark:border-gray-600">
+                            <span class="text-lg font-bold">GRAND TOTAL</span>
+                            <span class="text-lg font-bold text-primary-600">
+                                Rp {{ number_format($grand_total ?? 0, 0, ',', '.') }}
+                            </span>
+                        </div>
+
+                        {{-- Preview Laba --}}
+                        @if(($total_laba_kotor ?? 0) > 0)
+                            <div class="mt-3 p-2 bg-blue-50 dark:bg-blue-900/20 rounded text-xs">
+                                <div class="flex justify-between text-blue-700 dark:text-blue-300">
+                                    <span>Estimasi Laba Kotor</span>
+                                    <span class="font-semibold">
+                                        Rp {{ number_format($total_laba_kotor, 0, ',', '.') }}
+                                    </span>
+                                </div>
+                                <div class="flex justify-between text-blue-600 dark:text-blue-400 mt-1">
+                                    <span>Margin</span>
+                                    <span>{{ number_format($margin_rata_rata ?? 0, 2) }}%</span>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+
+                {{-- CARD: PEMBAYARAN --}}
+                <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+                    <h3 class="text-sm font-semibold mb-3">Pembayaran</h3>
+
+                    <div class="space-y-3">
+                        {{-- Status Pembayaran --}}
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Status Pembayaran</label>
+                            <div class="space-y-2">
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input
+                                        type="radio"
+                                        wire:model.live="statusPembayaran"
+                                        value="lunas"
+                                        class="text-primary-600 focus:ring-primary-500"
+                                    >
+                                    <span class="text-sm">Lunas</span>
+                                </label>
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input
+                                        type="radio"
+                                        wire:model.live="statusPembayaran"
+                                        value="kasbon"
+                                        class="text-primary-600 focus:ring-primary-500"
+                                    >
+                                    <span class="text-sm">Kasbon/Hutang</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        {{-- Metode Pembayaran --}}
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Metode Pembayaran</label>
+                            <select
+                                wire:model="metodePembayaranId"
+                                class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm"
+                            >
+                                <option value="">-- Pilih Metode --</option>
+                                @forelse($metodePembayarans as $metode)
+                                    <option value="{{ $metode->id }}">{{ $metode->nama_metode }}</option>
+                                @empty
+                                    <option value="" disabled>Tidak ada metode pembayaran</option>
+                                @endforelse
+                            </select>
+                        </div>
+
+                        {{-- Pelanggan --}}
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Pelanggan</label>
+                            <select
+                                wire:model="pelangganId"
+                                class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm"
+                            >
+                                @foreach($pelanggans as $pelanggan)
+                                    <option value="{{ $pelanggan->id }}">{{ $pelanggan->nama }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        {{-- Uang Dibayar --}}
+                        <div>
+                            <label class="block text-sm font-medium mb-2">
+                                @if($statusPembayaran === 'lunas')
+                                    Uang Dibayar
+                                @else
+                                    Uang Muka / Cicilan
+                                @endif
+                            </label>
+                            <input
+                                type="number"
+                                wire:model.live="uangDibayar"
+                                class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900"
+                                placeholder="0"
+                            >
+                        </div>
+
+                        {{-- Kembalian / Sisa --}}
+                        @if($uangDibayar > 0)
+                            <div class="p-3 rounded-lg {{ $statusPembayaran === 'lunas' ? 'bg-green-50 dark:bg-green-900/20' : 'bg-orange-50 dark:bg-orange-900/20' }}">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm font-medium">
+                                        @if($statusPembayaran === 'lunas')
+                                            Kembalian
+                                        @else
+                                            Sisa Pembayaran
+                                        @endif
+                                    </span>
+                                    <span class="text-lg font-bold {{ $statusPembayaran === 'lunas' ? 'text-green-700 dark:text-green-300' : 'text-orange-700 dark:text-orange-300' }}">
+                                        @if($statusPembayaran === 'lunas')
+                                            Rp {{ number_format($kembalian ?? 0, 0, ',', '.') }}
+                                        @else
+                                            Rp {{ number_format($sisa_pembayaran ?? 0, 0, ',', '.') }}
+                                        @endif
+                                    </span>
+                                </div>
+                            </div>
+                        @endif
+
+                        {{-- Tombol Proses --}}
+                        <div class="grid grid-cols-2 gap-2 pt-3">
+                            <button
+                                wire:click="prosesBayarDanSimpan"
+                                wire:loading.attr="disabled"
+                                class="w-full bg-success-600 hover:bg-success-700 text-white px-4 py-3 rounded-lg font-medium disabled:opacity-50"
+                            >
+                                <span wire:loading.remove wire:target="prosesBayarDanSimpan">
+                                    <i class="fas fa-save mr-2"></i> Simpan
+                                </span>
+                                <span wire:loading wire:target="prosesBayarDanSimpan">
+                                    <i class="fas fa-spinner fa-spin"></i>
+                                </span>
+                            </button>
+                            <button
+                                wire:click="prosesBayarDanCetak"
+                                wire:loading.attr="disabled"
+                                class="w-full bg-primary-600 hover:bg-primary-700 text-white px-4 py-3 rounded-lg font-medium disabled:opacity-50"
+                            >
+                                <span wire:loading.remove wire:target="prosesBayarDanCetak">
+                                    <i class="fas fa-print mr-2"></i> Cetak
+                                </span>
+                                <span wire:loading wire:target="prosesBayarDanCetak">
+                                    <i class="fas fa-spinner fa-spin"></i>
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
+        </div>
+    </div>
+</x-filament-panels::page>

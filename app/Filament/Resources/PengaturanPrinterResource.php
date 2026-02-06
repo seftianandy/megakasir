@@ -26,6 +26,8 @@ class PengaturanPrinterResource extends Resource
 
     protected static ?string $label = 'Pengaturan Printer';
 
+    protected static ?string $slug = 'pengaturan-printer';
+
     protected static ?string $cluster = Pengaturan::class;
 
     protected static ?int $navigationSort = 2;
