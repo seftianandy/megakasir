@@ -46,8 +46,9 @@ class AppUpdateService
 
                 // Cek dari GitHub Releases
                 /** @var \Illuminate\Http\Client\Response $response */
-                $response = Http::timeout(10)
-                    ->get("https://api.github.com/repos/{$this->githubOwner}/{$this->githubRepo}/releases/latest");
+                $response = Http::withUserAgent('MyLaravelApp') // Tambahkan ini
+                            ->timeout(10)
+                            ->get("https://api.github.com/repos/{$this->githubOwner}/{$this->githubRepo}/releases/latest");
 
                 if ($response->successful()) {
                     $data = $response->json();
