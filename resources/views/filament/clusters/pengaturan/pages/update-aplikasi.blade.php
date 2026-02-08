@@ -51,40 +51,28 @@
                 </div>
 
                 @if($latestVersion)
+                    {{-- Show version info --}}
                     <div class="space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="text-sm text-gray-500 dark:text-gray-400">Version:</span>
-                            <span class="text-sm font-mono font-semibold {{ $hasUpdate ? 'text-yellow-600 dark:text-yellow-400' : 'text-green-600 dark:text-green-400' }}">
-                                {{ $latestVersion['version'] }}
-                            </span>
-                        </div>
-                        @if(isset($latestVersion['published_at']))
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm text-gray-500 dark:text-gray-400">Released:</span>
-                                <span class="text-sm text-gray-700 dark:text-gray-300">
-                                    {{ \Carbon\Carbon::parse($latestVersion['published_at'])->diffForHumans() }}
-                                </span>
+                        <!-- existing code -->
+                    </div>
+                @elseif($latestVersion === null)
+                    {{-- Failed to fetch from GitHub --}}
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/10 p-3 rounded-lg">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                            </svg>
+                            <div>
+                                <p class="font-medium">Gagal mengecek update</p>
+                                <p class="text-xs mt-1">Tidak dapat terhubung ke GitHub. Periksa koneksi internet atau konfigurasi GitHub di .env</p>
                             </div>
-                        @endif
-                        <div class="mt-4">
-                            @if($hasUpdate)
-                                <div class="flex items-center gap-2 text-sm text-yellow-600 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/10 p-2 rounded-lg">
-                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>
-                                    </svg>
-                                    <span class="font-medium">Update tersedia!</span>
-                                </div>
-                            @else
-                                <div class="flex items-center gap-2 text-sm text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/10 p-2 rounded-lg">
-                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
-                                    </svg>
-                                    <span class="font-medium">Aplikasi sudah terbaru</span>
-                                </div>
-                            @endif
                         </div>
+                        <button wire:click="checkForUpdates" class="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+                            Coba lagi
+                        </button>
                     </div>
                 @else
+                    {{-- Still loading --}}
                     <div class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                         <svg class="w-5 h-5 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
@@ -214,9 +202,9 @@
             <div class="space-y-6">
                 {{-- Version 1.2.0 --}}
                 <div class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
-                    <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-blue-500 border-4 border-white dark:border-gray-900"></div>
+                    {{-- <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-blue-500 border-4 border-white dark:border-gray-900"></div> --}}
                     <div class="mb-2">
-                        <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-blue-100 text-blue-700 rounded dark:bg-blue-900/30 dark:text-blue-400">
+                        <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
                             v1.2.0
                         </span>
                         <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">13 Juni 2025</span>
@@ -246,7 +234,7 @@
 
                 {{-- Version 1.1.0 --}}
                 <div class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
-                    <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-gray-400 border-4 border-white dark:border-gray-900"></div>
+                    {{-- <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-gray-400 border-4 border-white dark:border-gray-900"></div> --}}
                     <div class="mb-2">
                         <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
                             v1.1.0
@@ -266,7 +254,7 @@
 
                 {{-- Version 1.0.0 --}}
                 <div class="relative pl-6">
-                    <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-gray-300 border-4 border-white dark:border-gray-900"></div>
+                    {{-- <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-gray-300 border-4 border-white dark:border-gray-900"></div> --}}
                     <div class="mb-2">
                         <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
                             v1.0.0
