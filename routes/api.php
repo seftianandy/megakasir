@@ -33,10 +33,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/produk', [KasirApiController::class, 'listProduk']);
     Route::get('/metode-pembayaran', [KasirApiController::class, 'listMetodePembayaran']);
     Route::post('/transaksi', [KasirApiController::class, 'simpanTransaksi']);
+    Route::post('/kasir/hitung-harga', [KasirApiController::class, 'hitungHarga']);
+    Route::post('/kasir/cek-stok', [KasirApiController::class, 'cekStok']);
+
+    // Transaksi
+    Route::get('/transaksi', [KasirApiController::class, 'index']);
+    Route::get('/transaksi/{id}', [KasirApiController::class, 'show']);
+    Route::get('/transaksi/{id}/struk', [KasirApiController::class, 'dataStruk']);
 
     // Shift Kerja
     Route::get('/shift/active', [ShiftApiController::class, 'getActive']);
     Route::get('/shift/detect', [ShiftApiController::class, 'detectCurrent']);
+    Route::post('/shift/open', [ShiftApiController::class, 'openShift']);
+    Route::post('/shift/close', [ShiftApiController::class, 'closeShift']);
 
     // Kode Diskon
     Route::get('/kode-diskon/aktif', [KodeDiskonApiController::class, 'getAktif']);

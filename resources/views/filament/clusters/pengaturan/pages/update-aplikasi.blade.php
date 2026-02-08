@@ -89,7 +89,7 @@
                 <div>
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">Update Aplikasi</h3>
                     <p class="text-sm text-gray-600 dark:text-gray-400">
-                        Versi aplikasi terbaru atau perbaikan bug akan diperbarui otomatis dari repository GitHub.
+                        Versi aplikasi terbaru atau perbaikan bug akan diperbarui otomatis.
                         Pastikan Anda sudah melakukan backup data sebelum melakukan update.
                     </p>
                 </div>
@@ -113,19 +113,6 @@
                         :disabled="$isUpdating"
                     >
                         {{ $isUpdating ? 'Updating...' : 'Update Sekarang' }}
-                    </x-filament::button>
-                @endif
-
-                @if($latestVersion && isset($latestVersion['html_url']))
-                    <x-filament::button
-                        tag="a"
-                        :href="$latestVersion['html_url']"
-                        target="_blank"
-                        color="gray"
-                        icon="heroicon-o-arrow-top-right-on-square"
-                        outlined
-                    >
-                        Lihat di GitHub
                     </x-filament::button>
                 @endif
             </div>

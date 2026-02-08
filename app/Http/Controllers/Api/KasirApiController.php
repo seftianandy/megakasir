@@ -132,4 +132,26 @@ class KasirApiController extends Controller
             return response()->json(['message' => 'Gagal menyimpan transaksi', 'error' => $e->getMessage()], 500);
         }
     }
+
+    public function hitungHarga(Request $request)
+    {
+        $request->validate([
+            'produk_id' => 'required|exists:produks,id',
+            'jumlah' => 'required|numeric|min:1',
+            'satuan_id' => 'required'
+        ]);
+
+        $produk = Produk::with('hargaEceranAktif')->findOrFail($request->produk_id);
+
+        $result = $produk->hitungHargaLengkap(
+            $request->jumlah,
+            $request->satuan_id
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => $result
+        ]);
+    }
+
 }

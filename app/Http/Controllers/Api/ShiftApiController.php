@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ShiftKerja;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 
 class ShiftApiController extends Controller
@@ -49,4 +50,41 @@ class ShiftApiController extends Controller
             ], 500);
         }
     }
+
+    public function openShift(Request $request)
+    {
+        $request->validate([
+            'shift_id' => 'required|exists:shift_kerjas,id',
+            'saldo_awal' => 'required|numeric|min:0'
+        ]);
+
+        $shift = ShiftKerja::openShift(
+            $request->shift_id,
+            Auth::id(),
+            $request->saldo_awal
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => $shift
+        ]);
+    }
+
+    public function closeShift(Request $request)
+    {
+        $request->validate([
+            'saldo_akhir' => 'required|numeric|min:0'
+        ]);
+
+        $shift = ShiftKerja::closeActiveShift(
+            Auth::id(),
+            $request->saldo_akhir
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => $shift
+        ]);
+    }
+
 }
