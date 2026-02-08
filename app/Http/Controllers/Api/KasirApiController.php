@@ -10,13 +10,58 @@ use App\Models\MetodePembayaran;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use App\Http\Requests\StoreTransaksiRequest;
 
 class KasirApiController extends Controller
 {
+    // public function listProduk()
+    // {
+    //     return response()->json(Produk::orderBy('id')->get());
+    // }
+
     public function listProduk()
     {
-        return response()->json(Produk::orderBy('id')->get());
+        try {
+            $produks = Produk::with([
+                'kategoriProduk',
+                'satuanProduk',
+                'hargaEceranAktif.satuanPaket',
+                'hargaEceranAktif.satuanEceran'
+            ])
+            ->where('is_active', true)
+            ->orderBy('nama_produk')
+            ->get()
+            ->map(function($produk) {
+                return [
+                    'id' => $produk->id,
+                    'nama_produk' => $produk->nama_produk,
+                    'kode_produk' => $produk->kode_produk,
+                    'barcode' => $produk->barcode,
+                    'harga_jual' => $produk->harga_jual,
+                    'hpp' => $produk->hpp,
+                    'stok' => $produk->stok,
+                    'gambar' => $produk->gambar,
+                    'satuan_id' => $produk->satuan_id,
+                    'satuan' => $produk->satuanProduk,
+                    'kategori' => $produk->kategoriProduk,
+                    'has_harga_eceran' => $produk->has_harga_eceran,
+                    'harga_eceran_aktif' => $produk->hargaEceranAktif,
+                    'opsi_satuan' => $produk->opsi_satuan, // Accessor dari Model Produk
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'data' => $produks
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Error listProduk API: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memuat data produk'
+            ], 500);
+        }
     }
 
     public function listMetodePembayaran()

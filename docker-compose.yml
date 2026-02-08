@@ -1,56 +1,149 @@
 services:
-    laravel.test:
+    # ============================================
+    # FrankenPHP - Web Server + PHP Runtime
+    # ============================================
+    app:
         build:
-            context: './vendor/laravel/sail/runtimes/8.4'
+            context: .
             dockerfile: Dockerfile
-            args:
-                WWWGROUP: '${WWWGROUP}'
-        image: 'sail-8.4/app'
-        extra_hosts:
-            - 'host.docker.internal:host-gateway'
+        container_name: megakasir-app
+        restart: unless-stopped
         ports:
-            - '${APP_PORT:-8000}:80'
-            - '${VITE_PORT:-5173}:${VITE_PORT:-5173}'
-        environment:
-            WWWUSER: '${WWWUSER}'
-            LARAVEL_SAIL: 1
-            XDEBUG_MODE: '${SAIL_XDEBUG_MODE:-off}'
-            XDEBUG_CONFIG: '${SAIL_XDEBUG_CONFIG:-client_host=host.docker.internal}'
-            IGNITION_LOCAL_SITES_PATH: '${PWD}'
+            - "8000:80"
+            - "8443:443"
+            - "8443:443/udp"
         volumes:
-            - '.:/var/www/html'
-        networks:
-            - sail
+            - .:/app:delegated
+            - vendor_data:/app/vendor # Vendor di volume terpisah
+            - caddy_data:/data
+            - caddy_config:/config
+        environment:
+            # Hapus SERVER_NAME dan FRANKENPHP_CONFIG karena sudah di Caddyfile
+            APP_ENV: local
+            APP_DEBUG: "true"
+            APP_KEY: base64:tpOJGm5eBpFt6eQjSeNPfAOSU7X3SHaBbB5ZzF2E9Ig=
+            DB_CONNECTION: pgsql
+            DB_HOST: pgsql
+            DB_PORT: 5432
+            DB_DATABASE: megakasir
+            DB_USERNAME: postgres
+            DB_PASSWORD: "1234"
+            REDIS_HOST: redis
+            REDIS_PASSWORD: secret
+            REDIS_PORT: 6379
+            CACHE_STORE: redis
+            SESSION_DRIVER: redis
+            QUEUE_CONNECTION: redis
         depends_on:
-            - pgsql
-    pgsql:
-        image: 'postgres:17'
-        ports:
-            - '${FORWARD_DB_PORT:-2025}:5432'
-        environment:
-            PGPASSWORD: '${DB_PASSWORD:-secret}'
-            POSTGRES_DB: '${DB_DATABASE}'
-            POSTGRES_USER: '${DB_USERNAME}'
-            POSTGRES_PASSWORD: '${DB_PASSWORD:-secret}'
-        volumes:
-            - 'sail-pgsql:/var/lib/postgresql/data'
-            - './vendor/laravel/sail/database/pgsql/create-testing-database.sql:/docker-entrypoint-initdb.d/10-create-testing-database.sql'
+            pgsql:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
         networks:
-            - sail
+            - megakasir
+
+    # ============================================
+    # PostgreSQL 16 - Database
+    # ============================================
+    pgsql:
+        image: postgres:16-alpine
+        container_name: megakasir-pgsql
+        restart: unless-stopped
+        ports:
+            - "8226:5432"
+        environment:
+            POSTGRES_DB: ${DB_DATABASE:-megakasir}
+            POSTGRES_USER: ${DB_USERNAME:-postgres}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:-1234}
+            PGDATA: /var/lib/postgresql/data/pgdata
+        volumes:
+            - pgsql_data:/var/lib/postgresql/data
         healthcheck:
             test:
-                - CMD
-                - pg_isready
-                - '-q'
-                - '-d'
-                - '${DB_DATABASE}'
-                - '-U'
-                - '${DB_USERNAME}'
-            retries: 3
+                [
+                    "CMD-SHELL",
+                    "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_DATABASE:-megakasir}",
+                ]
+            interval: 10s
             timeout: 5s
-networks:
-    sail:
-        driver: bridge
+            retries: 5
+            start_period: 30s
+        networks:
+            - megakasir
+
+    # ============================================
+    # Redis 7 - Cache, Queue, Session
+    # ============================================
+    redis:
+        image: redis:7-alpine
+        container_name: megakasir-redis
+        restart: unless-stopped
+        ports:
+            - "6379:6379"
+        command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-secret}
+        volumes:
+            - redis_data:/data
+        healthcheck:
+            test:
+                ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-secret}", "ping"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+        networks:
+            - megakasir
+
+    # ============================================
+    # Queue Worker
+    # ============================================
+    queue:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        container_name: megakasir-queue
+        restart: unless-stopped
+        command: php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+        volumes:
+            - .:/app
+        depends_on:
+            - app
+        networks:
+            - megakasir
+
+    # ============================================
+    # Task Scheduler
+    # ============================================
+    scheduler:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        container_name: megakasir-scheduler
+        restart: unless-stopped
+        command: sh -c "while true; do php artisan schedule:run --verbose --no-interaction & sleep 60; done"
+        volumes:
+            - .:/app
+        depends_on:
+            - app
+        networks:
+            - megakasir
+
+# ============================================
+# Volumes
+# ============================================
 volumes:
-    sail-pgsql:
+    vendor_data:
         driver: local
+    pgsql_data:
+        driver: local
+    redis_data:
+        driver: local
+    caddy_data:
+        driver: local
+    caddy_config:
+        driver: local
+
+# ============================================
+# Networks
+# ============================================
+networks:
+    megakasir:
+        driver: bridge

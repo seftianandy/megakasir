@@ -1,15 +1,30 @@
 {
+	# Enable FrankenPHP
 	frankenphp
+	# Auto HTTPS off for localhost
+	auto_https off
 }
 
-# The domain name of your server
-localhost {
-	# Set the webroot to the public/ directory
-	root public/
-	# Enable compression (optional)
+# Listening on all interfaces
+:80 {
+	root * /app/public
+
+	# Enable compression
 	encode zstd br gzip
-	# Execute PHP files from the public/ directory and serve assets
-	php_server {
-		try_files {path} index.php
-	}
+
+	# PHP handler
+	php_server
+}
+
+:443 {
+	root * /app/public
+
+	# Enable compression
+	encode zstd br gzip
+
+	# PHP handler
+	php_server
+
+	# Self-signed certificate for localhost
+	tls internal
 }

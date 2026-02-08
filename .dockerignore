@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env.backup
+node_modules
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/.docker-installed
+README.md
+.editorconfig
+.styleci.yml
+tests

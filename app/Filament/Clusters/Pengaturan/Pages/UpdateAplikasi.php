@@ -3,17 +3,17 @@
 namespace App\Filament\Clusters\Pengaturan\Pages;
 
 use App\Filament\Clusters\Pengaturan;
+use App\Services\AppUpdateService;
 use Filament\Pages\Page;
 use Filament\Notifications\Notification;
-use Illuminate\Support\Facades\Artisan;
-use Livewire\Attributes\On;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Illuminate\Support\Facades\Cache;
 
 class UpdateAplikasi extends Page
 {
     use HasPageShield;
 
-    protected static ?string $navigationIcon = 'carbon-update-now';
+    protected static ?string $navigationIcon = 'heroicon-o-arrow-path';
 
     protected static string $view = 'filament.clusters.pengaturan.pages.update-aplikasi';
 
@@ -21,115 +21,138 @@ class UpdateAplikasi extends Page
 
     protected static ?int $navigationSort = 4;
 
-    public string $osName;
-    public string $updateLog = "";
+    protected static ?string $navigationLabel = 'Update Aplikasi';
 
-    // public static function shouldRegisterNavigation(): bool
-    // {
-    //     return auth()->user()->hasRole('super_admin');
-    // }
+    protected static ?string $title = 'Update Aplikasi';
 
-    /**
-     * Deteksi OS saat halaman dibuka.
-     */
-    public function mount()
+    public string $osName = '';
+    public string $currentVersion = '';
+    public string $currentCommit = '';
+    public string $currentBranch = '';
+    public ?array $latestVersion = null;
+    public bool $hasUpdate = false;
+    public string $updateLog = '';
+    public array $localCommits = [];
+    public bool $isUpdating = false;
+
+    protected AppUpdateService $updateService;
+
+    public function boot(AppUpdateService $updateService): void
+    {
+        $this->updateService = $updateService;
+    }
+
+    public function mount(): void
     {
         $this->osName = PHP_OS_FAMILY;
+        $this->loadVersionInfo();
     }
 
     /**
-     * Kirim data ke halaman Filament.
+     * Load version information
      */
-    protected function viewData(): array
+    public function loadVersionInfo(): void
     {
-        return [
-            'osName' => $this->osName,
-            'updateLog' => $this->updateLog,
-        ];
+        $this->currentVersion = $this->updateService->getCurrentVersion();
+        $this->currentCommit = $this->updateService->getCurrentCommit();
+        $this->currentBranch = $this->updateService->getCurrentBranch();
+        $this->latestVersion = $this->updateService->getLatestVersion();
+        $this->hasUpdate = $this->updateService->hasUpdate();
+        $this->localCommits = $this->updateService->getLocalCommits(10);
     }
 
     /**
-     * Ambil commit history dari Git.
+     * Check for updates manually
      */
-    public function getGitCommits(): string
+    public function checkForUpdates(): void
     {
-        // Deteksi OS
-        $isWindows = PHP_OS_FAMILY === 'Windows';
-        $git = $isWindows ? '"C:\\Program Files\\Git\\cmd\\git.exe"' : 'git';
+        // Clear cache untuk force check
+        Cache::forget('app_latest_version');
 
-        // Tentukan perintah Git berdasarkan OS
-        $command = $isWindows
-            ? 'cd ' . base_path() . ' && ' . $git . ' log --pretty=format:"%h - %s (%ci)" --abbrev-commit -n 5'
-            : $git . ' log --pretty=format:"%h - %s (%ci)" --abbrev-commit -n 5';
+        $this->loadVersionInfo();
 
-        // Jalankan perintah untuk mendapatkan commit history
-        $process = proc_open($command, [
-            1 => ['pipe', 'w'], // STDOUT
-            2 => ['pipe', 'w'], // STDERR
-        ], $pipes);
+        if ($this->hasUpdate) {
+            Notification::make()
+                ->title('Update Tersedia!')
+                ->body("Versi terbaru {$this->latestVersion['version']} tersedia.")
+                ->success()
+                ->icon('heroicon-o-arrow-path')
+                ->iconColor('success')
+                ->send();
+        } else {
+            Notification::make()
+                ->title('Aplikasi Sudah Terbaru')
+                ->body('Anda sudah menggunakan versi terbaru.')
+                ->info()
+                ->icon('heroicon-o-check-circle')
+                ->send();
+        }
+    }
 
-        $gitCommits = "";
-
-        if (is_resource($process)) {
-            while (!feof($pipes[1])) {
-                $gitCommits .= fgets($pipes[1]) . "\n";
-            }
-
-            fclose($pipes[1]);
-            fclose($pipes[2]);
-            proc_close($process);
+    /**
+     * Run update process
+     */
+    public function runUpdate(): void
+    {
+        if ($this->isUpdating) {
+            return;
         }
 
-        return $gitCommits;
+        $this->isUpdating = true;
+        $this->updateLog = "🚀 Memulai proses update...\n\n";
+
+        try {
+            foreach ($this->updateService->executeUpdate() as $output) {
+                $this->updateLog .= $output;
+                $this->dispatch('log-updated');
+                usleep(100000); // 100ms delay
+            }
+
+            // Reload version info
+            $this->loadVersionInfo();
+
+            Notification::make()
+                ->title('Update Berhasil!')
+                ->body('Aplikasi telah diperbarui ke versi terbaru.')
+                ->success()
+                ->duration(5000)
+                ->send();
+
+        } catch (\Exception $e) {
+            $this->updateLog .= "\n❌ Error: " . $e->getMessage() . "\n";
+
+            Notification::make()
+                ->title('Update Gagal')
+                ->body('Terjadi kesalahan saat update: ' . $e->getMessage())
+                ->danger()
+                ->send();
+        } finally {
+            $this->isUpdating = false;
+        }
     }
 
     /**
-     * Jalankan update aplikasi dengan output live.
+     * Get navigation badge
      */
-    #[On('runUpdateApp')]
-    public function runUpdateApp()
+    public static function getNavigationBadge(): ?string
     {
-        $this->updateLog = "Menjalankan pembaruan...\n"; // Kosongkan log sebelum update dimulai
+        $updateService = app(AppUpdateService::class);
+        return $updateService->hasUpdate() ? '1' : null;
+    }
 
-        // Deteksi OS
-        $isWindows = $this->osName === 'Windows';
-        $git = $isWindows ? '"C:\\Program Files\\Git\\cmd\\git.exe"' : 'git';
-        $composer = $isWindows ? '"C:\\ProgramData\\ComposerSetup\\bin\\composer.bat"' : 'composer';
+    /**
+     * Get navigation badge color
+     */
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
 
-        // Tentukan perintah update berdasarkan OS
-        $command = $isWindows
-            ? 'cd ' . base_path() . ' && ' . $git . ' stash && ' . $git . ' clean -df && ' . $git . ' pull origin main && ' . $composer . ' update'
-            : 'cd ' . base_path() . ' && git stash && git clean -df && git pull origin main && composer update';
-
-        // Jalankan perintah menggunakan proc_open() untuk menangkap output real-time
-        $process = proc_open($command, [
-            1 => ['pipe', 'w'], // STDOUT
-            2 => ['pipe', 'w']  // STDERR
-        ], $pipes);
-
-        if (is_resource($process)) {
-            while (!feof($pipes[1])) {
-                $this->updateLog .= preg_replace('/<br>+/i', "\n", trim(fgets($pipes[1]))) . "\n"; // Menyimpan hasil output ke variabel
-                $this->dispatch('updateLogUpdated'); // Memicu event Livewire agar UI diperbarui secara real-time
-                usleep(500000); // Tunggu sebentar agar tampilan tidak terlalu cepat
-            }
-
-            fclose($pipes[1]);
-            fclose($pipes[2]);
-            proc_close($process);
-        }
-
-        $this->updateLog .= "Riwayat Update:\n" . $this->getGitCommits() . "\n";
-
-        // Jalankan perintah artisan secara langsung
-        Artisan::call('migrate');
-        Artisan::call('config:clear');
-        Artisan::call('cache:clear');
-        Artisan::call('optimize:clear');
-        Artisan::call('config:cache');
-        Artisan::call('route:cache');
-
-        // Tambahkan output dari Artisan ke dalam log
-        $this->updateLog .= nl2br(Artisan::output());
+    /**
+     * Get navigation badge tooltip
+     */
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Update tersedia';
     }
 }

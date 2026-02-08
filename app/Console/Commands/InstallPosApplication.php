@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class InstallPosApplication extends Command
 {
@@ -31,22 +33,44 @@ class InstallPosApplication extends Command
         $this->info('🔑 APP_KEY generated');
 
         // 3. Migration
+        $this->waitForDatabase();
+
         if ($this->option('fresh')) {
-            $this->call('migrate:fresh');
+            $this->call('migrate:fresh', ['--no-interaction' => true]);
             $this->info('🧹 Database di-reset');
         } else {
-            $this->call('migrate');
+            $this->call('migrate', ['--no-interaction' => true]);
         }
 
         // 4. Seeder
-        $this->call('db:seed');
+        $this->call('db:seed', ['--no-interaction' => true]);
         $this->info('🌱 Seeder dijalankan');
 
         // 5. Filament Shield
         if ($this->option('shield')) {
-            $this->call('shield:install');
-            $this->call('shield:generate', ['--all' => true]);
-            $this->call('shield:super-admin');
+
+            $panel = 'admin'; // bisa dipindah ke env kalau mau
+
+            // Install Shield (panel = argument)
+            $this->call('shield:install', [
+                'panel' => $panel,
+                '--no-interaction' => true,
+            ]);
+
+            // Generate permissions & policies
+            $this->call('shield:generate', [
+                '--all' => true,
+                '--panel' => $panel,
+                '--no-interaction' => true,
+            ]);
+
+            // Set super admin
+            $this->call('shield:super-admin', [
+                '--user' => 1,
+                '--panel' => $panel,
+                '--no-interaction' => true,
+            ]);
+
             $this->info('🛡 Filament Shield terpasang');
         }
 
@@ -57,7 +81,39 @@ class InstallPosApplication extends Command
             $this->info('⚡ Aplikasi di-optimize');
         }
 
+        // 7. Storage link
+        if (!file_exists(public_path('storage'))) {
+            $this->call('storage:link');
+            $this->info('🔗 Storage link dibuat');
+        } else {
+            $this->warn('⚠️ Storage link sudah ada');
+        }
+
         $this->info('🎉 Instalasi MegaKasir selesai!');
         return Command::SUCCESS;
     }
+
+    protected function waitForDatabase(): void
+    {
+        $this->info('⏳ Menunggu database siap...');
+
+        $maxRetries = 30;
+        $retry = 0;
+
+        while ($retry < $maxRetries) {
+            try {
+                DB::connection()->getPdo();
+                $this->info('✅ Database siap');
+                return;
+            } catch (Throwable $e) {
+                $retry++;
+                $this->warn("   Retry {$retry}/{$maxRetries}...");
+                sleep(2);
+            }
+        }
+
+        $this->error('❌ Database tidak siap setelah menunggu');
+        exit(1);
+    }
+
 }

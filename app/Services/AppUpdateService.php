@@ -1,0 +1,267 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+
+class AppUpdateService
+{
+    /**
+     * GitHub repository info
+     */
+    protected string $githubOwner;
+    protected string $githubRepo;
+    protected string $githubBranch;
+
+    public function __construct()
+    {
+        $this->githubOwner = config('app.github_owner', 'yourusername');
+        $this->githubRepo = config('app.github_repo', 'megakasir');
+        $this->githubBranch = config('app.github_branch', 'main');
+    }
+
+    /**
+     * Get current app version from config
+     */
+    public function getCurrentVersion(): string
+    {
+        return config('app.version', '1.0.0');
+    }
+
+    /**
+     * Get latest version from GitHub releases
+     * Cache selama 1 jam
+     */
+    public function getLatestVersion(): ?array
+    {
+        return Cache::remember('app_latest_version', 3600, function () {
+            try {
+                // Cek dari GitHub Releases
+                /** @var \Illuminate\Http\Client\Response $response */
+                $response = Http::timeout(10)
+                    ->get("https://api.github.com/repos/{$this->githubOwner}/{$this->githubRepo}/releases/latest");
+
+                if ($response->successful()) {
+                    $data = $response->json();
+                    return [
+                        'version' => ltrim($data['tag_name'] ?? 'unknown', 'v'),
+                        'name' => $data['name'] ?? 'Unknown',
+                        'published_at' => $data['published_at'] ?? null,
+                        'body' => $data['body'] ?? '',
+                        'html_url' => $data['html_url'] ?? null,
+                    ];
+                }
+
+                // Fallback: Cek commit terakhir jika tidak ada releases
+                return $this->getLatestCommit();
+
+            } catch (\Exception $e) {
+                Log::warning('Failed to fetch latest version from GitHub: ' . $e->getMessage());
+                return null;
+            }
+        });
+    }
+
+    /**
+     * Get latest commit from GitHub
+     */
+    protected function getLatestCommit(): ?array
+    {
+        try {
+            /** @var \Illuminate\Http\Client\Response $response */
+            $response = Http::timeout(10)
+                ->get("https://api.github.com/repos/{$this->githubOwner}/{$this->githubRepo}/commits/{$this->githubBranch}");
+
+            if ($response->successful()) {
+                $data = $response->json();
+                return [
+                    'version' => substr($data['sha'] ?? '', 0, 7),
+                    'name' => $data['commit']['message'] ?? 'Latest commit',
+                    'published_at' => $data['commit']['committer']['date'] ?? null,
+                    'body' => $data['commit']['message'] ?? '',
+                    'html_url' => $data['html_url'] ?? null,
+                ];
+            }
+        } catch (\Exception $e) {
+            Log::warning('Failed to fetch latest commit: ' . $e->getMessage());
+        }
+
+        return null;
+    }
+
+    /**
+     * Check if update is available
+     */
+    public function hasUpdate(): bool
+    {
+        $current = $this->getCurrentVersion();
+        $latest = $this->getLatestVersion();
+
+        if (!$latest) {
+            return false;
+        }
+
+        return version_compare($latest['version'], $current, '>');
+    }
+
+    /**
+     * Get local git commits
+     */
+    public function getLocalCommits(int $limit = 10): array
+    {
+        $isWindows = PHP_OS_FAMILY === 'Windows';
+        $git = $isWindows ? '"C:\\Program Files\\Git\\cmd\\git.exe"' : 'git';
+
+        $command = $git . ' log --pretty=format:"%h|%s|%an|%ci" --abbrev-commit -n ' . $limit;
+
+        $process = proc_open($command, [
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes, base_path());
+
+        $commits = [];
+
+        if (is_resource($process)) {
+            while (!feof($pipes[1])) {
+                $line = trim(fgets($pipes[1]));
+                if (!empty($line)) {
+                    $parts = explode('|', $line);
+                    if (count($parts) === 4) {
+                        $commits[] = [
+                            'hash' => $parts[0],
+                            'message' => $parts[1],
+                            'author' => $parts[2],
+                            'date' => $parts[3],
+                        ];
+                    }
+                }
+            }
+
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            proc_close($process);
+        }
+
+        return $commits;
+    }
+
+    /**
+     * Get current git branch
+     */
+    public function getCurrentBranch(): string
+    {
+        $isWindows = PHP_OS_FAMILY === 'Windows';
+        $git = $isWindows ? '"C:\\Program Files\\Git\\cmd\\git.exe"' : 'git';
+
+        $command = $git . ' branch --show-current';
+
+        $process = proc_open($command, [
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes, base_path());
+
+        $branch = 'unknown';
+
+        if (is_resource($process)) {
+            $branch = trim(fgets($pipes[1]));
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            proc_close($process);
+        }
+
+        return $branch ?: 'unknown';
+    }
+
+    /**
+     * Get current commit hash
+     */
+    public function getCurrentCommit(): string
+    {
+        $isWindows = PHP_OS_FAMILY === 'Windows';
+        $git = $isWindows ? '"C:\\Program Files\\Git\\cmd\\git.exe"' : 'git';
+
+        $command = $git . ' rev-parse --short HEAD';
+
+        $process = proc_open($command, [
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes, base_path());
+
+        $commit = 'unknown';
+
+        if (is_resource($process)) {
+            $commit = trim(fgets($pipes[1]));
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            proc_close($process);
+        }
+
+        return $commit ?: 'unknown';
+    }
+
+    /**
+     * Execute update command
+     */
+    public function executeUpdate(): \Generator
+    {
+        $isWindows = PHP_OS_FAMILY === 'Windows';
+        $git = $isWindows ? '"C:\\Program Files\\Git\\cmd\\git.exe"' : 'git';
+        $composer = $isWindows ? '"C:\\ProgramData\\ComposerSetup\\bin\\composer.bat"' : 'composer';
+
+        // Perintah update
+        $commands = [
+            'Stashing changes' => $git . ' stash',
+            'Cleaning untracked files' => $git . ' clean -df',
+            'Pulling latest changes' => $git . ' pull origin ' . $this->githubBranch,
+            'Updating dependencies' => $composer . ' install --no-dev --optimize-autoloader',
+            'Running migrations' => 'php artisan migrate --force',
+            'Clearing caches' => 'php artisan optimize:clear',
+            'Caching config' => 'php artisan config:cache',
+            'Caching routes' => 'php artisan route:cache',
+            'Caching views' => 'php artisan view:cache',
+        ];
+
+        foreach ($commands as $step => $command) {
+            yield "⏳ {$step}...\n";
+
+            $process = proc_open($command, [
+                1 => ['pipe', 'w'],
+                2 => ['pipe', 'w'],
+            ], $pipes, base_path());
+
+            if (is_resource($process)) {
+                while (!feof($pipes[1])) {
+                    $line = fgets($pipes[1]);
+                    if ($line !== false) {
+                        yield $line;
+                    }
+                }
+
+                $exitCode = proc_close($process);
+
+                if ($exitCode !== 0) {
+                    yield "❌ Failed: {$step}\n";
+                    break;
+                }
+
+                yield "✅ {$step} completed\n\n";
+            }
+        }
+
+        // Clear cache untuk version check
+        Cache::forget('app_latest_version');
+
+        yield "\n🎉 Update completed successfully!\n";
+    }
+
+    /**
+     * Get update changelog from GitHub release notes
+     */
+    public function getChangelog(): ?string
+    {
+        $latest = $this->getLatestVersion();
+        return $latest['body'] ?? null;
+    }
+}

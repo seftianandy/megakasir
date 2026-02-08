@@ -123,4 +123,30 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Application Version
+    |--------------------------------------------------------------------------
+    |
+    | This value is the version of your application. This value is used when
+    | checking for updates from GitHub.
+    |
+    */
+
+    'version' => env('APP_VERSION', '2.0.0'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | GitHub Repository Information
+    |--------------------------------------------------------------------------
+    |
+    | These values are used to check for updates from your GitHub repository.
+    | Make sure to set these values correctly in your .env file.
+    |
+    */
+
+    'github_owner' => env('GITHUB_OWNER', 'seftianandy'),
+    'github_repo' => env('GITHUB_REPO', 'megakasir'),
+    'github_branch' => env('GITHUB_BRANCH', 'main'),
+
 ];
