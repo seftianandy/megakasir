@@ -20,7 +20,7 @@ class UserSeeder extends Seeder
 
         // Buat akun Admin
         $admin = User::updateOrCreate([
-            'email' => 'admin@megamart.com',
+            'email' => 'admin@megakasir.com',
         ], [
             'name' => 'Admin Toko',
             'password' => bcrypt('Alhamdulillah@123'),
@@ -29,7 +29,7 @@ class UserSeeder extends Seeder
 
         // Buat akun Kasir
         $kasir = User::updateOrCreate([
-            'email' => 'kasir@megamart.com',
+            'email' => 'kasir@megakasir.com',
         ], [
             'name' => 'Kasir Toko',
             'password' => bcrypt('Bismillah@123'),

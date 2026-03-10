@@ -19,14 +19,6 @@
                         <span class="text-sm font-mono font-semibold text-gray-900 dark:text-white">{{ $currentVersion }}</span>
                     </div>
                     <div class="flex items-center justify-between">
-                        <span class="text-sm text-gray-500 dark:text-gray-400">Commit:</span>
-                        <span class="text-sm font-mono text-gray-700 dark:text-gray-300">{{ $currentCommit }}</span>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm text-gray-500 dark:text-gray-400">Branch:</span>
-                        <span class="text-sm font-mono text-gray-700 dark:text-gray-300">{{ $currentBranch }}</span>
-                    </div>
-                    <div class="flex items-center justify-between">
                         <span class="text-sm text-gray-500 dark:text-gray-400">OS:</span>
                         <span class="text-sm text-gray-700 dark:text-gray-300">{{ $osName }}</span>
                     </div>
@@ -64,7 +56,7 @@
                             </svg>
                             <div>
                                 <p class="font-medium">Gagal mengecek update</p>
-                                <p class="text-xs mt-1">Tidak dapat terhubung ke GitHub. Periksa koneksi internet atau konfigurasi GitHub di .env</p>
+                                <p class="text-xs mt-1">Tidak dapat terhubung ke Service Center atau Service Center sedang ditutup. Periksa koneksi internet atau hubungi developer.</p>
                             </div>
                         </div>
                         <button wire:click="checkForUpdates" class="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
@@ -149,44 +141,55 @@
             </div>
         @endif
 
-        {{-- Local Commits History --}}
-        <div class="p-6 bg-white rounded-xl shadow-sm border dark:bg-gray-900 dark:border-gray-800">
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Riwayat Commit Lokal</h3>
-
-            @if(count($localCommits) > 0)
-                <div class="space-y-3">
-                    @foreach($localCommits as $commit)
-                        <div class="flex gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50">
-                            <div class="flex-shrink-0">
-                                <code class="px-2 py-1 text-xs font-mono bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded">
-                                    {{ $commit['hash'] }}
-                                </code>
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <p class="text-sm text-gray-900 dark:text-white font-medium">
-                                    {{ $commit['message'] }}
-                                </p>
-                                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                    {{ $commit['author'] }} • {{ \Carbon\Carbon::parse($commit['date'])->diffForHumans() }}
-                                </p>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            @else
-                <div class="text-center py-8 text-gray-500 dark:text-gray-400">
-                    <svg class="w-12 h-12 mx-auto mb-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                    </svg>
-                    <p>Tidak ada riwayat commit</p>
-                </div>
-            @endif
-        </div>
-
         {{-- Release History --}}
         <div class="p-6 bg-white rounded-xl shadow-sm border dark:bg-gray-900 dark:border-gray-800">
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Riwayat Rilis</h3>
             <div class="space-y-6">
+                {{-- Version 2.0.0 --}}
+                <div class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
+                    {{-- <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-blue-500 border-4 border-white dark:border-gray-900"></div> --}}
+                    <div class="mb-2">
+                        <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
+                            v2.0.0
+                        </span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">20 Februari 2026</span>
+                    </div>
+                    <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-2">Update Aplikasi 2.0.0</h4>
+                    <ul class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+                        {{-- Transaksi --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            </svg>
+                            <span><strong>Fitur Transaksi:</strong> Penjualan tunai, kasbon & cicilan, diskon item & transaksi, pajak & pembulatan, serta multi metode pembayaran</span>
+                        </li>
+
+                        {{-- Stok & FIFO --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            </svg>
+                            <span><strong>Manajemen Stok & FIFO:</strong> Stok masuk (pembelian), FIFO otomatis & manual, stok keluar non-transaksi, stok opname, dan mutasi stok lengkap</span>
+                        </li>
+
+                        {{-- Pelaporan --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            </svg>
+                            <span><strong>Pelaporan Lengkap:</strong> Laporan penjualan berkala, stok tersedia, mutasi stok, HPP FIFO & laba kotor, serta dasar laporan neraca & arus kas</span>
+                        </li>
+
+                        {{-- Dashboard --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"></path>
+                            </svg>
+                            <span><strong>Dashboard Interaktif:</strong> Ringkasan penjualan, laba kotor berbasis FIFO, nilai persediaan, serta grafik tren penjualan & pengeluaran</span>
+                        </li>
+
+                    </ul>
+                </div>
                 {{-- Version 1.2.0 --}}
                 <div class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
                     {{-- <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-blue-500 border-4 border-white dark:border-gray-900"></div> --}}
