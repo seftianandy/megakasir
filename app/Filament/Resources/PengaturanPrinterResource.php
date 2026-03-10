@@ -40,12 +40,37 @@ class PengaturanPrinterResource extends Resource
                 Forms\Components\TextInput::make('nama_printer')
                     ->required()
                     ->maxLength(255),
+
+                Forms\Components\Select::make('tipe_koneksi')
+                    ->label('Tipe Koneksi Printer')
+                    ->options([
+                        'local' => '🔌 Local (USB/Kabel)',
+                        'bluetooth' => '📶 Bluetooth',
+                    ])
+                    ->default('local')
+                    ->required()
+                    ->live()
+                    ->helperText(fn ($state) => $state === 'bluetooth'
+                        ? 'Printer akan terhubung melalui Bluetooth browser (Chrome). Pastikan printer Bluetooth sudah menyala dan dalam jangkauan.'
+                        : 'Printer terhubung langsung ke komputer melalui kabel USB atau jaringan lokal.'
+                    ),
+
+                // OS Connector fields - hidden when bluetooth is selected
                 Forms\Components\TextInput::make('windows_print_connector')
-                    ->maxLength(255),
+                    ->maxLength(255)
+                    ->visible(fn (Forms\Get $get) => $get('tipe_koneksi') !== 'bluetooth'),
                 Forms\Components\TextInput::make('linux_print_connector')
-                    ->maxLength(255),
+                    ->maxLength(255)
+                    ->visible(fn (Forms\Get $get) => $get('tipe_koneksi') !== 'bluetooth'),
                 Forms\Components\TextInput::make('macos_print_connector')
-                    ->maxLength(255),
+                    ->maxLength(255)
+                    ->visible(fn (Forms\Get $get) => $get('tipe_koneksi') !== 'bluetooth'),
+
+                // Info placeholder when bluetooth is selected
+                Forms\Components\Placeholder::make('bluetooth_info')
+                    ->label('Informasi Bluetooth')
+                    ->content('Koneksi printer Bluetooth diatur langsung melalui browser Chrome saat mencetak struk. Tidak perlu mengisi konfigurasi connector. Pastikan printer Bluetooth sudah menyala dan dalam mode pairing.')
+                    ->visible(fn (Forms\Get $get) => $get('tipe_koneksi') === 'bluetooth'),
             ]);
     }
 
@@ -55,12 +80,20 @@ class PengaturanPrinterResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('nama_printer')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('tipe_koneksi')
+                    ->label('Tipe Koneksi')
+                    ->badge()
+                    ->formatStateUsing(fn ($state) => $state === 'bluetooth' ? '📶 Bluetooth' : '🔌 Local')
+                    ->color(fn ($state) => $state === 'bluetooth' ? 'info' : 'gray'),
                 Tables\Columns\TextColumn::make('windows_print_connector')
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: false),
                 Tables\Columns\TextColumn::make('linux_print_connector')
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('macos_print_connector')
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -75,6 +108,8 @@ class PengaturanPrinterResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
+
+                // Test Print Local (hanya tampil jika tipe local)
                 Tables\Actions\Action::make('testPrint')
                     ->label('Test Print')
                     ->icon('heroicon-m-printer')
@@ -83,6 +118,7 @@ class PengaturanPrinterResource extends Resource
                     ->modalHeading('Test Print')
                     ->modalSubheading('Yakin ingin melakukan test print pada printer ini?')
                     ->modalButton('Ya, Cetak')
+                    ->visible(fn ($record) => $record->tipe_koneksi === 'local')
                     ->action(function ($record) {
                         try {
                             // Langsung jalankan logic cetak
@@ -120,7 +156,25 @@ class PengaturanPrinterResource extends Resource
                                 ->danger()
                                 ->send();
                         }
-                    })
+                    }),
+
+                // Test Print Bluetooth (hanya tampil jika tipe bluetooth)
+                Tables\Actions\Action::make('testPrintBluetooth')
+                    ->label('Test Print Bluetooth')
+                    ->icon('heroicon-m-signal')
+                    ->color('info')
+                    ->visible(fn ($record) => $record->tipe_koneksi === 'bluetooth')
+                    // ❌ HAPUS ->action() — jangan ada Livewire round-trip
+                    // ❌ HAPUS ->extraAttributes dengan CustomEvent
+                    // ✅ Panggil fungsi Bluetooth LANGSUNG dari onclick
+                    ->extraAttributes([
+                        'onclick' => <<<'JS'
+                            event.stopImmediatePropagation();
+                            event.preventDefault();
+                            handleBluetoothTestPrint();
+                            return false;
+                        JS,
+                    ]),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

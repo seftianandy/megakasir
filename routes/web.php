@@ -13,6 +13,9 @@ Route::get('/', function () {
 
 Route::get('/transaksi/{id}/cetak-struk', [TransaksiController::class, 'cetakStruk'])->name('transaksi.cetak-struk');
 
+// Route untuk data struk JSON (Bluetooth printing)
+Route::get('/transaksi/{id}/struk-data', [TransaksiController::class, 'getStrukData'])->name('transaksi.struk-data');
+
 // Route baru untuk cetak invoice
 Route::get('/transaksi/cetak-invoice/{id}', [TransaksiController::class, 'cetakInvoice'])->name('transaksi.cetak-invoice');
 

@@ -16,4 +16,17 @@ class ListPengaturanPrinters extends ListRecords
             // Actions\CreateAction::make(),
         ];
     }
+
+    protected function getFooterWidgets(): array
+    {
+        return [];
+    }
+
+    /**
+     * Tambahkan script Bluetooth di footer halaman
+     */
+    public function getFooter(): ?\Illuminate\Contracts\View\View
+    {
+        return view('filament.resources.pengaturan-printer.bluetooth-script');
+    }
 }

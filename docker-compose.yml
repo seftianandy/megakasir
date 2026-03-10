@@ -1,6 +1,6 @@
 services:
     # ============================================
-    # FrankenPHP - Web Server + PHP Runtime
+    # FrankenPHP - HTTP Only
     # ============================================
     app:
         build:
@@ -10,30 +10,14 @@ services:
         restart: unless-stopped
         ports:
             - "8000:80"
-            - "8443:443"
-            - "8443:443/udp"
         volumes:
             - .:/app:delegated
-            - vendor_data:/app/vendor # Vendor di volume terpisah
+            - vendor_data:/app/vendor
+            - node_modules_data:/app/node_modules
             - caddy_data:/data
             - caddy_config:/config
-        environment:
-            # Hapus SERVER_NAME dan FRANKENPHP_CONFIG karena sudah di Caddyfile
-            APP_ENV: local
-            APP_DEBUG: "true"
-            APP_KEY: base64:tpOJGm5eBpFt6eQjSeNPfAOSU7X3SHaBbB5ZzF2E9Ig=
-            DB_CONNECTION: pgsql
-            DB_HOST: pgsql
-            DB_PORT: 5432
-            DB_DATABASE: megakasir
-            DB_USERNAME: postgres
-            DB_PASSWORD: "1234"
-            REDIS_HOST: redis
-            REDIS_PASSWORD: secret
-            REDIS_PORT: 6379
-            CACHE_STORE: redis
-            SESSION_DRIVER: redis
-            QUEUE_CONNECTION: redis
+        env_file:
+            - .env
         depends_on:
             pgsql:
                 condition: service_healthy
@@ -43,7 +27,7 @@ services:
             - megakasir
 
     # ============================================
-    # PostgreSQL 16 - Database
+    # PostgreSQL 16
     # ============================================
     pgsql:
         image: postgres:16-alpine
@@ -55,7 +39,6 @@ services:
             POSTGRES_DB: ${DB_DATABASE:-megakasir}
             POSTGRES_USER: ${DB_USERNAME:-postgres}
             POSTGRES_PASSWORD: ${DB_PASSWORD:-1234}
-            PGDATA: /var/lib/postgresql/data/pgdata
         volumes:
             - pgsql_data:/var/lib/postgresql/data
         healthcheck:
@@ -72,7 +55,7 @@ services:
             - megakasir
 
     # ============================================
-    # Redis 7 - Cache, Queue, Session
+    # Redis 7
     # ============================================
     redis:
         image: redis:7-alpine
@@ -101,9 +84,13 @@ services:
             dockerfile: Dockerfile
         container_name: megakasir-queue
         restart: unless-stopped
-        command: php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+        entrypoint: []
+        command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
         volumes:
             - .:/app
+            - vendor_data:/app/vendor
+        env_file:
+            - .env
         depends_on:
             - app
         networks:
@@ -118,32 +105,26 @@ services:
             dockerfile: Dockerfile
         container_name: megakasir-scheduler
         restart: unless-stopped
-        command: sh -c "while true; do php artisan schedule:run --verbose --no-interaction & sleep 60; done"
+        entrypoint: []
+        command: ["sh", "-c", "while true; do php artisan schedule:run --verbose --no-interaction & sleep 60; done"]
         volumes:
             - .:/app
+            - vendor_data:/app/vendor
+        env_file:
+            - .env
         depends_on:
             - app
         networks:
             - megakasir
 
-# ============================================
-# Volumes
-# ============================================
 volumes:
     vendor_data:
-        driver: local
+    node_modules_data:
     pgsql_data:
-        driver: local
     redis_data:
-        driver: local
     caddy_data:
-        driver: local
     caddy_config:
-        driver: local
 
-# ============================================
-# Networks
-# ============================================
 networks:
     megakasir:
         driver: bridge

@@ -167,7 +167,8 @@
                             <th class="p-2 border-b text-left">Kasir</th>
                             <th class="p-2 border-b text-left">Metode</th>
                             <th class="p-2 border-b text-right">Grand Total</th>
-                            <th class="p-2 border-b text-right">Dibayar</th>
+                            <th class="p-2 border-b text-right">Uang Bayar</th>
+                            <th class="p-2 border-b text-right">Kembalian</th>
                             <th class="p-2 border-b text-center">Status</th>
                         </tr>
                     </thead>
@@ -180,6 +181,7 @@
                                 <td class="p-2">{{ $trx->metodePembayaran->nama_metode ?? '-' }}</td>
                                 <td class="p-2 text-right">Rp {{ number_format($trx->grand_total, 0, ',', '.') }}</td>
                                 <td class="p-2 text-right font-semibold text-success-600">Rp {{ number_format($trx->total_bayar, 0, ',', '.') }}</td>
+                                <td class="p-2 text-right font-semibold text-success-600">Rp {{ number_format($trx->kembalian, 0, ',', '.') }}</td>
                                 <td class="p-2 text-center">
                                     <span class="text-xs px-2 py-1 rounded font-semibold
                                         {{ $trx->status_pembayaran === 'lunas' ? 'bg-success-100 text-success-700' : 'bg-yellow-100 text-yellow-700' }}">

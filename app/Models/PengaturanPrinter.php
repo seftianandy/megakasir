@@ -13,8 +13,25 @@ class PengaturanPrinter extends Model
 
     protected $fillable = [
         'nama_printer',
+        'tipe_koneksi',
         'windows_print_connector',
         'linux_print_connector',
         'macos_print_connector',
     ];
+
+    /**
+     * Check apakah tipe koneksi bluetooth
+     */
+    public function isBluetooth(): bool
+    {
+        return $this->tipe_koneksi === 'bluetooth';
+    }
+
+    /**
+     * Check apakah tipe koneksi local
+     */
+    public function isLocal(): bool
+    {
+        return $this->tipe_koneksi === 'local';
+    }
 }

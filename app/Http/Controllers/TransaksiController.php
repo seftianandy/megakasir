@@ -313,4 +313,65 @@ class TransaksiController extends Controller
         return $pdf->download($filename);
 
     }
+
+    /**
+     * Get data struk dalam format JSON (untuk Bluetooth printing via browser)
+     */
+    public function getStrukData($id)
+    {
+        $transaksi = Transaksi::with([
+            'user',
+            'detailTransaksi.produk',
+            'metodePembayaran',
+            'pelanggan',
+            'kodeDiskon',
+            'pajakPpn'
+        ])->findOrFail($id);
+
+        $toko = PengaturanToko::first();
+
+        $items = [];
+        foreach ($transaksi->detailTransaksi as $item) {
+            $items[] = [
+                'nama_produk' => $item->nama_produk,
+                'jumlah' => $item->jumlah,
+                'nama_satuan' => $item->nama_satuan,
+                'harga_satuan' => $item->harga_satuan,
+                'subtotal' => $item->subtotal,
+                'total_diskon' => $item->total_diskon ?? 0,
+            ];
+        }
+
+        return response()->json([
+            'toko' => [
+                'nama_toko' => $toko->nama_toko ?? '',
+                'alamat' => $toko->alamat ?? '',
+                'telepon' => $toko->telepon ?? '',
+            ],
+            'transaksi' => [
+                'nota_transaksi' => $transaksi->nota_transaksi,
+                'tanggal_transaksi' => date('d/m/Y H:i', strtotime($transaksi->tanggal_transaksi)),
+                'kasir' => $transaksi->user->name ?? '-',
+                'pelanggan' => $transaksi->pelanggan->nama_pelanggan ?? null,
+                'status_pembayaran' => strtoupper($transaksi->status_pembayaran),
+            ],
+            'items' => $items,
+            'ringkasan' => [
+                'subtotal' => $transaksi->subtotal,
+                'total_diskon_produk' => $transaksi->total_diskon_produk ?? 0,
+                'total_diskon_kode' => $transaksi->total_diskon_kode ?? 0,
+                'kode_diskon' => $transaksi->kodeDiskon->kode ?? null,
+                'total_diskon' => $transaksi->total_diskon ?? 0,
+                'total_akhir' => $transaksi->total_akhir ?? ($transaksi->subtotal - ($transaksi->total_diskon ?? 0)),
+                'nilai_pajak' => $transaksi->nilai_pajak ?? 0,
+                'persen_pajak' => $transaksi->pajakPpn ? $transaksi->pajakPpn->persen : 0,
+                'grand_total' => $transaksi->grand_total,
+                'total_bayar' => $transaksi->total_bayar,
+                'kembalian' => $transaksi->kembalian ?? 0,
+                'sisa_pembayaran' => $transaksi->sisa_pembayaran ?? 0,
+                'status_pembayaran' => $transaksi->status_pembayaran,
+                'metode_pembayaran' => $transaksi->metodePembayaran->nama_metode ?? '-',
+            ],
+        ]);
+    }
 }

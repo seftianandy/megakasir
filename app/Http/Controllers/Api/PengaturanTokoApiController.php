@@ -11,9 +11,17 @@ class PengaturanTokoApiController extends Controller
     public function getPengaturanToko()
     {
         $pengaturan = PengaturanToko::first();
+
         if (!$pengaturan) {
-            return response()->json(['message' => 'Pengaturan toko tidak ditemukan'], 404);
+            return response()->json([
+                'success' => false,
+                'message' => 'Pengaturan toko tidak ditemukan'
+            ], 404);
         }
-        return response()->json($pengaturan);
+
+        return response()->json([
+            'success' => true,
+            'data' => $pengaturan
+        ]);
     }
 }

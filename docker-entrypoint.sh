@@ -1,4 +1,5 @@
-#!/bin/bash
+#!/bin/sh
+# ^^^ GANTI dari #!/bin/bash ke #!/bin/sh (Alpine tidak punya bash!)
 # JANGAN gunakan set -e agar script tidak berhenti saat ada error non-fatal
 
 echo "=========================================="
@@ -36,12 +37,10 @@ if [ ! -f ".env" ]; then
         echo "📋 Menyalin .env.example ke .env..."
         cp .env.example .env
 
-        # Generate APP_KEY
         echo "🔑 Generating APP_KEY..."
         php artisan key:generate --no-interaction
     fi
 else
-    # Cek apakah APP_KEY sudah ada
     if ! grep -q "APP_KEY=base64:" .env; then
         echo "🔑 APP_KEY tidak ditemukan, generating..."
         php artisan key:generate --no-interaction
@@ -70,10 +69,8 @@ echo "🌐 Starting FrankenPHP server..."
 frankenphp run --config /etc/caddy/Caddyfile &
 FRANKENPHP_PID=$!
 
-# Tunggu sebentar agar FrankenPHP mulai
 sleep 3
 
-# Cek apakah FrankenPHP berjalan
 if ! kill -0 $FRANKENPHP_PID 2>/dev/null; then
     echo "❌ FrankenPHP gagal start!"
     exit 1
@@ -87,7 +84,6 @@ echo "✅ FrankenPHP running (PID: $FRANKENPHP_PID)"
 (
     INSTALL_LOCK="/app/storage/.docker-installed"
 
-    # Support force reinstall via env var
     if [ "$FORCE_REINSTALL" = "true" ] || [ "$FORCE_REINSTALL" = "1" ]; then
         echo "🔄 FORCE_REINSTALL detected, menghapus lock file..."
         rm -f "$INSTALL_LOCK"
@@ -98,7 +94,6 @@ echo "✅ FrankenPHP running (PID: $FRANKENPHP_PID)"
         echo "🆕 Pertama kali berjalan, menjalankan auto install..."
         echo "=========================================="
 
-        # Tunggu database benar-benar ready
         echo "⏳ Menunggu PostgreSQL ready..."
         MAX_RETRIES=30
         RETRY_COUNT=0
@@ -113,11 +108,9 @@ echo "✅ FrankenPHP running (PID: $FRANKENPHP_PID)"
             exit 1
         fi
 
-        # ── Step A: Install dasar ──
         echo "🚀 Menjalankan php artisan pos:install --fresh --optimize..."
         php artisan pos:install --fresh --optimize
 
-        # ── Step B: Shield install ──
         echo ""
         echo "🛡️  Menjalankan Filament Shield setup..."
         PANEL_ID="admin"
@@ -139,7 +132,6 @@ echo "✅ FrankenPHP running (PID: $FRANKENPHP_PID)"
 
         echo "✅ Shield setup selesai"
 
-        # ── Step C: Storage link ──
         echo "🔗 Membuat storage link..."
         if [ ! -L "public/storage" ]; then
             php artisan storage:link 2>/dev/null || true
@@ -148,14 +140,17 @@ echo "✅ FrankenPHP running (PID: $FRANKENPHP_PID)"
             echo "⚠️  Storage link sudah ada, dilewati"
         fi
 
-        # ── Step D: Optimize ulang ──
+        echo "📦 Building assets if missing..."
+        if [ ! -d "public/build" ]; then
+            npm run build
+        fi
+
         echo "⚡ Optimizing..."
         php artisan optimize:clear 2>/dev/null || true
         php artisan optimize 2>/dev/null || true
 
-        # Tandai instalasi selesai
         touch "$INSTALL_LOCK"
-        echo "$(date)" > "$INSTALL_LOCK"
+        date > "$INSTALL_LOCK"
 
         echo "=========================================="
         echo "✅ Auto install selesai!"
@@ -164,7 +159,6 @@ echo "✅ FrankenPHP running (PID: $FRANKENPHP_PID)"
         echo "✅ Instalasi sudah pernah dijalankan, skip auto install."
         echo "   (Hapus storage/.docker-installed untuk install ulang)"
 
-        # Jalankan migration baru jika ada
         echo "📊 Menjalankan migration baru..."
         php artisan migrate --force 2>/dev/null || true
     fi
