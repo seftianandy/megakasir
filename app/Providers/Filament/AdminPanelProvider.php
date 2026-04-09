@@ -52,7 +52,6 @@ class AdminPanelProvider extends PanelProvider
             ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
             ->renderHook('panels::body.end', fn () => view('filament.components.admin-footer'))
             ->pages([
-                // Pages\Dashboard::class,
                 \App\Filament\Pages\Dashboard::class,
             ])
             // ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')

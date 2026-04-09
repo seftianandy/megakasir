@@ -19,7 +19,7 @@ class UpdateAplikasi extends Page
 
     protected static ?string $cluster = Pengaturan::class;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 5;
 
     protected static ?string $navigationLabel = 'Update Aplikasi';
 

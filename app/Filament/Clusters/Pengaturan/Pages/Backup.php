@@ -19,7 +19,7 @@ class Backup extends Page
 
     protected static ?string $cluster = Pengaturan::class;
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 4;
 
     // public static function shouldRegisterNavigation(): bool
     // {

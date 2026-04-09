@@ -18,10 +18,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Illuminate\Support\Facades\Log;
+use App\Traits\HasPrintStruk;
 
 class DetailTransaksiPage extends Page implements HasForms
 {
-    use HasPageShield, InteractsWithForms;
+    use HasPageShield, InteractsWithForms, HasPrintStruk;
 
     protected static bool $shouldRegisterNavigation = false;
 
@@ -36,6 +37,11 @@ class DetailTransaksiPage extends Page implements HasForms
     public $jumlah_bayar = 0;
     public $metode_pembayaran_id = null;
     public $catatan_pembayaran = '';
+
+    protected $listeners = [
+        'print-success' => 'onPrintSuccess',
+        'print-failed'  => 'onPrintFailed',
+    ];
 
     public function mount(): void
     {
@@ -267,9 +273,9 @@ class DetailTransaksiPage extends Page implements HasForms
         }
     }
 
-    public function cetakStruk()
+    public function cetakStruk(): void
     {
-        return redirect()->route('transaksi.cetak-struk', $this->transaksi->id);
+        $this->printStruk($this->transaksi);
     }
 
     public function cetakInvoice()

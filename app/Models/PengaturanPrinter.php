@@ -34,4 +34,9 @@ class PengaturanPrinter extends Model
     {
         return $this->tipe_koneksi === 'local';
     }
+
+    public function isThermalAgent(): bool
+    {
+        return $this->tipe_koneksi === 'thermal_agent';
+    }
 }

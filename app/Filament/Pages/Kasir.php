@@ -2,45 +2,47 @@
 
 namespace App\Filament\Pages;
 
-use Filament\Pages\Page;
-use App\Models\Produk;
+use App\Models\KodeDiskon;
 use App\Models\MetodePembayaran;
+use App\Models\PajakPpn;
 use App\Models\Pelanggan;
 use App\Models\PengaturanPrinter;
-use App\Models\Transaksi;
-use App\Models\KodeDiskon;
-use App\Models\PajakPpn;
+use App\Models\Produk;
 use App\Models\ShiftKerja;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Log;
-use Filament\Notifications\Notification;
-use Livewire\Component;
-use Filament\Support\Enums\Alignment;
-use Filament\Support\Enums\VerticalAlignment;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
-use Livewire\WithPagination;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
-use Illuminate\Contracts\Support\Htmlable;
+use App\Models\Transaksi;
 use App\Services\TransaksiService;
+use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Livewire\WithPagination;
+use App\Traits\HasPrintStruk;
 
 class Kasir extends Page
 {
-    use WithPagination, HasPageShield;
+    use HasPageShield, WithPagination, HasPrintStruk;
 
     protected static ?string $navigationIcon = 'carbon-screen-map-set';
+
     protected static string $view = 'filament.pages.kasir';
+
     protected static ?string $navigationLabel = 'Kasir';
+
     protected static ?string $pluralModelLabel = 'Kasir';
+
     protected static ?string $label = 'Kasir';
+
     protected static ?string $title = 'Halaman Kasir';
+
     protected static ?int $navigationSort = 2;
 
     // Di dalam class Livewire kasir, inject service
     protected TransaksiService $transaksiService;
 
-    public function getHeading(): string | Htmlable
+    public function getHeading(): string|Htmlable
     {
         return '';
     }
@@ -49,67 +51,99 @@ class Kasir extends Page
     // PROPERTIES - CART & PRODUK
     // ============================================
     public $cart = [];
+
     public $produkId;
+
     public $jumlah = 1;
+
     public $selectedProduk;
+
     public $selectedSatuan = 'standar'; // New: satuan yang dipilih
+
     public $opsiSatuan = []; // New: opsi satuan untuk produk terpilih
+
     public bool $autoTambah = false;
 
     // ============================================
     // PROPERTIES - PEMBAYARAN
     // ============================================
     public $uangDibayar = 0;
+
     public $metodePembayaranId;
+
     public $metodePembayarans = [];
+
     // public $statusPembayaran = 'lunas'; // New: lunas, kasbon, cicilan
     public ?string $statusPembayaran = null;
 
     public $subtotal = 0;
+
     public $total_diskon_produk = 0;
+
     public $total_diskon_kode = 0;
+
     public $total_diskon = 0;
+
     public $total_akhir = 0;
+
     public $nilai_pajak = 0;
+
     public $grand_total = 0;
+
     public $kembalian = 0;
+
     public $sisa_pembayaran = 0;
+
     public $totalItemDanQty = '0 (0)';
+
     public $total_laba_kotor = 0;
+
     public $margin_rata_rata = 0;
 
     // ============================================
     // PROPERTIES - DISKON & PAJAK
     // ============================================
     public $diskon = 0; // Field lama (diskon persen) - keep untuk compatibility
+
     public $kodeDiskon = ''; // New: input kode diskon
+
     public $kodeDiskonValid = null; // New: object KodeDiskon jika valid
+
     public $gunakan_ppn = false; // New: checkbox PPN
+
     public $pajakPpn = null; // New: object PajakPpn jika digunakan
 
     // ============================================
     // PROPERTIES - SHIFT & PELANGGAN
     // ============================================
     public $shiftId; // New: shift kerja
+
     public $shifts = []; // New: list shift
+
     public $pelangganId;
+
     public $pelanggans = [];
+
     public $searchPelanggan = '';
+
     public $tipePrinter = 'local'; // Tipe koneksi printer: local / bluetooth
+
     public $daftarPelanggan = [];
 
     // ============================================
     // PROPERTIES - MODAL & UI
     // ============================================
     public $showModalTambahPelanggan = false;
+
     public $editingPelangganId = null;
+
     public $pelangganBaru = [
         'nama' => '',
         'telepon' => '',
         'alamat' => '',
     ];
 
-    protected $listeners = ['updateJumlahFromButton', 'auto-tambah-ke-keranjang' => 'tambahKeKeranjang',];
+    protected $listeners = ['updateJumlahFromButton', 'auto-tambah-ke-keranjang' => 'tambahKeKeranjang', 'print-success' => 'onPrintSuccess', 'print-failed' => 'onPrintFailed'];
 
     // ============================================
     // MOUNT
@@ -118,7 +152,7 @@ class Kasir extends Page
     {
         // abort_unless(auth()->user()?->hasRole('kasir'), 403);
         // Load shift kerja
-        if (!$this->shiftId) {
+        if (! $this->shiftId) {
             $this->shiftId = ShiftKerja::orderBy('id')->value('id');
         }
 
@@ -180,7 +214,7 @@ class Kasir extends Page
     {
         $default = $produk->satuanProduk->nama_satuan ?? '';
 
-        if (!$produk->has_harga_eceran || !$produk->hargaEceranAktif) {
+        if (! $produk->has_harga_eceran || ! $produk->hargaEceranAktif) {
             return $default;
         }
 
@@ -197,11 +231,11 @@ class Kasir extends Page
     // ✅ TAMBAHAN BARU: Helper untuk string stok display yang benar
     private function getStokDisplay(Produk $produk): string
     {
-        $stok     = $produk->stok ?? 0;
-        $default  = $produk->satuanProduk->nama_satuan ?? '';
+        $stok = $produk->stok ?? 0;
+        $default = $produk->satuanProduk->nama_satuan ?? '';
         $terkecil = $this->getNamaSatuanTerkecil($produk);
 
-        if (!$produk->has_harga_eceran || !$produk->hargaEceranAktif) {
+        if (! $produk->has_harga_eceran || ! $produk->hargaEceranAktif) {
             return "{$stok} {$terkecil}";
         }
 
@@ -214,6 +248,7 @@ class Kasir extends Page
 
         if ($isi > 0 && $terkecil !== $default) {
             $stokPaket = floor($stok / $isi);
+
             return "{$stok} {$terkecil} ({$stokPaket} {$default})";
         }
 
@@ -222,8 +257,9 @@ class Kasir extends Page
 
     public function updatedProdukId($value)
     {
-        if (!$value) {
+        if (! $value) {
             $this->resetProdukSelection();
+
             return;
         }
 
@@ -231,45 +267,46 @@ class Kasir extends Page
             'satuanProduk',
             'kategoriProduk',
             'hargaEceranAktif.satuanPaket',
-            'hargaEceranAktif.satuanEceran'
+            'hargaEceranAktif.satuanEceran',
         ])->find($value);
 
-        if (!$produk) {
+        if (! $produk) {
             $this->resetProdukSelection();
+
             return;
         }
 
         // ✅ Konversi ke array dengan info satuan yang BENAR
         $this->selectedProduk = [
-            'id'            => $produk->id,
-            'nama_produk'   => $produk->nama_produk,
-            'kode_produk'   => $produk->kode_produk,
-            'barcode'       => $produk->barcode,
-            'harga_jual'    => $produk->harga_jual,
-            'stok'          => $produk->stok,
-            'gambar'        => $produk->gambar,
-            'kategori'      => [
+            'id' => $produk->id,
+            'nama_produk' => $produk->nama_produk,
+            'kode_produk' => $produk->kode_produk,
+            'barcode' => $produk->barcode,
+            'harga_jual' => $produk->harga_jual,
+            'stok' => $produk->stok,
+            'gambar' => $produk->gambar,
+            'kategori' => [
                 'nama_kategori' => $produk->kategoriProduk->nama_kategori ?? '',
             ],
-            'has_harga_eceran'     => $produk->has_harga_eceran,
+            'has_harga_eceran' => $produk->has_harga_eceran,
             'has_diskon_kuantitas' => $produk->has_diskon_kuantitas,
 
             // ✅ Satuan default
-            'nama_satuan'          => $produk->satuanProduk->nama_satuan ?? '',
+            'nama_satuan' => $produk->satuanProduk->nama_satuan ?? '',
 
             // ✅ BARU: Satuan terkecil & stok display yang benar
             'nama_satuan_terkecil' => $this->getNamaSatuanTerkecil($produk),
-            'stok_display'         => $this->getStokDisplay($produk),
+            'stok_display' => $this->getStokDisplay($produk),
         ];
 
         $this->opsiSatuan = $produk->opsi_satuan;
 
         Log::debug('Opsi Satuan:', [
-            'produk'            => $produk->nama_produk,
-            'has_harga_eceran'  => $produk->has_harga_eceran,
-            'opsi_satuan'       => $this->opsiSatuan,
-            'count'             => count($this->opsiSatuan),
-            'stok_display'      => $this->selectedProduk['stok_display'],  // ✅
+            'produk' => $produk->nama_produk,
+            'has_harga_eceran' => $produk->has_harga_eceran,
+            'opsi_satuan' => $this->opsiSatuan,
+            'count' => count($this->opsiSatuan),
+            'stok_display' => $this->selectedProduk['stok_display'],  // ✅
         ]);
 
         // DEFAULT QTY
@@ -298,7 +335,9 @@ class Kasir extends Page
             'hargaEceranAktif.satuanEceran',
         ])->find($this->produkId);
 
-        if (!$produk) return;
+        if (! $produk) {
+            return;
+        }
 
         $this->validate([
             'produkId' => 'required|exists:produks,id',
@@ -313,6 +352,7 @@ class Kasir extends Page
                 ->title($hasil['error'])
                 ->danger()
                 ->send();
+
             return;
         }
 
@@ -321,27 +361,27 @@ class Kasir extends Page
 
         // ✅ Resolve nama satuan terkecil untuk pesan error
         $namaSatuanTerkecil = $this->getNamaSatuanTerkecil($produk);
-        $stokDisplay        = $this->getStokDisplay($produk);
+        $stokDisplay = $this->getStokDisplay($produk);
 
         // Cek stok (qty_real untuk validasi stok)
         $itemIndex = collect($this->cart)->search(
-            fn($item) =>
-            $item['produk_id'] == $this->produkId &&
+            fn ($item) => $item['produk_id'] == $this->produkId &&
                 $item['tipe_satuan'] == $this->selectedSatuan
         );
 
         $jumlahSebelumnya = $itemIndex !== false ? $this->cart[$itemIndex]['qty_real'] : 0;
         $jumlahTotalReal = $jumlahSebelumnya + $hasil['qty_real'];
 
-        if (!$isJasa && $jumlahTotalReal > $produk->stok) {
+        if (! $isJasa && $jumlahTotalReal > $produk->stok) {
             Notification::make()
                 // ✅ Pesan dengan satuan yang BENAR
-                ->title("Jumlah total melebihi stok!")
+                ->title('Jumlah total melebihi stok!')
                 ->body("Sisa stok: {$stokDisplay}")
                 ->danger()
                 ->send();
 
             $this->jumlah = 1;
+
             return;
         }
 
@@ -363,8 +403,8 @@ class Kasir extends Page
             $this->cart[$itemIndex]['diskon_kuantitas_id'] = $hasilUpdate['diskon_kuantitas']->id ?? null;
 
             // ✅ Update stok display
-            $this->cart[$itemIndex]['stok_display']         = $stokDisplay;
-            $this->cart[$itemIndex]['nama_satuan_terkecil']  = $namaSatuanTerkecil;
+            $this->cart[$itemIndex]['stok_display'] = $stokDisplay;
+            $this->cart[$itemIndex]['nama_satuan_terkecil'] = $namaSatuanTerkecil;
         } else {
             // Produk baru, tambahkan ke keranjang
             $this->cart[] = [
@@ -372,11 +412,11 @@ class Kasir extends Page
                 'nama' => $produk->nama_produk,
                 'kode_produk' => $produk->kode_produk,
                 'barcode' => $produk->barcode,
-                'gambar' => $produk->gambar ? asset('storage/' . $produk->gambar) : null,
+                'gambar' => $produk->gambar ? asset('storage/'.$produk->gambar) : null,
                 'stok' => $produk->stok,
 
                 // ✅ TAMBAHAN: Info stok dengan satuan yang benar
-                'stok_display'         => $stokDisplay,
+                'stok_display' => $stokDisplay,
                 'nama_satuan_terkecil' => $namaSatuanTerkecil,
 
                 // Satuan
@@ -412,7 +452,7 @@ class Kasir extends Page
         $this->opsiSatuan = [];
 
         // Validasi ulang kode diskon jika ada (karena subtotal berubah)
-        if (!empty($this->kodeDiskon)) {
+        if (! empty($this->kodeDiskon)) {
             $this->validateKodeDiskon();
         }
 
@@ -434,7 +474,9 @@ class Kasir extends Page
     // ============================================
     public function updateJumlah($index, $jumlahBaru)
     {
-        if (!isset($this->cart[$index])) return;
+        if (! isset($this->cart[$index])) {
+            return;
+        }
 
         $produk = Produk::with([
             'satuanProduk',
@@ -443,7 +485,9 @@ class Kasir extends Page
             'hargaEceranAktif.satuanEceran',
         ])->find($this->cart[$index]['produk_id']);
 
-        if (!$produk) return;
+        if (! $produk) {
+            return;
+        }
 
         $jumlahBaru = (int) $jumlahBaru;
         $tipeSatuan = $this->cart[$index]['tipe_satuan'];
@@ -461,9 +505,9 @@ class Kasir extends Page
 
         // ✅ Resolve satuan yang benar untuk pesan error
         $namaSatuanTerkecil = $this->getNamaSatuanTerkecil($produk);
-        $stokDisplay        = $this->getStokDisplay($produk);
+        $stokDisplay = $this->getStokDisplay($produk);
 
-        if (!$isJasa) {
+        if (! $isJasa) {
             // Validasi stok
             if ($hasil['qty_real'] > $produk->stok) {
                 Notification::make()
@@ -503,13 +547,13 @@ class Kasir extends Page
         $this->cart[$index]['margin_persen'] = $hasil['margin_persen'];
 
         // ✅ Update stok display
-        $this->cart[$index]['stok_display']        = $stokDisplay;
+        $this->cart[$index]['stok_display'] = $stokDisplay;
         $this->cart[$index]['nama_satuan_terkecil'] = $namaSatuanTerkecil;
 
         $this->hitungUlangTotal();
 
         // Validasi ulang kode diskon
-        if (!empty($this->kodeDiskon)) {
+        if (! empty($this->kodeDiskon)) {
             $this->validateKodeDiskon();
         }
     }
@@ -527,7 +571,7 @@ class Kasir extends Page
         $this->hitungUlangTotal();
 
         // Validasi ulang kode diskon
-        if (!empty($this->kodeDiskon)) {
+        if (! empty($this->kodeDiskon)) {
             $this->validateKodeDiskon();
         }
     }
@@ -539,30 +583,32 @@ class Kasir extends Page
     {
         if (empty($this->kodeDiskon)) {
             $this->kodeDiskonValid = null;
+
             return;
         }
 
         $kode = KodeDiskon::where('kode', strtoupper($this->kodeDiskon))->first();
 
-        if (!$kode) {
+        if (! $kode) {
             $this->kodeDiskonValid = null;
             Notification::make()
                 ->title('Kode diskon tidak ditemukan!')
                 ->danger()
                 ->send();
+
             return;
         }
 
         $subtotalProduk = $this->getSubtotalSetelahDiskonProduk();
 
-        if (!$kode->isValid($subtotalProduk)) {
+        if (! $kode->isValid($subtotalProduk)) {
             $this->kodeDiskonValid = null;
 
             $reason = '';
-            if (!$kode->is_active) {
+            if (! $kode->is_active) {
                 $reason = 'Kode tidak aktif.';
             } elseif ($kode->minimal_pembelian && $subtotalProduk < $kode->minimal_pembelian) {
-                $reason = 'Minimal belanja Rp ' . number_format($kode->minimal_pembelian, 0, ',', '.');
+                $reason = 'Minimal belanja Rp '.number_format($kode->minimal_pembelian, 0, ',', '.');
             } elseif ($kode->maksimal_penggunaan && $kode->jumlah_terpakai >= $kode->maksimal_penggunaan) {
                 $reason = 'Kode sudah mencapai batas penggunaan.';
             } elseif ($kode->tanggal_mulai && now()->lt($kode->tanggal_mulai)) {
@@ -576,6 +622,7 @@ class Kasir extends Page
                 ->body($reason)
                 ->warning()
                 ->send();
+
             return;
         }
 
@@ -615,7 +662,7 @@ class Kasir extends Page
         if ($value === 'kasbon') {
 
             // pelanggan umum (null atau ID 1)
-            if (!$this->pelangganId || $this->pelangganId == 1) {
+            if (! $this->pelangganId || $this->pelangganId == 1) {
 
                 // kembalikan ke lunas
                 $this->statusPembayaran = 'lunas';
@@ -678,7 +725,7 @@ class Kasir extends Page
      */
     public function getTotalDiskonKodeProperty()
     {
-        if (!$this->kodeDiskonValid) {
+        if (! $this->kodeDiskonValid) {
             return 0;
         }
 
@@ -706,7 +753,7 @@ class Kasir extends Page
      */
     public function getNilaiPajakProperty()
     {
-        if (!$this->gunakan_ppn || !$this->pajakPpn) {
+        if (! $this->gunakan_ppn || ! $this->pajakPpn) {
             return 0;
         }
 
@@ -765,7 +812,9 @@ class Kasir extends Page
      */
     public function getMarginRataRataProperty()
     {
-        if ($this->grand_total == 0) return 0;
+        if ($this->grand_total == 0) {
+            return 0;
+        }
 
         return ($this->total_laba_kotor / $this->grand_total) * 100;
     }
@@ -775,13 +824,12 @@ class Kasir extends Page
     // ============================================
     public function getUangDibayarFormattedProperty()
     {
-        return 'Rp ' . number_format((int) $this->uangDibayar, 0, ',', '.');
+        return 'Rp '.number_format((int) $this->uangDibayar, 0, ',', '.');
     }
 
     // ============================================
     // PROSES PEMBAYARAN
     // ============================================
-
 
     public function previewPembayaran()
     {
@@ -792,6 +840,7 @@ class Kasir extends Page
                 ->title('Jumlah uang tidak mencukupi!')
                 ->danger()
                 ->send();
+
             return;
         }
 
@@ -800,6 +849,7 @@ class Kasir extends Page
                 ->title('Keranjang kosong!')
                 ->danger()
                 ->send();
+
             return;
         }
     }
@@ -807,23 +857,18 @@ class Kasir extends Page
     public function prosesBayarDanCetak()
     {
         if ($this->statusPembayaran === 'lunas' && $this->uangDibayar < $this->grand_total) {
-            Notification::make()
-                ->title('Jumlah uang tidak mencukupi!')
-                ->danger()
-                ->send();
+            Notification::make()->title('Jumlah uang tidak mencukupi!')->danger()->send();
             return;
         }
 
-        // Cek tipe printer - jika bluetooth, gunakan method bluetooth
         if ($this->tipePrinter === 'bluetooth') {
             $this->prosesBayarDanCetakBluetooth();
             return;
         }
 
-        $transaksi = $this->simpanTransaksi('bayardancetak');
-
+        $transaksi = $this->simpanTransaksi();
         if ($transaksi instanceof \App\Models\Transaksi) {
-            return redirect()->route('transaksi.cetak-struk', $transaksi->id);
+            $this->printStruk($transaksi); // ← pakai method dari trait
         }
     }
 
@@ -834,6 +879,7 @@ class Kasir extends Page
                 ->title('Jumlah uang tidak mencukupi!')
                 ->danger()
                 ->send();
+
             return;
         }
 
@@ -865,6 +911,7 @@ class Kasir extends Page
                 ->title('Jumlah uang tidak mencukupi!')
                 ->danger()
                 ->send();
+
             return;
         }
 
@@ -885,30 +932,33 @@ class Kasir extends Page
                 ->title('Keranjang kosong!')
                 ->danger()
                 ->send();
+
             return;
         }
 
-        if (!$this->shiftId) {
+        if (! $this->shiftId) {
             Notification::make()
                 ->title('Shift kerja belum dipilih')
                 ->body('Silahkan pilih shift kerja terlebih dahulu.')
                 ->warning()
                 ->persistent()
                 ->send();
+
             return;
         }
 
-        if (!$this->statusPembayaran) {
+        if (! $this->statusPembayaran) {
             Notification::make()
                 ->title('Status pembayaran belum dipilih')
                 ->body('Silahkan pilih status pembayaran terlebih dahulu.')
                 ->warning()
                 ->persistent()
                 ->send();
+
             return;
         }
 
-        if (!$this->metodePembayaranId) {
+        if (! $this->metodePembayaranId) {
             Notification::make()
                 ->title('Metode pembayaran belum dipilih')
                 ->body('Silahkan pilih metode pembayaran dahulu.')
@@ -916,6 +966,7 @@ class Kasir extends Page
                 ->persistent()
                 ->send();
             $this->dispatch('fokus-metode-pembayaran');
+
             return;
         }
 
@@ -982,7 +1033,7 @@ class Kasir extends Page
                     'hargaEceranAktif.satuanEceran',
                 ])->find($item['produk_id']);
 
-                if (!$produk) {
+                if (! $produk) {
                     throw new \Exception("Produk tidak ditemukan: {$item['nama']}");
                 }
 
@@ -1011,7 +1062,7 @@ class Kasir extends Page
                 ]);
 
                 // === VALIDASI STOK (untuk non-jasa) ===
-                if (!$isJasa) {
+                if (! $isJasa) {
                     $stokTersedia = \App\Models\StokMasuk::where('produk_id', $produk->id)
                         ->hasStock()
                         ->sum('sisa_terkecil');
@@ -1021,8 +1072,8 @@ class Kasir extends Page
                         $namaSatuanTerkecil = $this->getNamaSatuanTerkecil($produk);
 
                         throw new \Exception(
-                            "Stok tidak cukup untuk {$produk->nama_produk}. " .
-                                "Dibutuhkan: {$qtyTerkecil} {$namaSatuanTerkecil}, " .
+                            "Stok tidak cukup untuk {$produk->nama_produk}. ".
+                                "Dibutuhkan: {$qtyTerkecil} {$namaSatuanTerkecil}, ".
                                 "Tersedia: {$stokTersedia} {$namaSatuanTerkecil}"
                         );
                     }
@@ -1253,9 +1304,9 @@ class Kasir extends Page
     {
         return Pelanggan::query()
             ->when($this->searchPelanggan, function ($query) {
-                $query->whereRaw("nama ILIKE ?", ["%{$this->searchPelanggan}%"])
-                    ->orWhereRaw("telepon ILIKE ?", ["%{$this->searchPelanggan}%"])
-                    ->orWhereRaw("alamat ILIKE ?", ["%{$this->searchPelanggan}%"]);
+                $query->whereRaw('nama ILIKE ?', ["%{$this->searchPelanggan}%"])
+                    ->orWhereRaw('telepon ILIKE ?', ["%{$this->searchPelanggan}%"])
+                    ->orWhereRaw('alamat ILIKE ?', ["%{$this->searchPelanggan}%"]);
             })
             ->orderBy('created_at', 'desc')
             ->paginate(5);
@@ -1275,11 +1326,12 @@ class Kasir extends Page
         if (isset($this->editingPelangganId)) {
             $pelanggan = Pelanggan::find($this->editingPelangganId);
 
-            if (!$pelanggan) {
+            if (! $pelanggan) {
                 Notification::make()
                     ->title('Member tidak ditemukan!')
                     ->danger()
                     ->send();
+
                 return;
             }
 
