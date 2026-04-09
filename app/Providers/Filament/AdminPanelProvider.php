@@ -45,12 +45,21 @@ class AdminPanelProvider extends PanelProvider
             ->spaUrlExceptions(fn (): array => [
                 url('/admin/kasir'),
             ])
-            ->brandName('Megamart')
+            ->brandName('Megakasir')
+            ->brandLogo(asset('images/logo.png'))
+            ->brandLogoHeight('3.5rem')
+            ->favicon(asset('images/icon.png'))
             ->maxContentWidth(MaxWidth::Full)
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
             ->renderHook('panels::body.end', fn () => view('filament.components.admin-footer'))
+            ->renderHook('panels::body.end', function (): string {
+                if (! file_exists(storage_path('app/private/active_restore.json'))) {
+                    return '';
+                }
+                return view('restore-progress-modal')->render();
+            })
             ->pages([
                 \App\Filament\Pages\Dashboard::class,
             ])

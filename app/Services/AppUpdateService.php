@@ -39,10 +39,10 @@ class AppUpdateService
         return Cache::remember('app_latest_version', 3600, function () {
             try {
                 // Log untuk debug
-                Log::info('Checking GitHub for updates', [
-                    'owner' => $this->githubOwner,
-                    'repo' => $this->githubRepo,
-                ]);
+                // Log::info('Checking GitHub for updates', [
+                //     'owner' => $this->githubOwner,
+                //     'repo' => $this->githubRepo,
+                // ]);
 
                 // Cek dari GitHub Releases
                 /** @var \Illuminate\Http\Client\Response $response */
@@ -53,7 +53,7 @@ class AppUpdateService
                 if ($response->successful()) {
                     $data = $response->json();
 
-                    Log::info('GitHub API success', ['version' => $data['tag_name'] ?? 'unknown']);
+                    // Log::info('GitHub API success', ['version' => $data['tag_name'] ?? 'unknown']);
 
                     return [
                         'version' => ltrim($data['tag_name'] ?? 'unknown', 'v'),
@@ -64,19 +64,19 @@ class AppUpdateService
                     ];
                 }
 
-                Log::warning('GitHub API returned non-successful response', [
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                ]);
+                // Log::warning('GitHub API returned non-successful response', [
+                //     'status' => $response->status(),
+                //     'body' => $response->body(),
+                // ]);
 
                 // Fallback: Cek commit terakhir jika tidak ada releases
                 return $this->getLatestCommit();
 
             } catch (\Exception $e) {
-                Log::error('Failed to fetch latest version from GitHub', [
-                    'error' => $e->getMessage(),
-                    'trace' => $e->getTraceAsString(),
-                ]);
+                // Log::error('Failed to fetch latest version from GitHub', [
+                //     'error' => $e->getMessage(),
+                //     'trace' => $e->getTraceAsString(),
+                // ]);
                 return null;
             }
         });

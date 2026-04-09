@@ -19,6 +19,47 @@
                     return true;
                 }
 
+                // Jika device ada tapi terputus, coba reconnect tanpa picker
+                if (this.device && !this.device.gatt.connected) {
+                    try {
+                        console.log('Reconnecting to:', this.device.name);
+                        this.server = await this.device.gatt.connect();
+                        const service = await this.server.getPrimaryService(this.serviceUUID);
+                        this.characteristic = await service.getCharacteristic(this.characteristicUUID);
+                        console.log('✅ Reconnected:', this.device.name);
+                        return true;
+                    } catch (e) {
+                        console.log('Reconnect failed, retrying with picker:', e.message);
+                        this.device = null;
+                        this.characteristic = null;
+                    }
+                }
+
+                // Coba gunakan device yang sudah diberi izin sebelumnya (tanpa picker)
+                if (navigator.bluetooth.getDevices) {
+                    try {
+                        const permittedDevices = await navigator.bluetooth.getDevices();
+                        if (permittedDevices.length > 0) {
+                            const savedName = localStorage.getItem('bt_printer_name');
+                            const target = savedName
+                                ? (permittedDevices.find(d => d.name === savedName) || permittedDevices[0])
+                                : permittedDevices[0];
+
+                            console.log('Auto-connecting to permitted device:', target.name);
+                            this.device = target;
+                            this.server = await this.device.gatt.connect();
+                            const service = await this.server.getPrimaryService(this.serviceUUID);
+                            this.characteristic = await service.getCharacteristic(this.characteristicUUID);
+                            console.log('✅ Auto-connected:', this.device.name);
+                            return true;
+                        }
+                    } catch (e) {
+                        console.log('Auto-connect failed, showing picker:', e.message);
+                        this.device = null;
+                        this.characteristic = null;
+                    }
+                }
+
                 console.log('Requesting Bluetooth device...');
                 this.device = await navigator.bluetooth.requestDevice({
                     acceptAllDevices: true,
@@ -33,6 +74,9 @@
 
                 console.log('Getting characteristic...');
                 this.characteristic = await service.getCharacteristic(this.characteristicUUID);
+
+                // Simpan nama device agar bisa auto-connect berikutnya
+                localStorage.setItem('bt_printer_name', this.device.name);
 
                 console.log('✅ Bluetooth printer connected:', this.device.name);
                 return true;
@@ -55,6 +99,7 @@
                         const service = await this.server.getPrimaryService(altServiceUUID);
                         this.characteristic = await service.getCharacteristic(altCharUUID);
 
+                        localStorage.setItem('bt_printer_name', this.device.name);
                         console.log('✅ Connected with alt UUID:', this.device.name);
                         return true;
                     } catch (altError) {
@@ -115,8 +160,10 @@
         }
     }
 
-    // Inisialisasi instance global
-    window.bluetoothPrinterTest = new BluetoothPrinterTest();
+    // Inisialisasi instance global (guard mencegah reset saat Livewire re-render)
+    if (!window.bluetoothPrinterTest) {
+        window.bluetoothPrinterTest = new BluetoothPrinterTest();
+    }
 
     // ============================================
     // Handler yang dipanggil LANGSUNG dari onclick

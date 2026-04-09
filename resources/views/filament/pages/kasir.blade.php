@@ -124,8 +124,8 @@
                                 {{-- ✅ Pakai ['gambar'] bukan ->gambar --}}
                                 @if (!empty($selectedProduk['gambar']))
                                     <img src="{{ asset('storage/' . $selectedProduk['gambar']) }}"
-                                        alt="{{ $selectedProduk['nama_produk'] }}"
-                                        class="w-12 h-12 object-cover rounded-lg flex-shrink-0">
+                                    alt="{{ $selectedProduk['nama_produk'] }}"
+                                    style="width:48px;height:48px;border-radius:6px;object-fit:cover;flex-shrink:0;">
                                 @else
                                     <div class="w-12 h-12 rounded flex items-center justify-center">
                                         <x-filament::avatar src="{{ asset('images/default-product.png') }}" alt="Default"
@@ -201,7 +201,7 @@
                                         {{-- Gambar --}}
                                         @if ($item['gambar'])
                                             <img src="{{ $item['gambar'] }}" alt="{{ $item['nama'] }}"
-                                                class="w-12 h-12 object-cover rounded">
+                                            style="width:48px;height:48px;border-radius:6px;object-fit:cover;flex-shrink:0;">
                                         @else
                                             <div class="w-12 h-12 rounded flex items-center justify-center">
                                                 <x-filament::avatar src="{{ asset('images/default-product.png') }}"
@@ -873,7 +873,48 @@
                         return true;
                     }
 
-                    // Request Bluetooth device dengan filter services
+                    // Jika device ada tapi terputus, coba reconnect tanpa picker
+                    if (this.device && !this.device.gatt.connected) {
+                        try {
+                            console.log('Reconnecting to:', this.device.name);
+                            this.server = await this.device.gatt.connect();
+                            const service = await this.server.getPrimaryService(this.serviceUUID);
+                            this.characteristic = await service.getCharacteristic(this.characteristicUUID);
+                            console.log('Bluetooth printer reconnected:', this.device.name);
+                            return true;
+                        } catch (e) {
+                            console.log('Reconnect failed, retrying with picker:', e.message);
+                            this.device = null;
+                            this.characteristic = null;
+                        }
+                    }
+
+                    // Coba gunakan device yang sudah diberi izin sebelumnya (tanpa picker)
+                    if (navigator.bluetooth.getDevices) {
+                        try {
+                            const permittedDevices = await navigator.bluetooth.getDevices();
+                            if (permittedDevices.length > 0) {
+                                const savedName = localStorage.getItem('bt_printer_name');
+                                const target = savedName
+                                    ? (permittedDevices.find(d => d.name === savedName) || permittedDevices[0])
+                                    : permittedDevices[0];
+
+                                console.log('Auto-connecting to permitted device:', target.name);
+                                this.device = target;
+                                this.server = await this.device.gatt.connect();
+                                const service = await this.server.getPrimaryService(this.serviceUUID);
+                                this.characteristic = await service.getCharacteristic(this.characteristicUUID);
+                                console.log('Bluetooth printer auto-connected:', this.device.name);
+                                return true;
+                            }
+                        } catch (e) {
+                            console.log('Auto-connect failed, showing picker:', e.message);
+                            this.device = null;
+                            this.characteristic = null;
+                        }
+                    }
+
+                    // Tampilkan picker — pilih device baru
                     this.device = await navigator.bluetooth.requestDevice({
                         acceptAllDevices: true,
                         optionalServices: [this.serviceUUID]
@@ -882,6 +923,9 @@
                     this.server = await this.device.gatt.connect();
                     const service = await this.server.getPrimaryService(this.serviceUUID);
                     this.characteristic = await service.getCharacteristic(this.characteristicUUID);
+
+                    // Simpan nama device agar bisa auto-connect berikutnya
+                    localStorage.setItem('bt_printer_name', this.device.name);
 
                     console.log('Bluetooth printer connected:', this.device.name);
                     return true;
@@ -904,6 +948,7 @@
                             const service = await this.server.getPrimaryService(altServiceUUID);
                             this.characteristic = await service.getCharacteristic(altCharUUID);
 
+                            localStorage.setItem('bt_printer_name', this.device.name);
                             console.log('Bluetooth printer connected (alt UUID):', this.device.name);
                             return true;
                         } catch (altError) {
@@ -1153,7 +1198,10 @@
         }
 
         // Global instance printer Bluetooth
-        window.bluetoothPrinter = new BluetoothPrinter();
+        // Guard: jangan reset instance saat Livewire re-render (device akan hilang)
+        if (!window.bluetoothPrinter) {
+            window.bluetoothPrinter = new BluetoothPrinter();
+        }
 
         document.addEventListener('DOMContentLoaded', function() {
             // === TomSelect Produk ===

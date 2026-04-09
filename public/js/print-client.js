@@ -116,12 +116,12 @@ window.PrintClient = (function () {
     }
 
     // ─── Livewire Event Listener ───────────────────────────────────────────────
-    let _initialized = false;
-
+    // Gunakan flag global agar tidak ter-reset saat Livewire navigate SPA
+    // me-execute ulang script ini di setiap navigasi halaman.
     function registerListeners() {
-        if (!window.Livewire || _initialized) return;
+        if (!window.Livewire || window._printClientInitialized) return;
 
-        _initialized = true;
+        window._printClientInitialized = true;
 
         let _printing = false;
 

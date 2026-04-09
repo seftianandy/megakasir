@@ -36,6 +36,7 @@ class InstallPosApplication extends Command
         $this->waitForDatabase();
 
         if ($this->option('fresh')) {
+            $this->cleanStorageForFresh();
             $this->call('migrate:fresh', ['--no-interaction' => true]);
             $this->info('🧹 Database di-reset');
         } else {
@@ -93,6 +94,43 @@ class InstallPosApplication extends Command
         return Command::SUCCESS;
     }
 
+    protected function cleanStorageForFresh(): void
+    {
+        $this->info('🗑️  Membersihkan storage files...');
+
+        $dirs = [
+            storage_path('app/backups'),
+            storage_path('app/private'),
+            storage_path('app/livewire-tmp'),
+            storage_path('app/temp_backups'),
+        ];
+
+        foreach ($dirs as $dir) {
+            if (! is_dir($dir)) {
+                continue;
+            }
+
+            $items = array_merge(
+                glob($dir . '/*') ?: [],
+                glob($dir . '/.*') ?: []
+            );
+
+            foreach ($items as $item) {
+                $base = basename($item);
+                if ($base === '.' || $base === '..') {
+                    continue;
+                }
+                if (is_file($item)) {
+                    unlink($item);
+                } elseif (is_dir($item)) {
+                    File::deleteDirectory($item);
+                }
+            }
+
+            $this->info("   Cleared: {$dir}");
+        }
+    }
+
     protected function waitForDatabase(): void
     {
         $this->info('⏳ Menunggu database siap...');
@@ -105,7 +143,7 @@ class InstallPosApplication extends Command
                 DB::connection()->getPdo();
                 $this->info('✅ Database siap');
                 return;
-            } catch (Throwable $e) {
+            } catch (Throwable) {
                 $retry++;
                 $this->warn("   Retry {$retry}/{$maxRetries}...");
                 sleep(2);
@@ -115,5 +153,4 @@ class InstallPosApplication extends Command
         $this->error('❌ Database tidak siap setelah menunggu');
         exit(1);
     }
-
 }
