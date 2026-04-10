@@ -23,11 +23,28 @@ class AppUpdateService
     }
 
     /**
-     * Get current app version from config
+     * Get current app version — baca dari git tag, fallback ke config
      */
     public function getCurrentVersion(): string
     {
+        // Prioritas 1: Baca dari git tag (tidak perlu restart container)
+        $gitVersion = $this->getVersionFromGitTag($this->resolveGit());
+        if ($gitVersion) {
+            return $gitVersion;
+        }
+
+        // Prioritas 2: Fallback ke .env / config
         return config('app.version', '1.0.0');
+    }
+
+    /**
+     * Resolve git binary path
+     */
+    protected function resolveGit(): string
+    {
+        return PHP_OS_FAMILY === 'Windows'
+            ? '"C:\\Program Files\\Git\\cmd\\git.exe"'
+            : 'git';
     }
 
     /**
@@ -277,11 +294,14 @@ class AppUpdateService
 
         if ($success) {
             // Update APP_VERSION di .env sesuai git tag terbaru
-            $newVersion = $this->getVersionFromGitTag($git);
-            if ($newVersion) {
-                $this->updateEnvVersion($newVersion);
-                yield "📝 APP_VERSION updated to {$newVersion}\n";
-            }
+            // $newVersion = $this->getVersionFromGitTag($git);
+            // if ($newVersion) {
+            //     $this->updateEnvVersion($newVersion);
+            //     yield "📝 APP_VERSION updated to {$newVersion}\n";
+            // }
+            Cache::forget('app_latest_version');
+
+            yield "✅ Versi terbaru aktif dari git tag\n";
         }
 
         // Clear cache untuk version check
@@ -293,8 +313,10 @@ class AppUpdateService
     /**
      * Baca versi terbaru dari git tag
      */
-    protected function getVersionFromGitTag(string $git): ?string
+    protected function getVersionFromGitTag(?string $git = null): ?string
     {
+        $git = $git ?? $this->resolveGit();
+
         $process = proc_open($git . ' describe --tags --abbrev=0 2>&1', [
             1 => ['pipe', 'w'],
         ], $pipes, base_path());
