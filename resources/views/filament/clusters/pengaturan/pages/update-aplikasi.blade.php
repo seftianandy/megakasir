@@ -138,7 +138,7 @@
                 x-on:update-completed.window="start()"
                 x-show="show"
                 x-cloak
-                class="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg dark:bg-green-900/10 dark:border-green-800">
+                class="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg dark:bg-green-900/10 dark:border-green-800" style="margin-top: 2rem;">
                 <div class="flex items-center gap-3">
                     <div class="relative w-12 h-12 flex-shrink-0">
                         <svg class="w-12 h-12 -rotate-90" viewBox="0 0 48 48">
