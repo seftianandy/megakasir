@@ -7,8 +7,10 @@
             <div class="p-6 bg-white rounded-xl shadow-sm border dark:bg-gray-900 dark:border-gray-800">
                 <div class="flex items-center gap-3 mb-4">
                     <div class="p-2 bg-blue-100 rounded-lg dark:bg-blue-900/20">
-                        <svg class="w-6 h-6 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        <svg class="w-6 h-6 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor"
+                            viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                         </svg>
                     </div>
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Versi Saat Ini</h3>
@@ -16,7 +18,8 @@
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
                         <span class="text-sm text-gray-500 dark:text-gray-400">Version:</span>
-                        <span class="text-sm font-mono font-semibold text-gray-900 dark:text-white">{{ $currentVersion }}</span>
+                        <span
+                            class="text-sm font-mono font-semibold text-gray-900 dark:text-white">{{ $currentVersion }}</span>
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="text-sm text-gray-500 dark:text-gray-400">OS:</span>
@@ -28,21 +31,27 @@
             {{-- Latest Version --}}
             <div class="p-6 bg-white rounded-xl shadow-sm border dark:bg-gray-900 dark:border-gray-800">
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="p-2 rounded-lg {{ $hasUpdate ? 'bg-yellow-100 dark:bg-yellow-900/20' : 'bg-green-100 dark:bg-green-900/20' }}">
-                        @if($hasUpdate)
-                            <svg class="w-6 h-6 text-yellow-600 dark:text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    <div
+                        class="p-2 rounded-lg {{ $hasUpdate ? 'bg-yellow-100 dark:bg-yellow-900/20' : 'bg-green-100 dark:bg-green-900/20' }}">
+                        @if ($hasUpdate)
+                            <svg class="w-6 h-6 text-yellow-600 dark:text-yellow-400" fill="none"
+                                stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
+                                </path>
                             </svg>
                         @else
-                            <svg class="w-6 h-6 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            <svg class="w-6 h-6 text-green-600 dark:text-green-400" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                             </svg>
                         @endif
                     </div>
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Versi Terbaru</h3>
                 </div>
 
-                @if($latestVersion)
+                @if ($latestVersion)
                     {{-- Show version info --}}
                     <div class="space-y-2">
                         <!-- existing code -->
@@ -50,16 +59,21 @@
                 @elseif($latestVersion === null)
                     {{-- Failed to fetch from GitHub --}}
                     <div class="space-y-2">
-                        <div class="flex items-center gap-2 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/10 p-3 rounded-lg">
+                        <div
+                            class="flex items-center gap-2 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/10 p-3 rounded-lg">
                             <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                                <path fill-rule="evenodd"
+                                    d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                                    clip-rule="evenodd"></path>
                             </svg>
                             <div>
                                 <p class="font-medium">Gagal mengecek update</p>
-                                <p class="text-xs mt-1">Tidak dapat terhubung ke Service Center atau Service Center sedang ditutup. Periksa koneksi internet atau hubungi developer.</p>
+                                <p class="text-xs mt-1">Tidak dapat terhubung ke Service Center atau Service Center
+                                    sedang ditutup. Periksa koneksi internet atau hubungi developer.</p>
                             </div>
                         </div>
-                        <button wire:click="checkForUpdates" class="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+                        <button wire:click="checkForUpdates"
+                            class="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
                             Coba lagi
                         </button>
                     </div>
@@ -67,7 +81,9 @@
                     {{-- Still loading --}}
                     <div class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                         <svg class="w-5 h-5 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
+                            </path>
                         </svg>
                         <span>Checking for updates...</span>
                     </div>
@@ -88,36 +104,27 @@
             </div>
 
             <div class="flex flex-wrap gap-3 mb-6">
-                <x-filament::button
-                    wire:click="checkForUpdates"
-                    color="gray"
-                    icon="heroicon-o-arrow-path"
-                    :disabled="$isUpdating"
-                >
+                <x-filament::button wire:click="checkForUpdates" color="gray" icon="heroicon-o-arrow-path"
+                    :disabled="$isUpdating">
                     Cek Update
                 </x-filament::button>
 
-                @if($hasUpdate)
-                    <x-filament::button
-                        wire:click="runUpdate"
-                        color="warning"
-                        icon="heroicon-o-arrow-down-tray"
-                        :disabled="$isUpdating"
-                    >
+                @if ($hasUpdate)
+                    <x-filament::button wire:click="runUpdate" color="warning" icon="heroicon-o-arrow-down-tray"
+                        :disabled="$isUpdating">
                         {{ $isUpdating ? 'Updating...' : 'Update Sekarang' }}
                     </x-filament::button>
                 @endif
             </div>
 
             {{-- Update Log --}}
-            @if(!empty($updateLog))
+            @if (!empty($updateLog))
                 <div class="mt-6">
                     <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Update Log</h4>
-                    <div
-                        class="p-4 bg-gray-900 text-gray-100 text-xs font-mono rounded-lg overflow-auto max-h-96 border border-gray-700"
-                        x-data="{ log: @entangle('updateLog') }"
-                        x-init="$watch('log', value => $el.scrollTop = $el.scrollHeight)"
-                    >
+                    <div class="p-4 text-xs font-mono rounded-lg overflow-auto max-h-96 border
+                        bg-gray-100 text-gray-800 border-gray-300
+                        dark:bg-gray-900 dark:text-gray-100 dark:border-gray-700"
+                        x-data="{ log: @entangle('updateLog') }" x-init="$watch('log', value => $el.scrollTop = $el.scrollHeight)">
                         <pre class="whitespace-pre-wrap">{{ $updateLog }}</pre>
                     </div>
                 </div>
@@ -125,11 +132,13 @@
         </div>
 
         {{-- Changelog from GitHub --}}
-        @if($hasUpdate && $latestVersion && !empty($latestVersion['body']))
+        @if ($hasUpdate && $latestVersion && !empty($latestVersion['body']))
             <div class="p-6 bg-blue-50 rounded-xl border border-blue-200 dark:bg-blue-900/10 dark:border-blue-800">
                 <div class="flex items-center gap-2 mb-3">
-                    <svg class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    <svg class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor"
+                        viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
                     <h3 class="text-lg font-semibold text-blue-900 dark:text-blue-100">
                         What's New in {{ $latestVersion['version'] }}
@@ -146,10 +155,12 @@
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Riwayat Rilis</h3>
             <div class="space-y-6">
                 {{-- Version 2.5.0 --}}
-                <div class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
+                <div
+                    class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
                     {{-- <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-blue-500 border-4 border-white dark:border-gray-900"></div> --}}
                     <div class="mb-2">
-                        <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
+                        <span
+                            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
                             v2.5.0
                         </span>
                         <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">9 April 2026</span>
@@ -159,34 +170,46 @@
                         {{-- Bluetooth --}}
                         <li class="flex gap-2">
                             <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
                             </svg>
                             <span><strong>Bluetooth:</strong> Perbaikan cetak struk via bluetooth</span>
                         </li>
 
                         {{-- Backup & Restore --}}
                         <li class="flex gap-2">
-                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor"
+                                viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
                             </svg>
-                            <span><strong>Backup & Restore:</strong> Fasilitas backup data secara berkala dan restore data dari backup yang tersedia</span>
+                            <span><strong>Backup & Restore:</strong> Fasilitas backup data secara berkala dan restore
+                                data dari backup yang tersedia</span>
                         </li>
 
                         {{-- Print Agent --}}
                         <li class="flex gap-2">
                             <svg class="w-5 h-5 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"></path>
+                                <path fill-rule="evenodd"
+                                    d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"
+                                    clip-rule="evenodd"></path>
                             </svg>
-                            <span><strong>Fitur Print Agent (New):</strong> Print struk local menggunakan print agent. Dipergunakan untuk mencetak struk dengan kondisi aplikasi berada di lokasi yang berbeda (hosting).</span>
+                            <span><strong>Fitur Print Agent (New):</strong> Print struk local menggunakan print agent.
+                                Dipergunakan untuk mencetak struk dengan kondisi aplikasi berada di lokasi yang berbeda
+                                (hosting).</span>
                         </li>
 
                     </ul>
                 </div>
                 {{-- Version 2.0.0 --}}
-                <div class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
+                <div
+                    class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
                     {{-- <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-blue-500 border-4 border-white dark:border-gray-900"></div> --}}
                     <div class="mb-2">
-                        <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
+                        <span
+                            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
                             v2.0.0
                         </span>
                         <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">20 Februari 2026</span>
@@ -195,32 +218,47 @@
                     <ul class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
                         {{-- Transaksi --}}
                         <li class="flex gap-2">
-                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor"
+                                viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
                             </svg>
-                            <span><strong>Fitur Transaksi:</strong> Penjualan tunai, kasbon & cicilan, diskon item & transaksi, pajak & pembulatan, serta multi metode pembayaran</span>
+                            <span><strong>Fitur Transaksi:</strong> Penjualan tunai, kasbon & cicilan, diskon item &
+                                transaksi, pajak & pembulatan, serta multi metode pembayaran</span>
                         </li>
 
                         {{-- Stok & FIFO --}}
                         <li class="flex gap-2">
-                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor"
+                                viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
                             </svg>
-                            <span><strong>Manajemen Stok & FIFO:</strong> Stok masuk (pembelian), FIFO otomatis & manual, stok keluar non-transaksi, stok opname, dan mutasi stok lengkap</span>
+                            <span><strong>Manajemen Stok & FIFO:</strong> Stok masuk (pembelian), FIFO otomatis &
+                                manual, stok keluar non-transaksi, stok opname, dan mutasi stok lengkap</span>
                         </li>
 
                         {{-- Pelaporan --}}
                         <li class="flex gap-2">
-                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor"
+                                viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
                             </svg>
-                            <span><strong>Pelaporan Lengkap:</strong> Laporan penjualan berkala, stok tersedia, mutasi stok, HPP FIFO & laba kotor, serta dasar laporan neraca & arus kas</span>
+                            <span><strong>Pelaporan Lengkap:</strong> Laporan penjualan berkala, stok tersedia, mutasi
+                                stok, HPP FIFO & laba kotor, serta dasar laporan neraca & arus kas</span>
                         </li>
 
                         {{-- Bluetooth --}}
                         <li class="flex gap-2">
-                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor"
+                                viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
                             </svg>
                             <span><strong>Bluetooth:</strong> Cetak struk via bluetooth</span>
                         </li>
@@ -228,18 +266,23 @@
                         {{-- Dashboard --}}
                         <li class="flex gap-2">
                             <svg class="w-5 h-5 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"></path>
+                                <path fill-rule="evenodd"
+                                    d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"
+                                    clip-rule="evenodd"></path>
                             </svg>
-                            <span><strong>Dashboard Interaktif:</strong> Ringkasan penjualan, laba kotor berbasis FIFO, nilai persediaan, serta grafik tren penjualan & pengeluaran</span>
+                            <span><strong>Dashboard Interaktif:</strong> Ringkasan penjualan, laba kotor berbasis FIFO,
+                                nilai persediaan, serta grafik tren penjualan & pengeluaran</span>
                         </li>
 
                     </ul>
                 </div>
                 {{-- Version 1.2.0 --}}
-                <div class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
+                <div
+                    class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
                     {{-- <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-blue-500 border-4 border-white dark:border-gray-900"></div> --}}
                     <div class="mb-2">
-                        <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
+                        <span
+                            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
                             v1.2.0
                         </span>
                         <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">13 Juni 2025</span>
@@ -247,20 +290,30 @@
                     <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-2">Update Aplikasi 1.2.0</h4>
                     <ul class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
                         <li class="flex gap-2">
-                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor"
+                                viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
                             </svg>
-                            <span>Penambahan modul <strong>Log Perubahan Harga</strong> untuk melacak perubahan harga produk</span>
+                            <span>Penambahan modul <strong>Log Perubahan Harga</strong> untuk melacak perubahan harga
+                                produk</span>
                         </li>
                         <li class="flex gap-2">
-                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor"
+                                viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
                             </svg>
-                            <span>Penambahan fitur edit pada mutasi stok masuk dan keluar yang terhubung dengan pengeluaran</span>
+                            <span>Penambahan fitur edit pada mutasi stok masuk dan keluar yang terhubung dengan
+                                pengeluaran</span>
                         </li>
                         <li class="flex gap-2">
                             <svg class="w-5 h-5 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"></path>
+                                <path fill-rule="evenodd"
+                                    d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"
+                                    clip-rule="evenodd"></path>
                             </svg>
                             <span>Perbaikan widget stok produk yang memperhitungkan produk dengan kategori jasa</span>
                         </li>
@@ -268,10 +321,12 @@
                 </div>
 
                 {{-- Version 1.1.0 --}}
-                <div class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
+                <div
+                    class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
                     {{-- <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-gray-400 border-4 border-white dark:border-gray-900"></div> --}}
                     <div class="mb-2">
-                        <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
+                        <span
+                            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
                             v1.1.0
                         </span>
                         <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">8 Juni 2025</span>
@@ -279,8 +334,11 @@
                     <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-2">Update Aplikasi 1.1.0</h4>
                     <ul class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
                         <li class="flex gap-2">
-                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor"
+                                viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
                             </svg>
                             <span>Instalasi layanan API untuk client-side Kasir App</span>
                         </li>
@@ -291,7 +349,8 @@
                 <div class="relative pl-6">
                     {{-- <div class="absolute -left-2 top-0 w-4 h-4 rounded-full bg-gray-300 border-4 border-white dark:border-gray-900"></div> --}}
                     <div class="mb-2">
-                        <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
+                        <span
+                            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
                             v1.0.0
                         </span>
                         <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">1 Juni 2025</span>
@@ -299,10 +358,14 @@
                     <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-2">Rilis Awal</h4>
                     <ul class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
                         <li class="flex gap-2">
-                            <svg class="w-5 h-5 text-purple-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path>
+                            <svg class="w-5 h-5 text-purple-500 flex-shrink-0" fill="currentColor"
+                                viewBox="0 0 20 20">
+                                <path
+                                    d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z">
+                                </path>
                             </svg>
-                            <span>Aplikasi kasir versi 1.0.0 dirilis dengan fitur dasar untuk transaksi penjualan, manajemen produk, dan laporan penjualan</span>
+                            <span>Aplikasi kasir versi 1.0.0 dirilis dengan fitur dasar untuk transaksi penjualan,
+                                manajemen produk, dan laporan penjualan</span>
                         </li>
                     </ul>
                 </div>
@@ -312,16 +375,16 @@
     </div>
 
     @push('scripts')
-    <script>
-        // Auto-scroll log ke bawah saat ada update
-        document.addEventListener('livewire:initialized', () => {
-            Livewire.on('log-updated', () => {
-                const logElement = document.querySelector('.overflow-auto.max-h-96');
-                if (logElement) {
-                    logElement.scrollTop = logElement.scrollHeight;
-                }
+        <script>
+            // Auto-scroll log ke bawah saat ada update
+            document.addEventListener('livewire:initialized', () => {
+                Livewire.on('log-updated', () => {
+                    const logElement = document.querySelector('.overflow-auto.max-h-96');
+                    if (logElement) {
+                        logElement.scrollTop = logElement.scrollHeight;
+                    }
+                });
             });
-        });
-    </script>
+        </script>
     @endpush
 </x-filament-panels::page>

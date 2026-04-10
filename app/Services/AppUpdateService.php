@@ -228,6 +228,8 @@ class AppUpdateService
         $git = $isWindows ? '"C:\\Program Files\\Git\\cmd\\git.exe"' : 'git';
         $composer = $isWindows ? '"C:\\ProgramData\\ComposerSetup\\bin\\composer.bat"' : 'composer';
 
+        $npm = $isWindows ? 'npm.cmd' : 'npm';
+
         // Perintah update
         $commands = [
             'Stashing changes' => $git . ' stash',
@@ -235,10 +237,11 @@ class AppUpdateService
             'Pulling latest changes' => $git . ' pull origin ' . $this->githubBranch,
             'Updating dependencies' => $composer . ' install --no-dev --optimize-autoloader',
             'Running migrations' => 'php artisan migrate --force',
-            'Clearing caches' => 'php artisan optimize:clear',
-            'Caching config' => 'php artisan config:cache',
-            'Caching routes' => 'php artisan route:cache',
-            'Caching views' => 'php artisan view:cache',
+            'Building assets' => $npm . ' run build',
+            'Clearing application cache' => 'php artisan optimize:clear',
+            'Clearing Filament cache' => 'php artisan filament:optimize-clear',
+            'Caching application' => 'php artisan optimize',
+            'Caching Filament' => 'php artisan filament:optimize',
         ];
 
         foreach ($commands as $step => $command) {
