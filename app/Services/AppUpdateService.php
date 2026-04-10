@@ -247,9 +247,9 @@ class AppUpdateService
         foreach ($commands as $step => $command) {
             yield "⏳ {$step}...\n";
 
-            $process = proc_open($command, [
+            // 2>&1 agar stderr ikut tertangkap di stdout
+            $process = proc_open($command . ' 2>&1', [
                 1 => ['pipe', 'w'],
-                2 => ['pipe', 'w'],
             ], $pipes, base_path());
 
             if (is_resource($process)) {
@@ -260,10 +260,11 @@ class AppUpdateService
                     }
                 }
 
+                fclose($pipes[1]);
                 $exitCode = proc_close($process);
 
                 if ($exitCode !== 0) {
-                    yield "❌ Failed: {$step}\n";
+                    yield "❌ Failed: {$step} (exit code: {$exitCode})\n";
                     break;
                 }
 
