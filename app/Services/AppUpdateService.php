@@ -249,7 +249,7 @@ class AppUpdateService
 
         // Perintah update
         $commands = [
-            'Fetching latest changes' => $git . ' fetch origin ' . $this->githubBranch,
+            'Fetching latest changes' => $git . ' fetch origin ' . $this->githubBranch . ' --tags',
             'Resetting to latest' => $git . ' reset --hard origin/' . $this->githubBranch,
             'Cleaning untracked files' => $git . ' clean -df',
             'Updating dependencies' => $composer . ' install --no-dev --optimize-autoloader',
