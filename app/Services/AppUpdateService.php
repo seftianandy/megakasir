@@ -244,6 +244,8 @@ class AppUpdateService
             'Caching Filament' => 'php artisan filament:optimize',
         ];
 
+        $success = true;
+
         foreach ($commands as $step => $command) {
             yield "⏳ {$step}...\n";
 
@@ -265,6 +267,7 @@ class AppUpdateService
 
                 if ($exitCode !== 0) {
                     yield "❌ Failed: {$step} (exit code: {$exitCode})\n";
+                    $success = false;
                     break;
                 }
 
@@ -272,10 +275,64 @@ class AppUpdateService
             }
         }
 
+        if ($success) {
+            // Update APP_VERSION di .env sesuai git tag terbaru
+            $newVersion = $this->getVersionFromGitTag($git);
+            if ($newVersion) {
+                $this->updateEnvVersion($newVersion);
+                yield "📝 APP_VERSION updated to {$newVersion}\n";
+            }
+        }
+
         // Clear cache untuk version check
         Cache::forget('app_latest_version');
 
         yield "\n🎉 Update completed successfully!\n";
+    }
+
+    /**
+     * Baca versi terbaru dari git tag
+     */
+    protected function getVersionFromGitTag(string $git): ?string
+    {
+        $process = proc_open($git . ' describe --tags --abbrev=0 2>&1', [
+            1 => ['pipe', 'w'],
+        ], $pipes, base_path());
+
+        if (is_resource($process)) {
+            $tag = trim(fgets($pipes[1]));
+            fclose($pipes[1]);
+            proc_close($process);
+
+            $version = ltrim($tag, 'v');
+            if (preg_match('/^\d+\.\d+\.\d+/', $version)) {
+                return $version;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Update APP_VERSION di file .env
+     */
+    protected function updateEnvVersion(string $version): void
+    {
+        $envPath = base_path('.env');
+
+        if (!file_exists($envPath)) {
+            return;
+        }
+
+        $content = file_get_contents($envPath);
+
+        if (str_contains($content, 'APP_VERSION=')) {
+            $content = preg_replace('/^APP_VERSION=.*/m', 'APP_VERSION=' . $version, $content);
+        } else {
+            $content .= "\nAPP_VERSION=" . $version;
+        }
+
+        file_put_contents($envPath, $content);
     }
 
     /**

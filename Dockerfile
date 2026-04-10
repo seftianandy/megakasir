@@ -55,7 +55,8 @@ RUN chown -R www-data:www-data /app \
 
 # PHP config
 RUN echo "opcache.enable=1" >> /usr/local/etc/php/conf.d/opcache.ini \
-    && echo "memory_limit=512M" >> /usr/local/etc/php/conf.d/memory.ini
+    && echo "memory_limit=512M" >> /usr/local/etc/php/conf.d/memory.ini \
+    && echo "max_execution_time=300" >> /usr/local/etc/php/conf.d/timeout.ini
 
 # Caddy & Entrypoint
 COPY Caddyfile /etc/caddy/Caddyfile

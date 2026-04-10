@@ -98,6 +98,9 @@ class UpdateAplikasi extends Page
             return;
         }
 
+        // Hapus batas waktu eksekusi karena proses update bisa memakan waktu lama
+        set_time_limit(0);
+
         $this->isUpdating = true;
         $this->updateLog = "🚀 Memulai proses update...\n\n";
 
