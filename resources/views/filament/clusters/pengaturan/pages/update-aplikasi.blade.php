@@ -19,7 +19,7 @@
                     <div class="flex items-center justify-between">
                         <span class="text-sm text-gray-500 dark:text-gray-400">Version:</span>
                         <span
-                            class="text-sm font-mono font-semibold text-gray-900 dark:text-white">{{ $currentVersion }}</span>
+                            class="text-sm font-mono font-semibold text-gray-900 dark:text-white">2.5.0</span>
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="text-sm text-gray-500 dark:text-gray-400">OS:</span>
