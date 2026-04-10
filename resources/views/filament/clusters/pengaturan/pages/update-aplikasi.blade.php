@@ -117,6 +117,51 @@
                 @endif
             </div>
 
+            {{-- Countdown Reload setelah update berhasil --}}
+            <div
+                x-data="{
+                    show: false,
+                    countdown: 10,
+                    timer: null,
+                    start() {
+                        this.show = true;
+                        this.countdown = 10;
+                        this.timer = setInterval(() => {
+                            this.countdown--;
+                            if (this.countdown <= 0) {
+                                clearInterval(this.timer);
+                                window.location.reload();
+                            }
+                        }, 1000);
+                    }
+                }"
+                x-on:update-completed.window="start()"
+                x-show="show"
+                x-cloak
+                class="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg dark:bg-green-900/10 dark:border-green-800">
+                <div class="flex items-center gap-3">
+                    <div class="relative w-12 h-12 flex-shrink-0">
+                        <svg class="w-12 h-12 -rotate-90" viewBox="0 0 48 48">
+                            <circle cx="24" cy="24" r="20" fill="none" stroke="#d1fae5" stroke-width="4"/>
+                            <circle
+                                cx="24" cy="24" r="20" fill="none"
+                                stroke="#10b981" stroke-width="4"
+                                stroke-dasharray="125.66"
+                                :stroke-dashoffset="125.66 - (125.66 * countdown / 10)"
+                                style="transition: stroke-dashoffset 1s linear;"
+                            />
+                        </svg>
+                        <span class="absolute inset-0 flex items-center justify-center text-sm font-bold text-green-700 dark:text-green-400" x-text="countdown"></span>
+                    </div>
+                    <div>
+                        <p class="text-sm font-semibold text-green-800 dark:text-green-200">Update Berhasil!</p>
+                        <p class="text-xs text-green-600 dark:text-green-400">
+                            Halaman akan di-reload dalam <span class="font-bold" x-text="countdown"></span> detik untuk menerapkan perubahan...
+                        </p>
+                    </div>
+                </div>
+            </div>
+
             {{-- Update Log --}}
             @if (!empty($updateLog))
                 <div class="mt-6">
@@ -376,8 +421,8 @@
 
     @push('scripts')
         <script>
-            // Auto-scroll log ke bawah saat ada update
             document.addEventListener('livewire:initialized', () => {
+                // Auto-scroll log ke bawah saat ada update
                 Livewire.on('log-updated', () => {
                     const logElement = document.querySelector('.overflow-auto.max-h-96');
                     if (logElement) {

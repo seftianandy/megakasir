@@ -111,11 +111,13 @@ class UpdateAplikasi extends Page
             // Reload version info
             $this->loadVersionInfo();
 
+            $this->dispatch('update-completed');
+
             Notification::make()
                 ->title('Update Berhasil!')
-                ->body('Aplikasi telah diperbarui ke versi terbaru.')
+                ->body('Halaman akan di-reload otomatis dalam 10 detik.')
                 ->success()
-                ->duration(5000)
+                ->duration(10000)
                 ->send();
 
         } catch (\Exception $e) {
