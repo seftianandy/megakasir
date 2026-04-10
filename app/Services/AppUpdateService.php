@@ -232,9 +232,9 @@ class AppUpdateService
 
         // Perintah update
         $commands = [
-            'Stashing changes' => $git . ' stash',
+            'Fetching latest changes' => $git . ' fetch origin ' . $this->githubBranch,
+            'Resetting to latest' => $git . ' reset --hard origin/' . $this->githubBranch,
             'Cleaning untracked files' => $git . ' clean -df',
-            'Pulling latest changes' => $git . ' pull origin ' . $this->githubBranch,
             'Updating dependencies' => $composer . ' install --no-dev --optimize-autoloader',
             'Running migrations' => 'php artisan migrate --force',
             'Building assets' => $npm . ' run build',
