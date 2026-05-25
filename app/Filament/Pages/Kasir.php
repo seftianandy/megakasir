@@ -6,6 +6,7 @@ use App\Models\KodeDiskon;
 use App\Models\MetodePembayaran;
 use App\Models\PajakPpn;
 use App\Models\Pelanggan;
+use App\Models\PengaturanToko;
 use App\Models\PengaturanPrinter;
 use App\Models\Produk;
 use App\Models\ShiftKerja;
@@ -61,6 +62,10 @@ class Kasir extends Page
     public $selectedSatuan = 'standar'; // New: satuan yang dipilih
 
     public $opsiSatuan = []; // New: opsi satuan untuk produk terpilih
+
+    public $barcodeProduk = '';
+
+    public bool $gunakanOpsiPilihanProduk = true;
 
     public bool $autoTambah = false;
 
@@ -190,6 +195,10 @@ class Kasir extends Page
         $pengaturanPrinter = PengaturanPrinter::first();
         $this->tipePrinter = $pengaturanPrinter->tipe_koneksi ?? 'local';
 
+        // Load mode input produk dari pengaturan toko
+        $pengaturanToko = PengaturanToko::first();
+        $this->gunakanOpsiPilihanProduk = $pengaturanToko?->gunakan_opsi_pilihan_produk ?? true;
+
         // Hitung ulang total
         $this->hitungUlangTotal();
     }
@@ -207,6 +216,31 @@ class Kasir extends Page
         $this->selectedSatuan = null;
         $this->jumlah = 1;
         $this->autoTambah = false;
+        $this->barcodeProduk = '';
+    }
+
+    protected function loadSelectedProduk(Produk $produk): void
+    {
+        $this->selectedProduk = [
+            'id' => $produk->id,
+            'nama_produk' => $produk->nama_produk,
+            'kode_produk' => $produk->kode_produk,
+            'barcode' => $produk->barcode,
+            'harga_jual' => $produk->harga_jual,
+            'stok' => $produk->stok,
+            'gambar' => $produk->gambar,
+            'kategori' => [
+                'nama_kategori' => $produk->kategoriProduk->nama_kategori ?? '',
+            ],
+            'has_harga_eceran' => $produk->has_harga_eceran,
+            'has_diskon_kuantitas' => $produk->has_diskon_kuantitas,
+            'nama_satuan' => $produk->satuanProduk->nama_satuan ?? '',
+            'nama_satuan_terkecil' => $this->getNamaSatuanTerkecil($produk),
+            'stok_display' => $this->getStokDisplay($produk),
+        ];
+
+        $this->opsiSatuan = $produk->opsi_satuan;
+        $this->selectedSatuan = $this->opsiSatuan[0]['value'] ?? 'standar';
     }
 
     // ✅ TAMBAHAN BARU: Helper untuk resolve nama satuan terkecil
@@ -276,30 +310,7 @@ class Kasir extends Page
             return;
         }
 
-        // ✅ Konversi ke array dengan info satuan yang BENAR
-        $this->selectedProduk = [
-            'id' => $produk->id,
-            'nama_produk' => $produk->nama_produk,
-            'kode_produk' => $produk->kode_produk,
-            'barcode' => $produk->barcode,
-            'harga_jual' => $produk->harga_jual,
-            'stok' => $produk->stok,
-            'gambar' => $produk->gambar,
-            'kategori' => [
-                'nama_kategori' => $produk->kategoriProduk->nama_kategori ?? '',
-            ],
-            'has_harga_eceran' => $produk->has_harga_eceran,
-            'has_diskon_kuantitas' => $produk->has_diskon_kuantitas,
-
-            // ✅ Satuan default
-            'nama_satuan' => $produk->satuanProduk->nama_satuan ?? '',
-
-            // ✅ BARU: Satuan terkecil & stok display yang benar
-            'nama_satuan_terkecil' => $this->getNamaSatuanTerkecil($produk),
-            'stok_display' => $this->getStokDisplay($produk),
-        ];
-
-        $this->opsiSatuan = $produk->opsi_satuan;
+        $this->loadSelectedProduk($produk);
 
         Log::debug('Opsi Satuan:', [
             'produk' => $produk->nama_produk,
@@ -314,12 +325,54 @@ class Kasir extends Page
 
         // === LOGIKA KUNCI ===
         if (count($this->opsiSatuan) === 1) {
-            $this->selectedSatuan = $this->opsiSatuan[0]['value'];
             $this->autoTambah = true;
             $this->dispatch('auto-tambah-ke-keranjang');
         } else {
-            $this->selectedSatuan = $this->opsiSatuan[0]['value'];
             $this->autoTambah = false;
+        }
+    }
+
+    public function handleBarcodeProduk(): void
+    {
+        $barcode = trim((string) $this->barcodeProduk);
+
+        if ($barcode === '') {
+            return;
+        }
+
+        $produk = Produk::with([
+            'satuanProduk',
+            'kategoriProduk',
+            'hargaEceranAktif.satuanPaket',
+            'hargaEceranAktif.satuanEceran',
+        ])->where('is_active', true)
+            ->where('barcode', $barcode)
+            ->first();
+
+        if (! $produk) {
+            Notification::make()
+                ->title('Produk tidak ditemukan!')
+                ->body('Barcode tidak terdaftar pada produk aktif.')
+                ->danger()
+                ->send();
+
+            $this->barcodeProduk = '';
+
+            return;
+        }
+
+        $this->produkId = $produk->id;
+        $this->loadSelectedProduk($produk);
+        $this->jumlah = $this->jumlah ?: 1;
+
+        // Jika produk punya lebih dari satu opsi satuan, kasir harus memilih
+        // apakah pembelian paket atau eceran terlebih dahulu.
+        if (count($this->opsiSatuan) === 1) {
+            $this->autoTambah = true;
+            $this->dispatch('auto-tambah-ke-keranjang');
+        } else {
+            $this->autoTambah = false;
+            $this->selectedSatuan = null;
         }
     }
 
@@ -345,6 +398,16 @@ class Kasir extends Page
         ]);
 
         // Hitung harga dengan fitur lengkap
+        if (count($this->opsiSatuan) > 1 && empty($this->selectedSatuan)) {
+            Notification::make()
+                ->title('Pilih opsi pembelian dahulu!')
+                ->body('Produk ini memiliki lebih dari 1 pilihan satuan (opsi pembelian). Silakan pilih salah satu opsi pembelian terlebih dahulu.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
         $hasil = $produk->hitungHargaLengkap($this->jumlah, $this->selectedSatuan);
 
         if (isset($hasil['error'])) {
@@ -450,6 +513,7 @@ class Kasir extends Page
         $this->selectedProduk = null;
         $this->selectedSatuan = 'standar';
         $this->opsiSatuan = [];
+        $this->barcodeProduk = '';
 
         // Validasi ulang kode diskon jika ada (karena subtotal berubah)
         if (! empty($this->kodeDiskon)) {
@@ -858,6 +922,16 @@ class Kasir extends Page
     {
         if ($this->statusPembayaran === 'lunas' && $this->uangDibayar < $this->grand_total) {
             Notification::make()->title('Jumlah uang tidak mencukupi!')->danger()->send();
+            return;
+        }
+
+        if ($this->hasActivePrintTerminal()) {
+            $transaksi = $this->simpanTransaksi();
+
+            if ($transaksi instanceof \App\Models\Transaksi) {
+                $this->printStruk($transaksi);
+            }
+
             return;
         }
 

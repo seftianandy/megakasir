@@ -4,7 +4,26 @@
         <script>
             document.addEventListener('DOMContentLoaded', function () {
                 checkAgentStatus();
+                restoreConfigFromStorage();
             });
+
+            async function restoreConfigFromStorage() {
+                if (window.PrintClient?.syncTerminalConfig) {
+                    await window.PrintClient.syncTerminalConfig();
+                }
+
+                const storedTerminalId = localStorage.getItem('print_terminal_id') || '';
+                const storedUrl = localStorage.getItem('print_agent_url') || 'http://localhost:6789';
+                const storedKey = localStorage.getItem('print_agent_key') || '';
+                const storedPrinter = localStorage.getItem('print_printer_name') || '';
+
+                @this.dispatch('print-restore-config', {
+                    terminal_id: storedTerminalId,
+                    agent_url: storedUrl,
+                    agent_key: storedKey,
+                    printer_name: storedPrinter
+                });
+            }
 
             async function checkAgentStatus() {
                 if (!window.PrintClient) return;
@@ -14,11 +33,15 @@
 
             window.addEventListener('print-test-connection', async function (e) {
                 const detail = e.detail?.[0] || e.detail || {};
-                const { agent_url, api_key } = detail;
-                if (agent_url) window.PrintClient.saveConfig(agent_url, api_key);
+                const { terminal_id, agent_url, api_key, printer_name } = detail;
+                if (agent_url) await window.PrintClient.saveConfig(agent_url, api_key, terminal_id, printer_name || '');
                 const online = await window.PrintClient.isOnline();
-                if (online) {
+                const authenticated = online ? await window.PrintClient.canAuthenticate() : false;
+
+                if (online && authenticated) {
                     @this.dispatch('print-success', { message: 'Print Agent online dan siap digunakan!' });
+                } else if (online) {
+                    @this.dispatch('print-failed', { message: 'Print Agent online, tetapi API Key tidak valid atau tidak cocok dengan service.' });
                 } else {
                     @this.dispatch('print-failed', { message: 'Print Agent tidak merespons di ' + (agent_url || 'localhost:6789') });
                 }
@@ -66,11 +89,11 @@
                     Kelola printer, lebar kertas, test print, start/stop service, dan lihat log — semuanya dari satu
                     panel.
                     Panel berjalan di komputer kasir ini di alamat
-                    <code class="bg-gray-200 dark:bg-gray-700 px-1 rounded">localhost:6789/ui</code>.
+                    <code class="bg-gray-200 dark:bg-gray-700 px-1 rounded">{{ rtrim(config('print.agent_browser_url', 'http://localhost:6789'), '/') }}/ui</code>.
                 </p>
             </div>
 
-            <a href="http://localhost:6789/ui" target="_blank"
+            <a href="{{ rtrim(config('print.agent_browser_url', 'http://localhost:6789'), '/') }}/ui" target="_blank"
                 class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-sm"
                 style="{{ $agentStatus
     ? 'background-color:#018390;color:#ffffff;'

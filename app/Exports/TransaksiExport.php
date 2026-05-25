@@ -4,12 +4,14 @@ namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use App\Models\PengaturanToko;
 
-class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithCustomStartCell
+class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithCustomStartCell, WithColumnFormatting
 {
     protected $toko;
 
@@ -28,18 +30,18 @@ class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithC
                 $item['pelanggan'] ?? 'Umum',
                 $item['item'] ?? '-',
                 $item['satuan'] ?? '-',
-                number_format($item['harga'] ?? 0, 0, ',', '.'),
+                (float) ($item['harga'] ?? 0),
                 $item['jumlah'] ?? 0,
-                number_format($item['subtotal'] ?? 0, 0, ',', '.'),
-                number_format($item['diskon_item'] ?? 0, 0, ',', '.'),
-                number_format($item['total_item'] ?? 0, 0, ',', '.'),
-                number_format($item['subtotal_transaksi'] ?? 0, 0, ',', '.'),
-                number_format($item['total_diskon'] ?? 0, 0, ',', '.'),
-                number_format($item['pajak'] ?? 0, 0, ',', '.'),
-                number_format($item['grand_total'] ?? 0, 0, ',', '.'),
-                number_format($item['total_bayar'] ?? 0, 0, ',', '.'),
-                number_format($item['kembalian'] ?? 0, 0, ',', '.'),
-                number_format($item['sisa_pembayaran'] ?? 0, 0, ',', '.'),
+                (float) ($item['subtotal'] ?? 0),
+                (float) ($item['diskon_item'] ?? 0),
+                (float) ($item['total_item'] ?? 0),
+                (float) ($item['subtotal_transaksi'] ?? 0),
+                (float) ($item['total_diskon'] ?? 0),
+                (float) ($item['pajak'] ?? 0),
+                (float) ($item['grand_total'] ?? 0),
+                (float) ($item['total_bayar'] ?? 0),
+                (float) ($item['kembalian'] ?? 0),
+                (float) ($item['sisa_pembayaran'] ?? 0),
                 $item['status_pembayaran'] ?? '-',
                 $item['status_transaksi'] ?? 'Normal',
                 $item['metode_pembayaran'] ?? '-',
@@ -133,5 +135,23 @@ class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithC
     public function startCell(): string
     {
         return 'A6'; // Data mulai dari baris 6
+    }
+
+    public function columnFormats(): array
+    {
+        return [
+            'G' => NumberFormat::FORMAT_NUMBER,
+            'H' => NumberFormat::FORMAT_NUMBER,
+            'I' => NumberFormat::FORMAT_NUMBER,
+            'J' => NumberFormat::FORMAT_NUMBER,
+            'K' => NumberFormat::FORMAT_NUMBER,
+            'L' => NumberFormat::FORMAT_NUMBER,
+            'M' => NumberFormat::FORMAT_NUMBER,
+            'N' => NumberFormat::FORMAT_NUMBER,
+            'O' => NumberFormat::FORMAT_NUMBER,
+            'P' => NumberFormat::FORMAT_NUMBER,
+            'Q' => NumberFormat::FORMAT_NUMBER,
+            'R' => NumberFormat::FORMAT_NUMBER,
+        ];
     }
 }

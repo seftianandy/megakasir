@@ -6,12 +6,14 @@ use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, WithTitle, ShouldAutoSize
+class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, WithTitle, ShouldAutoSize, WithColumnFormatting
 {
     protected $data;
     protected $toko;
@@ -34,10 +36,10 @@ class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, With
         // Ringkasan
         $rows->push(['RINGKASAN', '', '', '', '', '', '']);
         $rows->push(['Total Transaksi', $this->data['ringkasan']['total_transaksi'], '', '', '', '', '']);
-        $rows->push(['Total Penjualan', 'Rp ' . number_format($this->data['ringkasan']['total_penjualan'], 0, ',', '.'), '', '', '', '', '']);
-        $rows->push(['Total HPP', 'Rp ' . number_format($this->data['ringkasan']['total_hpp'], 0, ',', '.'), '', '', '', '', '']);
-        $rows->push(['Total Laba Kotor', 'Rp ' . number_format($this->data['ringkasan']['total_laba_kotor'], 0, ',', '.'), '', '', '', '', '']);
-        $rows->push(['Margin Rata-rata', number_format($this->data['ringkasan']['margin_rata_rata'], 2) . '%', '', '', '', '', '']);
+        $rows->push(['Total Penjualan', (float) $this->data['ringkasan']['total_penjualan'], '', '', '', '', '']);
+        $rows->push(['Total HPP', (float) $this->data['ringkasan']['total_hpp'], '', '', '', '', '']);
+        $rows->push(['Total Laba Kotor', (float) $this->data['ringkasan']['total_laba_kotor'], '', '', '', '', '']);
+        $rows->push(['Margin Rata-rata', (float) $this->data['ringkasan']['margin_rata_rata'], '', '', '', '', '']);
         $rows->push(['']); // Empty row
 
         // Header detail per produk
@@ -57,10 +59,10 @@ class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, With
                 "'" . $item['kode_produk'],
                 $item['nama_produk'],
                 $item['total_qty'],
-                'Rp ' . number_format($item['total_penjualan'], 0, ',', '.'),
-                'Rp ' . number_format($item['total_hpp'], 0, ',', '.'),
-                'Rp ' . number_format($item['laba_kotor'], 0, ',', '.'),
-                number_format($item['margin_rata'], 2) . '%',
+                (float) $item['total_penjualan'],
+                (float) $item['total_hpp'],
+                (float) $item['laba_kotor'],
+                (float) $item['margin_rata'],
             ]);
         }
 
@@ -145,6 +147,18 @@ class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, With
         $sheet->getStyle("A14:G{$lastRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
         return [];
+    }
+
+    public function columnFormats(): array
+    {
+        return [
+            'B' => NumberFormat::FORMAT_NUMBER,
+            'C' => NumberFormat::FORMAT_NUMBER,
+            'D' => NumberFormat::FORMAT_NUMBER,
+            'E' => NumberFormat::FORMAT_NUMBER,
+            'F' => NumberFormat::FORMAT_NUMBER,
+            'G' => '0.00"%"',
+        ];
     }
 
     public function title(): string

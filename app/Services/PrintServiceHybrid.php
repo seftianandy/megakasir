@@ -57,11 +57,13 @@ class PrintServiceHybrid
     /**
      * Kirim config agent ke browser (disimpan di localStorage kasir)
      */
-    public function dispatchSaveConfig($livewire, string $agentUrl, string $apiKey): void
+    public function dispatchSaveConfig($livewire, string $terminalId, string $agentUrl, string $apiKey, ?string $printerName = null): void
     {
         $livewire->dispatch('print-save-config', [
+            'terminal_id' => $terminalId,
             'agent_url' => $agentUrl,
             'api_key'   => $apiKey,
+            'printer_name' => $printerName,
         ]);
     }
 

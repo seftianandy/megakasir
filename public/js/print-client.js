@@ -18,36 +18,126 @@
  */
 
 window.PrintClient = (function () {
-    // Ambil config dari meta tag yang di-render oleh Laravel
+    const terminalConfigPath = "/admin/print-terminals/current";
+
+    function getCsrfToken() {
+        return document.querySelector('meta[name="csrf-token"]')?.content || "";
+    }
+
+    function getTerminalId(createIfMissing = true) {
+        let terminalId = localStorage.getItem("print_terminal_id");
+
+        if (!terminalId && createIfMissing) {
+            terminalId =
+                (window.crypto && crypto.randomUUID && crypto.randomUUID()) ||
+                "terminal-" +
+                    Math.random().toString(36).slice(2) +
+                    Date.now().toString(36);
+            localStorage.setItem("print_terminal_id", terminalId);
+        }
+
+        return terminalId;
+    }
+
+    function persistTerminalConfig(data = {}) {
+        if (data.terminal_id) {
+            localStorage.setItem("print_terminal_id", data.terminal_id);
+        }
+        if (typeof data.agent_url === "string") {
+            localStorage.setItem("print_agent_url", data.agent_url);
+        }
+        if (typeof data.agent_key === "string") {
+            localStorage.setItem("print_agent_key", data.agent_key);
+        }
+        if (data.printer_name === null) {
+            localStorage.removeItem("print_printer_name");
+        } else if (typeof data.printer_name === "string") {
+            localStorage.setItem("print_printer_name", data.printer_name);
+        }
+        if (typeof data.nama_terminal === "string") {
+            localStorage.setItem("print_terminal_name", data.nama_terminal);
+        }
+    }
+
+    async function fetchTerminalConfig() {
+        const terminalId = getTerminalId(false);
+
+        if (!terminalId) {
+            return null;
+        }
+
+        const response = await fetch(
+            `${terminalConfigPath}?terminal_id=${encodeURIComponent(terminalId)}`,
+            {
+                method: "GET",
+                headers: {
+                    Accept: "application/json",
+                },
+            },
+        );
+
+        if (!response.ok) {
+            throw new Error("Gagal memuat konfigurasi terminal.");
+        }
+
+        const payload = await response.json();
+        const data = payload.data || {};
+        persistTerminalConfig(data);
+        return data;
+    }
+
+    async function saveTerminalConfig({ agentUrl, apiKey, terminalId, isActive }) {
+        const currentTerminalId = terminalId || getTerminalId(true);
+        const payload = {
+            terminal_id: currentTerminalId,
+            agent_url: agentUrl,
+            agent_key: apiKey,
+            printer_name: localStorage.getItem("print_printer_name") || null,
+            is_active: typeof isActive === "boolean" ? isActive : true,
+        };
+
+        const response = await fetch(terminalConfigPath, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "X-CSRF-TOKEN": getCsrfToken(),
+            },
+            body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+            throw new Error("Gagal menyimpan konfigurasi terminal.");
+        }
+
+        const result = await response.json();
+        persistTerminalConfig(result.data || payload);
+        return result.data || payload;
+    }
+
+    // Ambil config aktif dari localStorage browser terminal.
+    // Jika belum ada terminal yang dipilih, pakai fallback berdasarkan host browser.
     function getConfig() {
-        // Prioritas: localStorage → meta tag → default
+        // Prioritas: localStorage → fallback berdasarkan host browser → default
         const storedUrl = localStorage.getItem("print_agent_url");
         const storedKey = localStorage.getItem("print_agent_key");
+        const storedPrinter = localStorage.getItem("print_printer_name");
 
-        // Coba baca meta tag (mungkin tidak ada di SPA)
-        const metaUrl = document.querySelector(
-            'meta[name="print-agent-url"]',
-        )?.content;
-        const metaKey = document.querySelector(
-            'meta[name="print-agent-key"]',
-        )?.content;
-
-        // Jika dapat dari meta tag, langsung simpan ke localStorage
-        if (metaUrl && metaUrl !== "http://localhost:6789") {
-            localStorage.setItem("print_agent_url", metaUrl);
-        }
-        if (metaKey && metaKey.length > 0) {
-            localStorage.setItem("print_agent_key", metaKey);
-        }
+        const pageHost = window.location.hostname;
+        const pageFallback =
+            pageHost && pageHost !== "localhost" && pageHost !== "127.0.0.1"
+                ? `${window.location.protocol}//${pageHost}:6789`
+                : "http://localhost:6789";
 
         return {
-            agentUrl: storedUrl || metaUrl || "http://localhost:6789",
-            apiKey: storedKey || metaKey || "",
+            agentUrl: storedUrl || pageFallback,
+            apiKey: storedKey || "",
+            printerName: storedPrinter || "",
         };
     }
 
     async function request(path, method = "GET", body = null) {
-        const { agentUrl, apiKey } = getConfig();
+        const { agentUrl, apiKey, printerName } = getConfig();
         const url = agentUrl.replace(/\/$/, "") + path;
 
         const options = {
@@ -58,7 +148,14 @@ window.PrintClient = (function () {
             },
         };
 
-        if (body) options.body = JSON.stringify(body);
+        const payload = body ? { ...body } : {};
+        if (payload && !payload.printer_name && printerName) {
+            payload.printer_name = printerName;
+        }
+
+        if (Object.keys(payload).length > 0) {
+            options.body = JSON.stringify(payload);
+        }
 
         const response = await fetch(url, options);
         return response.json();
@@ -72,6 +169,15 @@ window.PrintClient = (function () {
                 method: "GET",
             });
             return res.ok;
+        } catch {
+            return false;
+        }
+    }
+
+    async function canAuthenticate() {
+        try {
+            const data = await request("/printers");
+            return Array.isArray(data.printers);
         } catch {
             return false;
         }
@@ -110,9 +216,29 @@ window.PrintClient = (function () {
     }
 
     // Simpan konfigurasi agent ke localStorage (per browser kasir)
-    function saveConfig(agentUrl, apiKey) {
-        localStorage.setItem("print_agent_url", agentUrl);
-        localStorage.setItem("print_agent_key", apiKey);
+    function saveConfig(agentUrl, apiKey, terminalId = "", printerName = null) {
+        const config = {
+            agent_url: agentUrl,
+            agent_key: apiKey,
+            terminal_id: terminalId,
+        };
+
+        config.printer_name = printerName;
+
+        persistTerminalConfig(config);
+        return saveTerminalConfig({
+            agentUrl,
+            apiKey,
+            terminalId,
+        });
+    }
+
+    async function syncTerminalConfig() {
+        try {
+            return await fetchTerminalConfig();
+        } catch (error) {
+            return null;
+        }
     }
 
     // ─── Livewire Event Listener ───────────────────────────────────────────────
@@ -161,23 +287,41 @@ window.PrintClient = (function () {
             );
         });
 
-        window.Livewire.on("print-save-config", function (data) {
+        window.Livewire.on("print-save-config", async function (data) {
             const d = Array.isArray(data) ? data[0] : data;
-            saveConfig(d.agent_url, d.api_key);
-            window.Livewire.dispatch("print-config-saved");
+
+            try {
+                await saveConfig(d.agent_url, d.api_key, d.terminal_id || "", d.printer_name || null);
+                window.Livewire.dispatch("print-config-saved");
+            } catch (error) {
+                window.Livewire.dispatch("print-failed", {
+                    message:
+                        error?.message ||
+                        "Gagal menyimpan konfigurasi terminal.",
+                });
+            }
         });
     }
 
     // First load
     if (document.readyState !== "loading") {
         registerListeners();
+        void syncTerminalConfig();
     } else {
         document.addEventListener("DOMContentLoaded", registerListeners);
+        document.addEventListener("DOMContentLoaded", function () {
+            void syncTerminalConfig();
+        });
     }
 
     return {
+        getTerminalId,
+        fetchTerminalConfig,
+        saveTerminalConfig,
+        syncTerminalConfig,
         isOnline,
         getPrinters,
+        canAuthenticate,
         printReceipt,
         testPrint,
         saveConfig,

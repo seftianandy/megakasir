@@ -5,11 +5,13 @@ namespace App\Exports;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use App\Models\PengaturanToko;
 
-class StokProdukExport implements FromCollection, WithHeadings, WithStyles, WithCustomStartCell
+class StokProdukExport implements FromCollection, WithHeadings, WithStyles, WithCustomStartCell, WithColumnFormatting
 {
     protected $data;
 
@@ -37,8 +39,8 @@ class StokProdukExport implements FromCollection, WithHeadings, WithStyles, With
                     $produk->kategoriProduk->nama_kategori ?? '-',
                     $produk->stok,
                     $produk->stok_minimum,
-                    'Rp ' . number_format($produk->harga_beli, 0, ',', '.'),
-                    'Rp ' . number_format($nilaiStok, 0, ',', '.'),
+                    (float) $produk->harga_beli,
+                    (float) $nilaiStok,
                     $statusStok,
                 ];
             });
@@ -147,5 +149,19 @@ class StokProdukExport implements FromCollection, WithHeadings, WithStyles, With
     public function startCell(): string
     {
         return 'A6'; // Data mulai dari baris 6
+    }
+
+    public function columnFormats(): array
+    {
+        if ($this->data['tab'] === 'stok_tersedia') {
+            return [
+                'E' => NumberFormat::FORMAT_NUMBER,
+                'F' => NumberFormat::FORMAT_NUMBER,
+                'G' => NumberFormat::FORMAT_NUMBER,
+                'H' => NumberFormat::FORMAT_NUMBER,
+            ];
+        }
+
+        return [];
     }
 }

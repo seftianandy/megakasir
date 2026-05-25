@@ -71,6 +71,11 @@ class ProdukResource extends Resource
                                     ->maxLength(255),
                                 Forms\Components\TextInput::make('barcode')
                                     ->maxLength(255)
+                                    ->dehydrateStateUsing(fn ($state) => filled($state) ? trim((string) $state) : null)
+                                    ->unique(ignoreRecord: true)
+                                    ->validationMessages([
+                                        'unique' => 'Barcode sudah terdaftar.',
+                                    ])
                                     ->suffixAction(
                                         Forms\Components\Actions\Action::make('generate_barcode')
                                             ->icon('heroicon-o-sparkles')

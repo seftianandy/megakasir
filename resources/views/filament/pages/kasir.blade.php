@@ -56,31 +56,54 @@
             <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
                     {{-- Pilih Produk --}}
-                    <div class="md:col-span-5" wire:ignore>
+                    <div class="{{ $gunakanOpsiPilihanProduk ? 'md:col-span-5' : 'md:col-span-7' }}">
                         <label class="block text-sm font-medium mb-2">Produk</label>
-                        <select
-                            class="produk-select w-full rounded-lg px-2 py-1 border-gray-300 dark:border-gray-700 dark:bg-gray-900"
-                            {{-- x-init="$el.focus()"
-                            x-on:fokus-produk.window="$el.focus()" --}} id="produkId">
-                            <option value="">-- Pilih Produk --</option>
-                            @foreach (\App\Models\Produk::where('is_active', true)->orderBy('nama_produk')->get() as $p)
-                                <option value="{{ $p->id }}">
-                                    @if ($p->barcode)
-                                        {{ $p->barcode }} -
-                                    @endif
-                                    {{ $p->nama_produk }}
-                                    - Stok: {{ $p->stok }}
-                                </option>
-                            @endforeach
-                        </select>
+
+                        @if ($gunakanOpsiPilihanProduk)
+                            <div wire:ignore>
+                                <select
+                                    class="produk-select w-full rounded-lg px-2 py-1 border-gray-300 dark:border-gray-700 dark:bg-gray-900"
+                                    id="produkId">
+                                    <option value="">-- Pilih Produk --</option>
+                                    @foreach (\App\Models\Produk::where('is_active', true)->orderBy('nama_produk')->get() as $p)
+                                        <option value="{{ $p->id }}">
+                                            @if ($p->barcode)
+                                                {{ $p->barcode }} -
+                                            @endif
+                                            {{ $p->nama_produk }}
+                                            - Stok: {{ $p->stok }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @else
+                            <div>
+                                <input
+                                    type="text"
+                                    id="barcodeProduk"
+                                    wire:model.live.debounce.150ms="barcodeProduk"
+                                    wire:keydown.enter.prevent="handleBarcodeProduk"
+                                    autocomplete="off"
+                                    autocapitalize="off"
+                                    spellcheck="false"
+                                    placeholder="Scan atau ketik barcode lalu tekan Enter"
+                                    class="w-full rounded-lg px-3 py-2 border-gray-300 dark:border-gray-700 dark:bg-gray-900" />
+                                <p class="text-xs text-gray-500 mt-2">
+                                    Mode barcode only aktif. Arahkan scanner ke barcode produk, lalu item akan otomatis masuk ke keranjang.
+                                </p>
+                            </div>
+                        @endif
                     </div>
 
                     {{-- Pilih Satuan (Jika ada opsi) --}}
                     @if (!empty($opsiSatuan) && count($opsiSatuan) > 1)
                         <div class="md:col-span-3">
-                            <label class="block text-sm font-medium mb-2">Satuan</label>
+                            <label class="block text-sm font-medium mb-2">
+                                Pilih Pembelian
+                            </label>
                             <select wire:model.live="selectedSatuan"
                                 class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900">
+                                <option value="">-- Pilih Pembelian --</option>
                                 @foreach ($opsiSatuan as $opsi)
                                     <option value="{{ $opsi['value'] }}">
                                         {{ $opsi['label'] }}
@@ -97,7 +120,7 @@
                                     $aktifSatuan = $selectedSatuan ?? ($opsiSatuan[0]['value'] ?? null);
                                     $hargaInfo = collect($opsiSatuan)->firstWhere('value', $aktifSatuan);
                                 @endphp
-                                @if ($selectedProduk && $hargaInfo)
+                                @if ($hargaInfo)
                                     <p class="text-xs text-gray-500 mt-1">
                                         Harga: Rp {{ number_format($hargaInfo['harga'], 0, ',', '.') }}
                                     </p>
@@ -108,7 +131,7 @@
 
                     {{-- Jumlah --}}
                     <div
-                        class="{{ !empty($opsiSatuan) && count($opsiSatuan) > 1 ? 'md:col-span-2' : 'md:col-span-5' }}">
+                        class="{{ !empty($opsiSatuan) && count($opsiSatuan) > 1 ? 'md:col-span-2' : ($gunakanOpsiPilihanProduk ? 'md:col-span-5' : 'md:col-span-3') }}">
                         <label class="block text-sm font-medium mb-2">Qty</label>
                         <input type="number" wire:model="jumlah" min="1"
                             class="w-full text-xs border-gray-300 dark:border-gray-700 dark:bg-gray-900"
@@ -159,7 +182,7 @@
                     {{-- Tombol Tambah --}}
                     <div class="md:col-span-2 flex items-end">
                         <button wire:click="tambahKeKeranjang" wire:loading.attr="disabled"
-                            class="w-full bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg font-medium disabled:opacity-50">
+                            class="w-full bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg font-medium">
                             <span wire:loading.remove wire:target="tambahKeKeranjang">
                                 <i class="fas fa-plus mr-2"></i> Tambah
                             </span>
@@ -179,10 +202,10 @@
                         <span class="text-sm text-gray-500">({{ $totalItemDanQty ?? '0 (0)' }})</span>
                     </h3>
                     @if (!empty($cart))
-                        <button wire:click="resetKeranjang" wire:confirm="Yakin ingin mengosongkan keranjang?"
-                            class="text-sm text-red-600 hover:text-red-700">
-                            <i class="fas fa-trash"></i> Kosongkan
-                        </button>
+                        <x-filament::button class="mt-3" color="danger" size="xs" outlined
+                            x-on:click="$dispatch('open-modal', { id: 'confirmResetKeranjang' })">
+                            Kosongkan
+                        </x-filament::button>
                     @endif
                 </div>
 
@@ -236,8 +259,8 @@
                                         <div class="flex items-center gap-1">
                                             <x-filament::button
                                                 wire:click="updateJumlah({{ $index }}, {{ $cart[$index]['jumlah'] - 1 }})"
-                                                color="primary" class="text-sm px-2">
-                                                <strong>-</strong>
+                                                color="gray" class="text-sm px-2">
+                                                <strong>➖</strong>
                                             </x-filament::button>
 
                                             <x-filament::input.wrapper class="w-16">
@@ -249,8 +272,8 @@
 
                                             <x-filament::button
                                                 wire:click="updateJumlah({{ $index }}, {{ $cart[$index]['jumlah'] + 1 }})"
-                                                color="primary" class="text-sm px-2">
-                                                <strong>+</strong>
+                                                color="gray" class="text-sm px-2">
+                                                <strong>➕</strong>
                                             </x-filament::button>
                                         </div>
 
@@ -448,7 +471,19 @@
             </div>
 
             {{-- CARD: PEMBAYARAN --}}
-            <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4"
+                x-data="{
+                    showCashButtons: false,
+                    setCashAmount(amount) {
+                        const input = document.getElementById('input-uang');
+                        if (!input) return;
+
+                        input.value = amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        input.focus();
+                    }
+                }"
+                x-on:toggle-cash-buttons.window="showCashButtons = $event.detail.show">
                 <h3 class="text-sm font-semibold mb-3">Pembayaran</h3>
 
                 <div class="space-y-3 mt-2">
@@ -489,6 +524,38 @@
                         </select>
                     </div>
 
+                    {{-- Quick Cash Buttons --}}
+                    <div x-cloak x-show="showCashButtons" x-transition.opacity.duration.150ms>
+                        <label class="block text-sm font-medium mb-2">Nominal Cepat</label>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button"
+                                class="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-800"
+                                x-on:click="setCashAmount(5000)">
+                                Rp 5.000
+                            </button>
+                            <button type="button"
+                                class="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-800"
+                                x-on:click="setCashAmount(10000)">
+                                Rp 10.000
+                            </button>
+                            <button type="button"
+                                class="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-800"
+                                x-on:click="setCashAmount(20000)">
+                                Rp 20.000
+                            </button>
+                            <button type="button"
+                                class="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-800"
+                                x-on:click="setCashAmount(50000)">
+                                Rp 50.000
+                            </button>
+                            <button type="button"
+                                class="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-800"
+                                x-on:click="setCashAmount(100000)">
+                                Rp 100.000
+                            </button>
+                        </div>
+                    </div>
+
                     {{-- Uang Dibayar --}}
                     <div>
                         <label class="block text-sm font-medium mb-2">
@@ -498,7 +565,7 @@
                                 Uang Muka / Cicilan
                             @endif
                         </label>
-                        <input type="text" placeholder="0" id="input-uang" x-data
+                        <input type="text" placeholder="0" id="input-uang"
                             x-on:input="
                                     let val = $el.value.replace(/\D/g,'')
                                     $el.value = val.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
@@ -633,7 +700,7 @@
         </div>
 
         <x-slot name="footer">
-            <x-filament::button wire:click="simpanPelanggan" color="success"
+            <x-filament::button wire:click="simpanPelanggan" color="primary"
                 class="w-full">Simpan</x-filament::button>
         </x-slot>
     </x-filament::modal>
@@ -845,6 +912,28 @@
                 </div>
             </div>
         </div>
+    </x-filament::modal>
+
+    <x-filament::modal id="confirmResetKeranjang" width="md" alignment="center">
+        <x-slot name="heading">
+            Kosongkan Keranjang Belanja
+        </x-slot>
+
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+            Apakah Anda yakin ingin mengosongkan semua produk dari keranjang belanja?
+        </p>
+
+        <x-slot name="footer">
+            <div class="flex justify-end gap-3 w-full">
+                <x-filament::button color="gray" outlined x-on:click="$dispatch('close-modal', { id: 'confirmResetKeranjang' })">
+                    Batal
+                </x-filament::button>
+
+                <x-filament::button color="danger" wire:click="resetKeranjang" x-on:click="$dispatch('close-modal', { id: 'confirmResetKeranjang' })">
+                    Ya, Kosongkan
+                </x-filament::button>
+            </div>
+        </x-slot>
     </x-filament::modal>
 
 
@@ -1204,6 +1293,26 @@
         }
 
         document.addEventListener('DOMContentLoaded', function() {
+            const focusProdukInput = () => {
+                setTimeout(() => {
+                    const barcodeInput = document.getElementById('barcodeProduk');
+                    if (barcodeInput) {
+                        barcodeInput.focus();
+                        return;
+                    }
+
+                    if (window.produkTomSelect) {
+                        window.produkTomSelect.focus();
+                        return;
+                    }
+
+                    const produkSelect = document.querySelector('.produk-select');
+                    if (produkSelect) {
+                        produkSelect.focus();
+                    }
+                }, 150);
+            };
+
             // === TomSelect Produk ===
             const produkSelect = document.querySelector('.produk-select');
             if (produkSelect) {
@@ -1228,6 +1337,8 @@
                     }
                 });
             }
+
+            focusProdukInput();
 
             document.addEventListener('reset-produk-select', () => {
                 if (window.produkTomSelect) {
@@ -1280,6 +1391,10 @@
             if (metodeSelect && inputUang && totalInput) {
                 metodeSelect.addEventListener('change', function() {
                     const isCash = metodeSelect.options[metodeSelect.selectedIndex].getAttribute('isCash');
+                    const showCashButtons = isCash !== 'false';
+                    window.dispatchEvent(new CustomEvent('toggle-cash-buttons', {
+                        detail: { show: showCashButtons }
+                    }));
 
                     if (isCash === 'false') {
                         // non-cash → otomatis isi dengan grand total
@@ -1294,15 +1409,17 @@
                         inputUang.readOnly = false;
                     }
                 });
+
+                const selectedOption = metodeSelect.options[metodeSelect.selectedIndex];
+                const initialIsCash = selectedOption ? selectedOption.getAttribute('isCash') !== 'false' : false;
+                window.dispatchEvent(new CustomEvent('toggle-cash-buttons', {
+                    detail: { show: initialIsCash }
+                }));
             }
 
             // === Event: Fokus Produk ===
             Livewire.on('fokus-produk', () => {
-                setTimeout(() => {
-                    if (window.produkTomSelect) {
-                        window.produkTomSelect.focus();
-                    }
-                }, 100);
+                focusProdukInput();
             });
 
             // === Event: Fokus Metode Pembayaran ===
@@ -1336,6 +1453,10 @@
                 } else {
                     alert("Popup diblokir! Harap izinkan pop-up untuk situs ini.");
                 }
+            });
+
+            document.addEventListener('livewire:navigated', function () {
+                focusProdukInput();
             });
 
             // === Event: Cetak Struk via Bluetooth ===

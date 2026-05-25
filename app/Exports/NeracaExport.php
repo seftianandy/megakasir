@@ -6,12 +6,14 @@ use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class NeracaExport implements FromCollection, WithHeadings, WithStyles, WithTitle, ShouldAutoSize
+class NeracaExport implements FromCollection, WithHeadings, WithStyles, WithTitle, ShouldAutoSize, WithColumnFormatting
 {
     protected $data;
     protected $toko;
@@ -37,26 +39,26 @@ class NeracaExport implements FromCollection, WithHeadings, WithStyles, WithTitl
 
         // Aktiva Lancar & Kewajiban
         $rows->push(['Aktiva Lancar', '', 'Kewajiban', '']);
-        $rows->push(['  Kas', 'Rp ' . number_format($this->data['aktiva']['kas'], 0, ',', '.'), '  Utang Dagang', 'Rp ' . number_format($this->data['passiva']['utang'], 0, ',', '.')]);
-        $rows->push(['  Piutang Dagang', 'Rp ' . number_format($this->data['aktiva']['piutang'], 0, ',', '.'), '', '']);
-        $rows->push(['  Persediaan Barang', 'Rp ' . number_format($this->data['aktiva']['persediaan_barang'], 0, ',', '.'), 'Total Kewajiban', 'Rp ' . number_format($this->data['passiva']['total_kewajiban'], 0, ',', '.')]);
-        $rows->push(['Total Aktiva Lancar', 'Rp ' . number_format($this->data['aktiva']['total_aktiva_lancar'], 0, ',', '.'), '', '']);
+        $rows->push(['  Kas', (float) $this->data['aktiva']['kas'], '  Utang Dagang', (float) $this->data['passiva']['utang']]);
+        $rows->push(['  Piutang Dagang', (float) $this->data['aktiva']['piutang'], '', '']);
+        $rows->push(['  Persediaan Barang', (float) $this->data['aktiva']['persediaan_barang'], 'Total Kewajiban', (float) $this->data['passiva']['total_kewajiban']]);
+        $rows->push(['Total Aktiva Lancar', (float) $this->data['aktiva']['total_aktiva_lancar'], '', '']);
         $rows->push(['']); // Empty row
 
         // Aktiva Tetap & Modal
         $rows->push(['Aktiva Tetap', '', 'Modal/Ekuitas', '']);
-        $rows->push(['  Peralatan & Aset Tetap', 'Rp ' . number_format($this->data['aktiva']['aktiva_tetap'], 0, ',', '.'), '  Modal Awal', 'Rp ' . number_format($this->data['passiva']['modal_awal'], 0, ',', '.')]);
-        $rows->push(['', '', '  Laba Ditahan', 'Rp ' . number_format($this->data['passiva']['laba_ditahan'], 0, ',', '.')]);
+        $rows->push(['  Peralatan & Aset Tetap', (float) $this->data['aktiva']['aktiva_tetap'], '  Modal Awal', (float) $this->data['passiva']['modal_awal']]);
+        $rows->push(['', '', '  Laba Ditahan', (float) $this->data['passiva']['laba_ditahan']]);
 
         if ($this->data['passiva']['penarikan_modal'] > 0) {
-            $rows->push(['', '', '  Penarikan Modal', '-Rp ' . number_format($this->data['passiva']['penarikan_modal'], 0, ',', '.')]);
+            $rows->push(['', '', '  Penarikan Modal', -1 * abs((float) $this->data['passiva']['penarikan_modal'])]);
         }
 
-        $rows->push(['', '', 'Total Modal', 'Rp ' . number_format($this->data['passiva']['total_modal'], 0, ',', '.')]);
+        $rows->push(['', '', 'Total Modal', (float) $this->data['passiva']['total_modal']]);
         $rows->push(['']); // Empty row
 
         // Total
-        $rows->push(['TOTAL AKTIVA', 'Rp ' . number_format($this->data['aktiva']['total_aktiva'], 0, ',', '.'), 'TOTAL PASSIVA', 'Rp ' . number_format($this->data['passiva']['total_passiva'], 0, ',', '.')]);
+        $rows->push(['TOTAL AKTIVA', (float) $this->data['aktiva']['total_aktiva'], 'TOTAL PASSIVA', (float) $this->data['passiva']['total_passiva']]);
         $rows->push(['']); // Empty row
 
         // Status Balance
@@ -64,7 +66,7 @@ class NeracaExport implements FromCollection, WithHeadings, WithStyles, WithTitl
             $rows->push(['STATUS: NERACA SEIMBANG (BALANCE)', '', '', '']);
         } else {
             $rows->push(['STATUS: NERACA TIDAK SEIMBANG', '', '', '']);
-            $rows->push(['Selisih: Rp ' . number_format(abs($this->data['selisih']), 0, ',', '.'), '', '', '']);
+            $rows->push(['Selisih', (float) abs($this->data['selisih']), '', '']);
         }
 
         return $rows;
@@ -73,6 +75,14 @@ class NeracaExport implements FromCollection, WithHeadings, WithStyles, WithTitl
     public function headings(): array
     {
         return [];
+    }
+
+    public function columnFormats(): array
+    {
+        return [
+            'B' => NumberFormat::FORMAT_NUMBER,
+            'D' => NumberFormat::FORMAT_NUMBER,
+        ];
     }
 
     public function styles(Worksheet $sheet)

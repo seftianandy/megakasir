@@ -3,9 +3,12 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Clusters\Pengaturan;
+use App\Filament\Resources\PrintTerminalResource;
+use App\Models\PrintTerminal;
 use App\Services\PrintServiceHybrid;
 use Filament\Pages\Page;
 use Filament\Forms\Components\Section;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Actions\Action;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -37,9 +40,24 @@ class PrintAgentSettings extends Page implements HasForms
 
     public function mount(): void
     {
+        // Nilai default saja — akan di-override oleh JS dari localStorage setelah page load
         $this->form->fill([
+            'terminal_id' => '',
             'agent_url' => 'http://localhost:6789',
-            'agent_key' => config('print.agent_key'),
+            'agent_key' => '',
+            'printer_name' => null,
+        ]);
+    }
+
+    // Terima config dari localStorage browser via JS setelah page load
+    #[On('print-restore-config')]
+    public function onRestoreConfig(string $terminal_id = '', string $agent_url = '', string $agent_key = '', string $printer_name = ''): void
+    {
+        $this->form->fill([
+            'terminal_id' => $terminal_id,
+            'agent_url' => $agent_url ?: 'http://localhost:6789',
+            'agent_key' => $agent_key,
+            'printer_name' => $printer_name ?: null,
         ]);
     }
 
@@ -48,20 +66,67 @@ class PrintAgentSettings extends Page implements HasForms
         return $form
             ->schema([
                 Section::make('Konfigurasi Print Agent')
-                    ->description('Pengaturan ini tersimpan di browser komputer kasir ini saja.')
+                    ->description('Pilih terminal dari master data Terminal Print. Satu browser = satu terminal aktif.')
                     ->schema([
+                        Select::make('terminal_id')
+                            ->label('Nama Terminal')
+                            ->options(fn () => PrintTerminal::query()
+                                ->orderBy('nama_terminal')
+                                ->get()
+                                ->mapWithKeys(fn (PrintTerminal $terminal) => [
+                                    $terminal->terminal_id => $terminal->nama_terminal . ($terminal->agent_url ? ' - ' . $terminal->agent_url : ''),
+                                ])
+                                ->all())
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(function ($state, callable $set) {
+                                if (blank($state)) {
+                                    $set('agent_url', 'http://localhost:6789');
+                                    $set('agent_key', '');
+
+                                    return;
+                                }
+
+                                $terminal = PrintTerminal::where('terminal_id', $state)->first();
+
+                                if (! $terminal) {
+                                    $set('agent_url', 'http://localhost:6789');
+                                    $set('agent_key', '');
+                                    $set('printer_name', null);
+
+                                    return;
+                                }
+
+                                $set('agent_url', $terminal->agent_url ?: 'http://localhost:6789');
+                                $set('agent_key', $terminal->agent_key ?? '');
+                                $set('printer_name', $terminal->printer_name);
+                            })
+                            ->helperText('Terminal yang dipilih akan dipakai browser ini untuk cetak transaksi otomatis. Kelola daftar terminal di halaman Terminal Print.'),
+
                         TextInput::make('agent_url')
                             ->label('URL Print Agent')
                             ->placeholder('http://localhost:6789')
-                            ->helperText('Biasanya http://localhost:6789 jika Print Agent jalan di komputer ini.')
+                            ->live(debounce: 500)
+                            ->helperText('Gunakan localhost hanya jika browser dan Print Agent berjalan di mesin yang sama. Jika aplikasi dibuka dari mesin lain atau VM VirtualBox bridged, isi IP/hostname mesin yang menjalankan Print Agent, misalnya http://192.168.1.10:6789.')
                             ->required(),
 
                         TextInput::make('agent_key')
                             ->label('API Key')
                             ->password()
                             ->revealable()
+                            ->live(debounce: 500)
                             ->helperText('Sama dengan PRINT_AGENT_KEY di file .env Print Agent.')
                             ->required(),
+
+                        TextInput::make('printer_name')
+                            ->label('Printer Default')
+                            ->maxLength(255)
+                            ->placeholder('Kosongkan untuk memakai default printer dari Print Agent')
+                            ->helperText('Isi nama printer jika ingin memaksa printer tertentu. Jika kosong, sistem akan memakai printer default yang sudah diatur di Print Agent komputer itu.')
+                            ->dehydrateStateUsing(fn ($state) => filled($state) ? trim((string) $state) : null)
+                            ->live(),
                     ])
                     ->footerActions([
                         Action::make('save_config')
@@ -78,6 +143,11 @@ class PrintAgentSettings extends Page implements HasForms
                             ->label('🖨️ Test Print')
                             ->action('testPrint')
                             ->color('success'),
+
+                        Action::make('manage_terminals')
+                            ->label('Kelola Terminal')
+                            ->url(fn () => PrintTerminalResource::getUrl('index'))
+                            ->color('gray'),
                     ]),
             ])
             ->statePath('data');
@@ -89,12 +159,15 @@ class PrintAgentSettings extends Page implements HasForms
     public function saveConfig(): void
     {
         $data = $this->form->getState();
+        $printerName = filled($data['printer_name'] ?? null) ? trim((string) $data['printer_name']) : null;
 
         // Dispatch ke JS untuk simpan ke localStorage
         (new PrintServiceHybrid)->dispatchSaveConfig(
             $this,
+            $data['terminal_id'],
             $data['agent_url'],
-            $data['agent_key']
+            $data['agent_key'],
+            $printerName
         );
     }
 
@@ -104,20 +177,26 @@ class PrintAgentSettings extends Page implements HasForms
     public function testConnection(): void
     {
         $data = $this->form->getState();
+        $printerName = filled($data['printer_name'] ?? null) ? trim((string) $data['printer_name']) : null;
 
         $this->dispatch('print-test-connection', [
+            'terminal_id' => $data['terminal_id'],
             'agent_url' => $data['agent_url'],
             'api_key'   => $data['agent_key'],
+            'printer_name' => $printerName,
         ]);
     }
 
     public function testPrint(): void
     {
         $data = $this->form->getState();
+        $printerName = filled($data['printer_name'] ?? null) ? trim((string) $data['printer_name']) : null;
 
         $this->dispatch('print-save-config', [
+            'terminal_id' => $data['terminal_id'],
             'agent_url' => $data['agent_url'],
             'api_key'   => $data['agent_key'],
+            'printer_name' => $printerName,
         ]);
 
         (new PrintServiceHybrid)->dispatchTestPrint($this);

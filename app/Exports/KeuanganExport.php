@@ -6,12 +6,14 @@ use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class KeuanganExport implements FromCollection, WithHeadings, WithStyles, WithTitle, ShouldAutoSize
+class KeuanganExport implements FromCollection, WithHeadings, WithStyles, WithTitle, ShouldAutoSize, WithColumnFormatting
 {
     protected $data;
     protected $toko;
@@ -38,39 +40,39 @@ class KeuanganExport implements FromCollection, WithHeadings, WithStyles, WithTi
 
         // Pendapatan
         $rows->push(['PENDAPATAN', '', '', '', '']);
-        $rows->push(['  Penjualan Tunai', '', '', 'Rp ' . number_format($this->data['ringkasan']['pemasukan_penjualan'], 0, ',', '.'), '']);
-        $rows->push(['  Pembayaran Kasbon/Cicilan', '', '', 'Rp ' . number_format($this->data['ringkasan']['pemasukan_kasbon'], 0, ',', '.'), '']);
-        $rows->push(['Total Pendapatan', '', '', 'Rp ' . number_format($this->data['ringkasan']['total_pemasukan'], 0, ',', '.'), '']);
+        $rows->push(['  Penjualan Tunai', '', '', (float) $this->data['ringkasan']['pemasukan_penjualan'], '']);
+        $rows->push(['  Pembayaran Kasbon/Cicilan', '', '', (float) $this->data['ringkasan']['pemasukan_kasbon'], '']);
+        $rows->push(['Total Pendapatan', '', '', (float) $this->data['ringkasan']['total_pemasukan'], '']);
         $rows->push(['']); // Empty row
 
         // HPP
         $hpp = $this->data['ringkasan']['total_pemasukan'] - $this->data['ringkasan']['laba_kotor'];
-        $rows->push(['HARGA POKOK PENJUALAN (HPP)', '', '', 'Rp ' . number_format($hpp, 0, ',', '.'), '']);
+        $rows->push(['HARGA POKOK PENJUALAN (HPP)', '', '', (float) $hpp, '']);
         $rows->push(['']); // Empty row
 
         // Laba Kotor
-        $rows->push(['LABA KOTOR', '', '', 'Rp ' . number_format($this->data['ringkasan']['laba_kotor'], 0, ',', '.'), '']);
+        $rows->push(['LABA KOTOR', '', '', (float) $this->data['ringkasan']['laba_kotor'], '']);
         $rows->push(['']); // Empty row
 
         // Beban Operasional
         $rows->push(['BEBAN OPERASIONAL', '', '', '', '']);
-        $rows->push(['  Pembelian/Restok', '', '', 'Rp ' . number_format($this->data['ringkasan']['pengeluaran_pembelian'], 0, ',', '.'), '']);
-        $rows->push(['  Pengeluaran Operasional', '', '', 'Rp ' . number_format($this->data['ringkasan']['pengeluaran_operasional'], 0, ',', '.'), '']);
+        $rows->push(['  Pembelian/Restok', '', '', (float) $this->data['ringkasan']['pengeluaran_pembelian'], '']);
+        $rows->push(['  Pengeluaran Operasional', '', '', (float) $this->data['ringkasan']['pengeluaran_operasional'], '']);
         $totalBeban = $this->data['ringkasan']['pengeluaran_pembelian'] + $this->data['ringkasan']['pengeluaran_operasional'];
-        $rows->push(['Total Beban Operasional', '', '', 'Rp ' . number_format($totalBeban, 0, ',', '.'), '']);
+        $rows->push(['Total Beban Operasional', '', '', (float) $totalBeban, '']);
         $rows->push(['']); // Empty row
 
         // Laba Bersih
-        $rows->push(['LABA BERSIH', '', '', 'Rp ' . number_format($this->data['ringkasan']['laba_bersih'], 0, ',', '.'), '']);
+        $rows->push(['LABA BERSIH', '', '', (float) $this->data['ringkasan']['laba_bersih'], '']);
         $rows->push(['']); // Empty row
         $rows->push(['']); // Empty row
 
         // ARUS KAS
         $rows->push(['LAPORAN ARUS KAS', '', '', '', '']);
         $rows->push(['']); // Empty row
-        $rows->push(['Total Pemasukan', '', '', 'Rp ' . number_format($this->data['ringkasan']['total_pemasukan'], 0, ',', '.'), '']);
-        $rows->push(['Total Pengeluaran', '', '', 'Rp ' . number_format($this->data['ringkasan']['total_pengeluaran'], 0, ',', '.'), '']);
-        $rows->push(['Arus Kas Bersih', '', '', 'Rp ' . number_format($this->data['ringkasan']['arus_kas_bersih'], 0, ',', '.'), '']);
+        $rows->push(['Total Pemasukan', '', '', (float) $this->data['ringkasan']['total_pemasukan'], '']);
+        $rows->push(['Total Pengeluaran', '', '', (float) $this->data['ringkasan']['total_pengeluaran'], '']);
+        $rows->push(['Arus Kas Bersih', '', '', (float) $this->data['ringkasan']['arus_kas_bersih'], '']);
         $rows->push(['']); // Empty row
         $rows->push(['']); // Empty row
 
@@ -85,8 +87,8 @@ class KeuanganExport implements FromCollection, WithHeadings, WithStyles, WithTi
                     $trx->nota_transaksi,
                     $trx->user->name,
                     $trx->metodePembayaran->nama_metode ?? '-',
-                    'Rp ' . number_format($trx->grand_total, 0, ',', '.'),
-                    'Rp ' . number_format($trx->total_bayar, 0, ',', '.'),
+                    (float) $trx->grand_total,
+                    (float) $trx->total_bayar,
                     strtoupper($trx->status_pembayaran),
                 ]);
             }
@@ -103,9 +105,9 @@ class KeuanganExport implements FromCollection, WithHeadings, WithStyles, WithTi
                     \Carbon\Carbon::parse($pembelian->tanggal_masuk)->format('d/m/Y H:i'),
                     $pembelian->produk->nama_produk ?? '-',
                     $pembelian->supplier->nama_supplier ?? '-',
-                    number_format($pembelian->jumlah),
-                    'Rp ' . number_format($pembelian->harga_beli, 0, ',', '.'),
-                    'Rp ' . number_format($pembelian->jumlah * $pembelian->harga_beli, 0, ',', '.'),
+                    (int) $pembelian->jumlah,
+                    (float) $pembelian->harga_beli,
+                    (float) ($pembelian->jumlah * $pembelian->harga_beli),
                     $pembelian->user->name ?? '-',
                 ]);
             }
@@ -122,7 +124,7 @@ class KeuanganExport implements FromCollection, WithHeadings, WithStyles, WithTi
                     \Carbon\Carbon::parse($pengeluaran->tanggal)->format('d/m/Y'),
                     $pengeluaran->kategori->nama ?? '-',
                     $pengeluaran->keterangan,
-                    'Rp ' . number_format($pengeluaran->jumlah, 0, ',', '.'),
+                    (float) $pengeluaran->jumlah,
                     $pengeluaran->user->name ?? '-',
                 ]);
             }
@@ -134,6 +136,15 @@ class KeuanganExport implements FromCollection, WithHeadings, WithStyles, WithTi
     public function headings(): array
     {
         return [];
+    }
+
+    public function columnFormats(): array
+    {
+        return [
+            'D' => NumberFormat::FORMAT_NUMBER,
+            'E' => NumberFormat::FORMAT_NUMBER,
+            'F' => NumberFormat::FORMAT_NUMBER,
+        ];
     }
 
     public function styles(Worksheet $sheet)

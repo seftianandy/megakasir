@@ -79,11 +79,11 @@ class TransaksiBerkalaExport implements
             $row['pelanggan'] ?? '',
             $row['produk'],
             $row['qty'],
-            $row['harga'] ? 'Rp ' . number_format($row['harga'], 0, ',', '.') : '',
-            $row['subtotal'] ? 'Rp ' . number_format($row['subtotal'], 0, ',', '.') : '',
-            $row['diskon'] ? 'Rp ' . number_format($row['diskon'], 0, ',', '.') : '',
-            $row['pajak'] ? 'Rp ' . number_format($row['pajak'], 0, ',', '.') : '',
-            $row['grand_total'] ? 'Rp ' . number_format($row['grand_total'], 0, ',', '.') : '',
+            (float) ($row['harga'] ?? 0),
+            (float) ($row['subtotal'] ?? 0),
+            (float) ($row['diskon'] ?? 0),
+            (float) ($row['pajak'] ?? 0),
+            (float) ($row['grand_total'] ?? 0),
             $row['status_bayar'] ?? '',
             $row['status_trx'] ?? '',
         ];
@@ -156,6 +156,11 @@ class TransaksiBerkalaExport implements
     {
         return [
             'B' => NumberFormat::FORMAT_TEXT, // Nota
+            'G' => NumberFormat::FORMAT_NUMBER,
+            'H' => NumberFormat::FORMAT_NUMBER,
+            'I' => NumberFormat::FORMAT_NUMBER,
+            'J' => NumberFormat::FORMAT_NUMBER,
+            'K' => NumberFormat::FORMAT_NUMBER,
         ];
     }
 

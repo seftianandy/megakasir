@@ -10,6 +10,17 @@ class EditPengaturanPrinter extends EditRecord
 {
     protected static string $resource = PengaturanPrinterResource::class;
 
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        if (($data['tipe_koneksi'] ?? null) !== 'local') {
+            $data['windows_print_connector'] = null;
+            $data['linux_print_connector'] = null;
+            $data['macos_print_connector'] = null;
+        }
+
+        return $data;
+    }
+
     protected function getHeaderActions(): array
     {
         return [

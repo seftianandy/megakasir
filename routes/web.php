@@ -5,6 +5,7 @@ use App\Http\Controllers\TransaksiController;
 use App\Http\Controllers\BukuBesarController;
 use App\Http\Controllers\TutupBukuController;
 use App\Http\Controllers\PrintTestController;
+use App\Http\Controllers\PrintTerminalController;
 use App\Models\BackupLog;
 use App\Models\Pelanggan;
 
@@ -123,3 +124,8 @@ Route::get('/backup/download/{id}', function (int $id) {
 
     return response()->download($log->file_path, $log->filename);
 })->name('backup.download')->middleware(['auth']);
+
+Route::middleware(['auth'])->prefix('admin/print-terminals')->group(function () {
+    Route::get('/current', [PrintTerminalController::class, 'current'])->name('print-terminals.current');
+    Route::post('/current', [PrintTerminalController::class, 'save'])->name('print-terminals.save');
+});

@@ -54,11 +54,11 @@ class ExportProduk extends Exporter
 
             ExportColumn::make('harga_beli')
                 ->label('Harga Beli (Modal)')
-                ->state(fn (Produk $record): string => number_format($record->harga_beli, 0, ',', '.')),
+                ->state(fn (Produk $record): float => (float) $record->harga_beli),
 
             ExportColumn::make('harga_jual')
                 ->label('Harga Jual')
-                ->state(fn (Produk $record): string => number_format($record->harga_jual, 0, ',', '.')),
+                ->state(fn (Produk $record): float => (float) $record->harga_jual),
 
             ExportColumn::make('stok')
                 ->label('Stok'),

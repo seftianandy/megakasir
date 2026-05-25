@@ -5,11 +5,13 @@ namespace App\Exports;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use App\Models\PengaturanToko;
 
-class ProdukTerlarisExport implements FromCollection, WithHeadings, WithStyles, WithCustomStartCell
+class ProdukTerlarisExport implements FromCollection, WithHeadings, WithStyles, WithCustomStartCell, WithColumnFormatting
 {
     protected $data;
 
@@ -31,8 +33,8 @@ class ProdukTerlarisExport implements FromCollection, WithHeadings, WithStyles, 
                 $item->nama_produk,
                 $item->jumlah_transaksi,
                 $item->total_qty,
-                'Rp ' . number_format($item->harga_rata_rata, 0, ',', '.'),
-                'Rp ' . number_format($item->total_omzet, 0, ',', '.'),
+                (float) $item->harga_rata_rata,
+                (float) $item->total_omzet,
             ];
         });
     }
@@ -109,5 +111,15 @@ class ProdukTerlarisExport implements FromCollection, WithHeadings, WithStyles, 
     public function startCell(): string
     {
         return 'A6'; // Data mulai dari baris 6
+    }
+
+    public function columnFormats(): array
+    {
+        return [
+            'D' => NumberFormat::FORMAT_NUMBER,
+            'E' => NumberFormat::FORMAT_NUMBER,
+            'F' => NumberFormat::FORMAT_NUMBER,
+            'G' => NumberFormat::FORMAT_NUMBER,
+        ];
     }
 }

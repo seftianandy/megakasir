@@ -18,11 +18,13 @@ class PengaturanToko extends Model
         'telepon',
         'email',
         'logo',
+        'gunakan_opsi_pilihan_produk',
         'keterangan',
         'modal_awal'
     ];
 
     protected $casts = [
+        'gunakan_opsi_pilihan_produk' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',

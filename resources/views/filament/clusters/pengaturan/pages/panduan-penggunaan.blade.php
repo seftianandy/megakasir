@@ -562,7 +562,7 @@
                         $navItems = [
                             ['id' => 'pendahuluan',     'icon' => 'ℹ',  'label' => 'Pendahuluan'],
                             ['id' => 'akses',           'icon' => '🔐', 'label' => 'Pengguna & Akses'],
-                            ['id' => 'master-data',     'icon' => '🗂',  'label' => 'Master Data'],
+                            ['id' => 'master-data',     'icon' => '🗂',  'label' => 'Master & Produk'],
                             ['id' => 'kasir',           'icon' => '🛒', 'label' => 'Proses Kasir'],
                             ['id' => 'stok',            'icon' => '📦', 'label' => 'Manajemen Stok'],
                             ['id' => 'keuangan',        'icon' => '💰', 'label' => 'Keuangan'],
@@ -613,11 +613,11 @@
                         @php
                             $features = [
                                 ['icon' => '🛒', 'title' => 'Penjualan',         'desc' => 'Proses transaksi dari pemilihan produk hingga cetak struk'],
-                                ['icon' => '📦', 'title' => 'Inventaris',        'desc' => 'Pencatatan stok masuk, keluar, dan penyesuaian fisik (opname)'],
-                                ['icon' => '💰', 'title' => 'Keuangan',          'desc' => 'Pemasukan, pengeluaran, dan jurnal akuntansi otomatis'],
-                                ['icon' => '📊', 'title' => 'Laporan',           'desc' => 'Dasbor bisnis real-time dan laporan periodik'],
-                                ['icon' => '🔐', 'title' => 'Manajemen Akses',  'desc' => 'Hak akses per pengguna berdasarkan peran (role)'],
-                                ['icon' => '🖨',  'title' => 'Cetak Struk',      'desc' => 'Printer lokal, Bluetooth, dan Thermal Agent (cloud)'],
+                                ['icon' => '📦', 'title' => 'Inventaris',        'desc' => 'Pencatatan stok masuk, keluar, dan penyesuaian fisik (opname) berbasis FIFO'],
+                                ['icon' => '💰', 'title' => 'Keuangan',          'desc' => 'Pemasukan, pengeluaran, kasbon, dan jurnal akuntansi otomatis'],
+                                ['icon' => '📊', 'title' => 'Laporan',           'desc' => 'Dasbor bisnis real-time dan laporan periodik (laba rugi, neraca, buku besar)'],
+                                ['icon' => '🔐', 'title' => 'Manajemen Akses',  'desc' => 'Hak akses per pengguna berdasarkan peran (role & permission)'],
+                                ['icon' => '🖨',  'title' => 'Print Agent Hybrid','desc' => 'Cetak struk thermal lokal instan melalui setup Terminal Print'],
                             ];
                         @endphp
                         @foreach($features as $f)
@@ -637,10 +637,10 @@
                             @php
                                 $unggulan = [
                                     ['FIFO Otomatis',       'HPP dihitung dari batch stok masuk tertua secara otomatis'],
-                                    ['Harga Fleksibel',     'Dukungan harga eceran, paket, dan diskon kuantitas per produk'],
-                                    ['Kasbon',              'Transaksi kredit dengan pelacakan pelunasan per pelanggan'],
+                                    ['Harga Fleksibel',     'Dukungan harga eceran, paket, diskon kuantitas, dan kategori jasa'],
+                                    ['Kasbon',              'Transaksi kredit dengan pelacakan pelunasan cicilan per pelanggan'],
                                     ['Akuntansi Otomatis',  'Setiap transaksi membuat jurnal double-entry secara otomatis'],
-                                    ['Multi-Printer',       'Dukungan printer lokal, Bluetooth, dan Thermal Agent'],
+                                    ['Print Agent Hybrid',  'Cetak struk instan melalui integrasi Local Print Agent di komputer kasir'],
                                 ];
                             @endphp
                             @foreach($unggulan as [$judul, $ket])
@@ -701,11 +701,11 @@
                             <tbody>
                                 @php
                                     $roles = [
-                                        ['Admin',       'danger',  'Akses penuh ke seluruh menu termasuk pengaturan dan penghapusan data'],
-                                        ['Manager',     'warning', 'Laporan, inventaris, keuangan — tanpa penghapusan data'],
-                                        ['Kasir',       'success', 'Hanya halaman Kasir untuk proses transaksi'],
-                                        ['Staf Gudang', 'info',    'Stok Masuk, Stok Keluar, dan Penyesuaian Stok'],
-                                        ['Akuntan',     'gray',    'Pemasukan, Pengeluaran, Jurnal, dan Tutup Buku'],
+                                        ['Admin',       'danger',  'Akses penuh ke seluruh menu termasuk pengaturan, terminal print, backup, dan penghapusan data'],
+                                        ['Manager',     'warning', 'Laporan, inventaris, keuangan, perubahan harga — tanpa penghapusan data permanen'],
+                                        ['Kasir',       'success', 'Hanya halaman Kasir (POS) untuk proses transaksi harian'],
+                                        ['Staf Gudang', 'info',    'Mengelola Stok Masuk, Stok Keluar, dan Penyesuaian Stok (Opname)'],
+                                        ['Akuntan',     'gray',    'Pemasukan, Pengeluaran, Pembayaran Kasbon, Buku Besar, dan Laporan Keuangan'],
                                     ];
                                 @endphp
                                 @foreach($roles as [$role, $color, $desc])
@@ -722,7 +722,7 @@
                         <div class="p-card">
                             <div class="p-card-title">➕ Membuat Role Baru</div>
                             <ol class="p-ol">
-                                @foreach(['Buka Pengaturan → Manajemen Peran (Roles)', 'Klik tombol + Tambah Role', 'Isi nama role (contoh: kasir, manager)', 'Centang permission yang ingin diberikan', 'Klik Simpan'] as $i => $s)
+                                @foreach(['Buka Pengaturan → Manajemen Peran (Roles)', 'Klik tombol + Tambah Peran', 'Isi nama role (contoh: kasir, manager)', 'Centang permission yang ingin diberikan', 'Klik Simpan'] as $i => $s)
                                     <li><span class="p-ol-n">{{ $i + 1 }}</span><span>{{ $s }}</span></li>
                                 @endforeach
                             </ol>
@@ -730,7 +730,7 @@
                         <div class="p-card">
                             <div class="p-card-title">👤 Tetapkan Role ke Pengguna</div>
                             <ol class="p-ol">
-                                @foreach(['Buka Pengaturan → Pengguna (Users)', 'Klik pengguna yang ingin diubah', 'Pada kolom Role, pilih role yang sesuai', 'Klik Simpan'] as $i => $s)
+                                @foreach(['Buka Pengaturan → Pengguna (Users)', 'Klik pengguna yang ingin diubah', 'Pada kolom Roles, pilih role yang sesuai', 'Klik Simpan'] as $i => $s)
                                     <li><span class="p-ol-n">{{ $i + 1 }}</span><span>{{ $s }}</span></li>
                                 @endforeach
                             </ol>
@@ -752,27 +752,27 @@
             </section>
 
             {{-- ================================================================ --}}
-            {{-- 3. MASTER DATA --}}
+            {{-- 3. MASTER & PRODUK --}}
             {{-- ================================================================ --}}
             <section id="master-data" class="panduan-section">
                 <div class="panduan-section-header">
                     <div class="panduan-section-icon" style="background:#F0FDF4;">🗂</div>
                     <div>
-                        <div class="panduan-section-title">3. Master Data</div>
+                        <div class="panduan-section-title">3. Master Data &amp; Data Produk</div>
                         <div class="panduan-section-desc">Produk, Kategori, Pelanggan, dan data referensi lainnya</div>
                     </div>
                 </div>
                 <div class="panduan-section-body">
 
                     {{-- A: Kategori & Satuan --}}
-                    <div class="p-h3">A. Kategori &amp; Satuan Produk</div>
+                    <div class="p-h3">A. Data Produk (Cluster Data Produk)</div>
                     <div class="p-grid-2 p-mb-16">
                         <div class="p-card">
-                            <div class="p-card-title">📁 Kategori Produk <span class="p-card-label">Master Data → Kategori Produk</span></div>
-                            <p style="font-size:12px;color:var(--text-secondary);">Mengelompokkan produk agar mudah dicari dan difilter. Field: Nama Kategori, Keterangan.</p>
+                            <div class="p-card-title">📁 Kategori Produk <span class="p-card-label">Data Produk → Kategori Produk</span></div>
+                            <p style="font-size:12px;color:var(--text-secondary);">Mengelompokkan produk agar mudah dicari. Jika membuat kategori bernama <strong>"Jasa"</strong> (case-insensitive), produk di dalam kategori tersebut tidak memotong stok dan tidak dihitung HPP FIFO saat terjual.</p>
                         </div>
                         <div class="p-card">
-                            <div class="p-card-title">📏 Satuan Produk <span class="p-card-label">Master Data → Satuan Produk</span></div>
+                            <div class="p-card-title">📏 Satuan Produk <span class="p-card-label">Data Produk → Satuan Produk</span></div>
                             <p style="font-size:12px;color:var(--text-secondary);">Mendefinisikan satuan ukur (pcs, box, kg, lusin, dll). Buat satuan terkecil (pcs) terlebih dahulu — digunakan sebagai dasar FIFO.</p>
                         </div>
                     </div>
@@ -780,7 +780,7 @@
                     <hr class="p-divider">
 
                     {{-- B: Produk --}}
-                    <div class="p-h3">B. Produk <span style="font-size:11px;font-weight:400;color:var(--text-muted);">Lokasi: <code class="p-code">Master Data → Produk</code></span></div>
+                    <div class="p-h3">B. Produk <span style="font-size:11px;font-weight:400;color:var(--text-muted);">Lokasi: <code class="p-code">Data Produk → Produk</code></span></div>
                     <div class="panduan-table-wrap p-mb-16">
                         <table class="panduan-table">
                             <thead>
@@ -797,7 +797,7 @@
                                         ['Kategori Produk',     'Pilih dari daftar kategori yang tersedia',           'Ya'],
                                         ['Satuan Produk',       'Satuan dasar (satuan terkecil)',                     'Ya'],
                                         ['Harga Beli',          'Harga perolehan dari supplier',                     'Ya'],
-                                        ['Harga Jual',          'Harga yang ditampilkan di kasir',                   'Ya'],
+                                        ['Harga Jual',          'Harga reguler yang ditampilkan di kasir',            'Ya'],
                                         ['Stok',                'Jumlah awal (isi 0 jika belum ada stok)',            'Ya'],
                                         ['Stok Minimal',        'Batas minimum sebelum peringatan muncul',           'Ya'],
                                         ['Kode Produk/Barcode', 'Jika kosong, sistem membuat otomatis',              'Tidak'],
@@ -831,6 +831,14 @@
                             <div style="font-size:12px;font-weight:600;color:#6D28D9;margin-bottom:6px;">📉 Diskon Kuantitas (Tiered)</div>
                             <p style="font-size:12px;color:#5B21B6;line-height:1.6;">Diskon otomatis saat beli dalam jumlah tertentu. Aktifkan <em>Memiliki Diskon Kuantitas</em> lalu tambahkan baris diskon dengan min qty, max qty, tipe, dan nilai.</p>
                         </div>
+                        <div style="padding:12px;border:1px solid #BBF7D0;border-radius:var(--radius-sm);background:#F0FDF4;">
+                            <div style="font-size:12px;font-weight:600;color:#166534;margin-bottom:6px;">🛠 Kategori Jasa (Tanpa Stok)</div>
+                            <p style="font-size:12px;color:#166534;line-height:1.6;">Untuk item jasa (mis. ongkos kirim, jasa servis, instalasi). Buat kategori bernama <strong>Jasa</strong>. Produk di kategori ini tidak memotong stok sistem dan tidak menggunakan perhitungan FIFO.</p>
+                        </div>
+                        <div style="padding:12px;border:1px solid #FDE68A;border-radius:var(--radius-sm);background:#FFFBEB;">
+                            <div style="font-size:12px;font-weight:600;color:#92400E;margin-bottom:6px;">📝 Log Perubahan Harga</div>
+                            <p style="font-size:12px;color:#92400E;line-height:1.6;">Dapat diakses di <em>Data Produk → Log Perubahan Harga</em>. Sistem mencatat otomatis riwayat harga jual produk setiap kali terjadi perubahan harga, pencatatannya meliputi harga lama, harga baru, tanggal perubahan, dan user pelaksana.</p>
+                        </div>
                     </div>
 
                     <div class="p-alert p-alert-warn p-mb-16">
@@ -841,44 +849,44 @@
                     <hr class="p-divider">
 
                     {{-- C: Data Referensi --}}
-                    <div class="p-h3">C. Pelanggan, Metode Pembayaran, PPN, Shift &amp; Kode Diskon</div>
+                    <div class="p-h3">C. Data Master (Cluster Master)</div>
                     <div class="p-grid-2">
                         @php
                             $masterCards = [
                                 [
                                     'icon'   => '👥',
                                     'title'  => 'Pelanggan',
-                                    'lokasi' => 'Master Data → Pelanggan',
+                                    'lokasi' => 'Master → Pelanggan',
                                     'rows'   => [['Nama', 'Nama lengkap pelanggan'], ['Telepon', 'No. HP untuk tagihan'], ['Saldo Kasbon', 'Diisi otomatis oleh sistem']],
                                 ],
                                 [
                                     'icon'   => '💳',
                                     'title'  => 'Metode Pembayaran',
-                                    'lokasi' => 'Pengaturan → Metode Pembayaran',
+                                    'lokasi' => 'Master → Metode Pembayaran',
                                     'rows'   => [['Nama Metode', 'Tunai, Transfer, QRIS, dll.'], ['Aktif', 'Aktifkan/nonaktifkan'], ['Apakah Tunai?', 'Mempengaruhi laporan arus kas']],
                                 ],
                                 [
                                     'icon'   => '🧾',
                                     'title'  => 'Pajak PPN',
-                                    'lokasi' => 'Pengaturan → Pajak PPN',
+                                    'lokasi' => 'Master → Pajak PPN',
                                     'rows'   => [['Nama', 'Contoh: PPN 11%'], ['Persen', 'Masukkan angka (mis. 11)'], ['Aktif', 'Hanya satu pajak boleh aktif']],
                                 ],
                                 [
                                     'icon'   => '⏰',
                                     'title'  => 'Shift Kerja',
-                                    'lokasi' => 'Pengaturan → Shift Kerja',
+                                    'lokasi' => 'Master → Shift Kerja',
                                     'rows'   => [['Nama Shift', 'Pagi, Siang, Malam'], ['Jam', 'Format HH:MM'], ['Catatan', 'Mendukung shift melewati tengah malam']],
                                 ],
                                 [
                                     'icon'   => '🏷',
                                     'title'  => 'Kode Diskon',
-                                    'lokasi' => 'Master Data → Kode Diskon',
+                                    'lokasi' => 'Master → Kode Diskon',
                                     'rows'   => [['Kode', 'Unik (mis. LEBARAN2026)'], ['Tipe', 'Persen atau Nominal'], ['Berlaku', 'Produk harus diaktifkan izin diskon']],
                                 ],
                                 [
                                     'icon'   => '🚚',
                                     'title'  => 'Supplier',
-                                    'lokasi' => 'Master Data → Supplier',
+                                    'lokasi' => 'Master → Supplier',
                                     'rows'   => [['Nama Supplier', 'Nama lengkap supplier'], ['Alamat & Telepon', 'Kontak supplier'], ['Keterangan', 'Catatan tambahan']],
                                 ],
                             ];
@@ -956,7 +964,7 @@
 
                     <div class="p-alert p-alert-danger" style="margin-bottom:0;">
                         <span class="p-alert-icon">❌</span>
-                        <span>Untuk <strong>membatalkan transaksi</strong>: buka menu <strong>Pelaporan</strong> → Laporan Penjualan Harian → klik <strong>tombol biru pada aksi</strong> → klik <strong>Batalkan Transaksi</strong>. Stok akan dikembalikan otomatis dan jurnal reversal dibuat.</span>
+                        <span>Untuk <strong>membatalkan transaksi</strong>: buka menu <strong>Pelaporan</strong> → Laporan Penjualan Harian atau Laporan Penjualan Berkala → klik baris transaksi/ikon detail (biru) → klik <strong>Batalkan Transaksi</strong> pada halaman Detail Transaksi. Stok akan dikembalikan otomatis (kecuali item Jasa) dan jurnal reversal dibuat.</span>
                     </div>
                 </div>
             </section>
@@ -1099,7 +1107,7 @@
                                 <div>
                                     <div style="font-size:12px;font-weight:600;margin-bottom:8px;">Cara Mencatat Pelunasan</div>
                                     <ol class="p-ol">
-                                        @foreach(['Buka Keuangan → Pembayaran Kasbon', 'Cari berdasarkan nama/nomor nota', 'Klik + Catat Pembayaran', 'Isi jumlah bayar, metode, tanggal', 'Status otomatis jadi Lunas jika terbayar penuh'] as $i => $s)
+                                        @foreach(['Buka Keuangan → Pembayaran Kasbon atau buka Detail Transaksi', 'Cari berdasarkan nama/nomor nota', 'Klik + Catat Pembayaran / Tambah Pembayaran', 'Isi jumlah bayar, metode, tanggal', 'Status otomatis jadi Lunas jika terbayar penuh'] as $i => $s)
                                             <li><span class="p-ol-n" style="background:#F3E8FF;color:#7C3AED;">{{ $i + 1 }}</span><span>{{ $s }}</span></li>
                                         @endforeach
                                     </ol>
@@ -1107,7 +1115,7 @@
                             </div>
                             <div class="p-alert p-alert-warn" style="margin-top:12px;margin-bottom:0;">
                                 <span class="p-alert-icon">💡</span>
-                                <span>Pantau kolom <strong>Saldo Kasbon</strong> di Master Data → Pelanggan untuk monitoring piutang setiap pelanggan secara sekilas.</span>
+                                <span>Pantau kolom <strong>Saldo Kasbon</strong> di Master → Pelanggan untuk monitoring piutang setiap pelanggan secara sekilas.</span>
                             </div>
                         </div>
                     </div>
@@ -1149,6 +1157,29 @@
                         @endforeach
                     </div>
 
+                    <div class="p-h3">Modul Laporan (Cluster Pelaporan)</div>
+                    <div class="panduan-feature-grid p-mb-16">
+                        @php
+                            $reports = [
+                                ['📄', 'Laporan Penjualan Harian & Berkala', 'Filter transaksi, detail item terjual, dan ekspor Excel'],
+                                ['💰', 'Laporan Keuntungan', 'Laba kotor bisnis (Omzet - HPP FIFO) per periode'],
+                                ['📦', 'Laporan Stok Produk', 'Posisi stok, sisa batch FIFO, dan nilai persediaan saat ini'],
+                                ['⚖',  'Laporan Neraca & Keuangan', 'Aset, kewajiban, modal, laba rugi bersih, dan arus kas'],
+                                ['📖', 'Buku Besar & Tutup Buku', 'Catatan jurnal double-entry dan fitur penguncian periode berjalan'],
+                                ['🔥', 'Produk Terlaris', 'Analisis barang dengan volume penjualan tertinggi'],
+                            ];
+                        @endphp
+                        @foreach($reports as [$icon, $name, $desc])
+                            <div class="panduan-feature-card">
+                                <span class="panduan-feature-icon">{{ $icon }}</span>
+                                <div>
+                                    <div class="panduan-feature-title">{{ $name }}</div>
+                                    <div class="panduan-feature-desc">{{ $desc }}</div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
                     <div class="p-grid-2 p-mb-16">
                         <div class="p-card">
                             <div class="p-card-title">📐 Memahami Laba</div>
@@ -1163,9 +1194,14 @@
                             @endforeach
                         </div>
                         <div class="p-card">
-                            <div class="p-card-title">📥 Ekspor Laporan</div>
+                            <div class="p-card-title">📥 Ekspor &amp; Tutup Buku</div>
                             <ol class="p-ol">
-                                @foreach(['Buka menu Transaksi', 'Filter berdasarkan tanggal, status, kasir, atau shift', 'Klik tombol Ekspor untuk unduh Excel'] as $i => $s)
+                                @foreach([
+                                    'Buka Laporan Penjualan Harian atau Berkala di menu Pelaporan',
+                                    'Gunakan filter tanggal, status, kasir, atau shift yang diinginkan',
+                                    'Klik tombol Ekspor untuk mengunduh berkas Excel',
+                                    'Lakukan Tutup Buku di akhir periode di menu Pelaporan → Tutup Buku untuk mengunci transaksi'
+                                ] as $i => $s)
                                     <li><span class="p-ol-n">{{ $i + 1 }}</span><span>{{ $s }}</span></li>
                                 @endforeach
                             </ol>
@@ -1174,7 +1210,7 @@
 
                     <div class="p-alert p-alert-warn" style="margin-bottom:0;">
                         <span class="p-alert-icon">💡</span>
-                        <span>Pantau widget <strong>Status Persediaan</strong> setiap pagi sebelum toko dibuka. Widget ini menampilkan peringatan jika ada produk yang stoknya di bawah batas minimum.</span>
+                        <span>Pantau widget <strong>Status Persediaan</strong> setiap pagi sebelum toko dibuka. Widget ini menampilkan peringatan jika ada produk yang stoknya di bawah batas minimal.</span>
                     </div>
                 </div>
             </section>
@@ -1187,11 +1223,10 @@
                     <div class="panduan-section-icon" style="background:#F3F4F6;">⚙</div>
                     <div>
                         <div class="panduan-section-title">8. Pengaturan Sistem</div>
-                        <div class="panduan-section-desc">Konfigurasi toko, printer, dan saldo awal</div>
                     </div>
                 </div>
                 <div class="panduan-section-body">
-                    <div class="p-grid-3">
+                    <div class="p-grid-2">
                         <div class="p-card">
                             <div class="p-card-title">🏪 Pengaturan Toko <span class="p-card-label">Pengaturan → Pengaturan Toko</span></div>
                             @foreach([['Nama Toko', 'Muncul di struk'], ['Alamat', 'Alamat toko'], ['Telepon & Email', 'Kontak toko'], ['Logo Toko', 'Foto/logo (JPG/PNG)']] as [$l, $v])
@@ -1199,17 +1234,31 @@
                             @endforeach
                         </div>
                         <div class="p-card">
-                            <div class="p-card-title">🖨 Pengaturan Printer <span class="p-card-label">Pengaturan → Printer</span></div>
-                            @foreach([['p-badge-green','Lokal','Terhubung langsung ke komputer kasir'], ['p-badge-blue','Bluetooth','Printer portabel/wireless'], ['p-badge-purple','Thermal Agent','Via layanan cloud / lokasi berbeda']] as [$cls, $tipe, $desc])
-                                <div class="p-fact-row"><span class="p-badge {{ $cls }}" style="flex-shrink:0;">{{ $tipe }}</span><span style="font-size:11px;color:var(--text-secondary);">{{ $desc }}</span></div>
-                            @endforeach
+                            <div class="p-card-title">🖨 Pengaturan Printer <span class="p-card-label">Pengaturan → Terminal Print &amp; Print Agent</span></div>
+                            <p style="font-size:11px;color:var(--text-secondary);margin-bottom:8px;line-height:1.4;">
+                                Sistem Print Agent Hybrid mencetak struk secara instan dari cloud ke printer lokal kasir:
+                            </p>
+                            <ol class="p-ol" style="font-size:11px;line-height:1.4;">
+                                <li><strong>Terminal Print:</strong> Buka Pengaturan → Terminal Print untuk mendaftarkan nama terminal, URL print agent (misal: http://localhost:6789), API Key, dan nama printer.</li>
+                                <li><strong>Print Agent:</strong> Buka Pengaturan → Print Agent di browser kasir, pilih terminal terdaftar, lalu klik Simpan Konfigurasi ke Local Storage.</li>
+                                <li><strong>Test:</strong> Lakukan Test Koneksi dan Test Print.</li>
+                            </ol>
                         </div>
                         <div class="p-card" style="border-color:#BBF7D0;background:#F0FDF4;">
-                            <div class="p-card-title" style="color:#15803D;">💼 Saldo Awal <span class="p-card-label" style="color:var(--text-muted);">Pengaturan → Setup Saldo Awal</span></div>
+                            <div class="p-card-title" style="color:#15803D;">💼 Saldo Awal <span class="p-card-label" style="color:var(--text-muted);">Menu Utama → Setup Saldo Awal</span></div>
                             <div class="p-alert p-alert-success" style="padding:8px 10px;margin-bottom:0;">
                                 <span style="font-size:13px;">✅</span>
-                                <span style="font-size:11px;"><strong>Wajib diisi</strong> saat pertama kali menggunakan aplikasi. Mencatat saldo kas awal &amp; posisi persediaan agar laporan keuangan akurat.</span>
+                                <span style="font-size:11px;"><strong>Wajib diisi</strong> saat pertama kali menggunakan aplikasi. Mencatat saldo kas awal &amp; posisi persediaan agar neraca awal seimbang.</span>
                             </div>
+                        </div>
+                        <div class="p-card" style="border-color:#BFDBFE;background:#EFF6FF;">
+                            <div class="p-card-title" style="color:#1D4ED8;">💾 Backup &amp; Restore <span class="p-card-label" style="color:var(--text-muted);">Pengaturan → Backup</span></div>
+                            <p style="font-size:12px;color:#1E40AF;line-height:1.6;margin-bottom:8px;">
+                                Mengamankan data dari kehilangan dengan cadangan database berkala atau manual.
+                            </p>
+                            @foreach([['Buat Backup', 'Klik "Buat Backup" untuk membuat cadangan database baru.'], ['Unduh ZIP', 'Unduh berkas backup (.zip) ke penyimpanan lokal Anda.'], ['Restore', 'Unggah berkas cadangan (.zip) untuk mengembalikan data jika terjadi kendala.']] as [$l, $v])
+                                <div class="p-fact-row"><span style="font-weight:600;font-size:11px;min-width:75px;display:inline-block;color:#1E40AF;">{{ $l }}</span><span style="font-size:11px;color:#1E40AF;">{{ $v }}</span></div>
+                            @endforeach
                         </div>
                     </div>
                 </div>
@@ -1232,7 +1281,7 @@
                             [
                                 'problem' => 'Produk tidak muncul di halaman Kasir',
                                 'cause'   => 'Produk tidak aktif atau stok habis',
-                                'steps'   => ['Buka Master Data → Produk', 'Pastikan Status Aktif sudah dicentang', 'Periksa kolom Stok — jika 0, lakukan Stok Masuk terlebih dahulu'],
+                                'steps'   => ['Buka Data Produk → Produk', 'Pastikan Status Aktif sudah dicentang', 'Periksa kolom Stok — jika 0, lakukan Stok Masuk terlebih dahulu'],
                             ],
                             [
                                 'problem' => 'Kode diskon tidak berlaku / ditolak',
@@ -1242,17 +1291,17 @@
                             [
                                 'problem' => 'Stok tidak berkurang setelah transaksi',
                                 'cause'   => 'Transaksi belum benar-benar tersimpan atau dibatalkan',
-                                'steps'   => ['Buka menu Transaksi, cari berdasarkan nomor nota atau tanggal', 'Jika tidak ditemukan, transaksi belum tersimpan — ulangi proses', 'Jika ditemukan dengan status Batal, stok memang tidak berkurang'],
+                                'steps'   => ['Buka menu Pelaporan → Laporan Penjualan Harian, cari berdasarkan nomor nota atau tanggal', 'Jika tidak ditemukan, transaksi belum tersimpan — ulangi proses kasir', 'Jika ditemukan dengan status Batal, stok memang tidak berkurang'],
                             ],
                             [
                                 'problem' => 'Struk tidak mencetak',
-                                'cause'   => 'Masalah konfigurasi atau koneksi printer',
-                                'steps'   => ['Buka Pengaturan → Printer, periksa nama printer', 'Printer Lokal: pastikan menyala dan terhubung ke komputer', 'Printer Bluetooth: pastikan sudah dipasangkan di sistem operasi', 'Thermal Agent: buka Print Agent Settings dan periksa status koneksi'],
+                                'cause'   => 'Masalah konfigurasi atau koneksi printer thermal lokal / agent',
+                                'steps'   => ['Buka Pengaturan → Terminal Print, periksa detail terminal, URL, API Key, dan nama printer default', 'Buka Pengaturan → Print Agent, pilih terminal yang sesuai, klik Simpan Konfigurasi', 'Lakukan Test Koneksi di halaman Print Agent. Pastikan statusnya online dan service Print Agent di komputer berjalan'],
                             ],
                             [
                                 'problem' => 'Saldo kasbon pelanggan tidak berubah setelah pelunasan',
                                 'cause'   => 'Pembayaran belum disimpan atau tersimpan dengan nilai 0',
-                                'steps'   => ['Buka Keuangan → Pembayaran Kasbon', 'Periksa apakah pembayaran sudah tercatat dengan jumlah benar', 'Jika belum, tambahkan pembayaran baru — saldo diperbarui otomatis'],
+                                'steps'   => ['Buka Keuangan → Pembayaran Kasbon atau halaman detail transaksi terkait', 'Periksa apakah pembayaran sudah tercatat dengan jumlah benar', 'Jika belum, tambahkan pembayaran baru — saldo diperbarui otomatis'],
                             ],
                             [
                                 'problem' => 'Data di Laporan / Dasbor tidak sesuai',
@@ -1267,7 +1316,7 @@
                             [
                                 'problem' => 'Harga produk berubah tidak terduga',
                                 'cause'   => 'Ada pengguna yang memperbarui harga jual produk',
-                                'steps'   => ['Buka Produk → Riwayat Harga', 'Pilih produk untuk melihat siapa dan kapan harga berubah', 'Jika tidak disengaja, update kembali ke harga yang benar'],
+                                'steps'   => ['Buka Data Produk → Log Perubahan Harga', 'Pilih produk untuk melihat siapa dan kapan harga berubah', 'Jika tidak disengaja, update kembali ke harga yang benar di menu Produk'],
                             ],
                         ];
                     @endphp
@@ -1315,19 +1364,19 @@
                                     'time'  => '☀ Pagi — Persiapan',
                                     'bg'    => '#FFFBEB', 'border' => '#FDE68A',
                                     'title_col' => '#D97706', 'text_col' => '#92400E',
-                                    'items' => ['Periksa dasbor: ada stok yang perlu diisi ulang?', 'Pastikan shift kerja hari ini sudah aktif', 'Test cetak struk uji untuk memastikan printer normal'],
+                                    'items' => ['Periksa dasbor: ada stok yang perlu diisi ulang?', 'Pastikan shift kerja hari ini sudah aktif', 'Test cetak struk uji di halaman Print Agent untuk memastikan printer normal'],
                                 ],
                                 [
                                     'time'  => '⚡ Siang — Operasional',
                                     'bg'    => '#EFF6FF', 'border' => '#BFDBFE',
                                     'title_col' => '#1D4ED8', 'text_col' => '#1E40AF',
-                                    'items' => ['Proses transaksi penjualan di halaman Kasir', 'Catat Stok Masuk jika ada pengiriman dari supplier', 'Catat kasbon baru atau terima pelunasan kasbon'],
+                                    'items' => ['Proses transaksi penjualan di halaman Kasir (POS)', 'Catat Stok Masuk jika ada pengiriman dari supplier', 'Catat kasbon baru atau terima pelunasan kasbon pelanggan'],
                                 ],
                                 [
                                     'time'  => '🌙 Malam — Penutupan',
                                     'bg'    => '#F5F3FF', 'border' => '#DDD6FE',
                                     'title_col' => '#6D28D9', 'text_col' => '#5B21B6',
-                                    'items' => ['Tinjau ringkasan transaksi hari ini di Dasbor', 'Catat pengeluaran operasional (listrik, gaji, dll.)', 'Pastikan tidak ada stok di bawah batas minimum'],
+                                    'items' => ['Tinjau ringkasan transaksi hari ini di Dasbor', 'Catat pengeluaran operasional di menu Keuangan → Pengeluaran', 'Lakukan tutup buku jika sudah berada di akhir periode akuntansi'],
                                 ],
                             ];
                         @endphp
@@ -1345,7 +1394,7 @@
 
             {{-- FOOTER --}}
             <div class="p-footer">
-                Panduan Penggunaan MegaKasir &bull; Versi April 2026 &bull; Hubungi developer untuk bantuan teknis lebih lanjut
+                Panduan Penggunaan MegaKasir &bull; Versi Mei 2026 &bull; Hubungi developer untuk bantuan teknis lebih lanjut
             </div>
 
         </main>

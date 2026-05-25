@@ -54,6 +54,10 @@ class PengaturanTokoResource extends Resource
                     ->visibility('public')
                     ->maxSize(1024) // 1 MB
                     ->acceptedFileTypes(['image/*']),
+                Forms\Components\Toggle::make('gunakan_opsi_pilihan_produk')
+                    ->label('Gunakan opsi pilihan produk')
+                    ->helperText('Aktif: pilih produk memakai select option. Nonaktif: gunakan input barcode only untuk scanner barcode.')
+                    ->default(true),
             ]);
     }
 
@@ -73,6 +77,14 @@ class PengaturanTokoResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('email')
                     ->searchable(),
+                Tables\Columns\IconColumn::make('gunakan_opsi_pilihan_produk')
+                    ->label('Mode Produk')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-list-bullet')
+                    ->falseIcon('heroicon-o-qr-code')
+                    ->tooltip(fn ($record) => $record->gunakan_opsi_pilihan_produk
+                        ? 'Opsi pilihan'
+                        : 'Barcode only'),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

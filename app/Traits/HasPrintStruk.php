@@ -4,6 +4,7 @@ namespace App\Traits;
 
 use App\Models\PengaturanPrinter;
 use App\Models\PengaturanToko;
+use App\Models\PrintTerminal;
 use App\Models\Transaksi;
 use Filament\Notifications\Notification;
 
@@ -31,6 +32,12 @@ trait HasPrintStruk
      */
     public function printStruk(Transaksi $transaksi): void
     {
+        if ($this->hasActivePrintTerminal()) {
+            $this->printViaAgent($transaksi);
+
+            return;
+        }
+
         $pengaturan = PengaturanPrinter::first();
         $tipe = $pengaturan?->tipe_koneksi ?? 'local';
 
@@ -39,6 +46,24 @@ trait HasPrintStruk
             'bluetooth'     => $this->printViaBluetooth($transaksi),
             default         => $this->printViaLocal($transaksi),
         };
+    }
+
+    /**
+     * Mode thermal_agent sekarang mengikuti terminal aktif di browser session.
+     * Jika browser sudah memilih terminal dengan Print Agent, mode ini
+     * diprioritaskan tanpa bergantung pada PengaturanPrinter global.
+     */
+    protected function hasActivePrintTerminal(): bool
+    {
+        $terminalId = session('print_terminal_id');
+
+        if (blank($terminalId)) {
+            return false;
+        }
+
+        $terminal = PrintTerminal::where('terminal_id', $terminalId)->first();
+
+        return filled($terminal?->agent_url) && filled($terminal?->agent_key);
     }
 
     // ─── Thermal Agent ────────────────────────────────────────────────────────

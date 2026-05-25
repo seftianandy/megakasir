@@ -7,6 +7,7 @@ use App\Filament\Resources\PengaturanPrinterResource\Pages;
 use App\Models\PengaturanPrinter;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -17,11 +18,11 @@ class PengaturanPrinterResource extends Resource
 
     protected static ?string $navigationIcon = 'fluentui-print-48-o';
 
-    protected static ?string $navigationLabel = 'Pengaturan Printer';
+    protected static ?string $navigationLabel = 'Pengaturan Printer Global';
 
-    protected static ?string $pluralModelLabel = 'Pengaturan Printer';
+    protected static ?string $pluralModelLabel = 'Pengaturan Printer Global';
 
-    protected static ?string $label = 'Pengaturan Printer';
+    protected static ?string $label = 'Pengaturan Printer Global';
 
     protected static ?string $slug = 'pengaturan-printer';
 
@@ -33,50 +34,62 @@ class PengaturanPrinterResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\TextInput::make('nama_printer')
-                    ->required()
-                    ->maxLength(255),
+                Forms\Components\Section::make('Mode Cetak Global')
+                    ->description('Pengaturan ini hanya menentukan mode cetak utama aplikasi. Untuk Print Agent per komputer kasir, gunakan halaman Print Agent.')
+                    ->schema([
+                        Forms\Components\TextInput::make('nama_printer')
+                            ->label('Nama Pengaturan')
+                            ->required()
+                            ->maxLength(255),
 
-                Forms\Components\Select::make('tipe_koneksi')
-                    ->label('Tipe Koneksi Printer')
-                    ->options([
-                        'local' => '🔌 Local (USB/Kabel)',
-                        'bluetooth' => '📶 Bluetooth',
-                        'thermal_agent' => '🖨️ Thermal Agent (USB via Agent)',  // ← tambah ini
-                    ])
-                    ->default('local')
-                    ->required()
-                    ->live()
-                    ->helperText(fn ($state) => match ($state) {
-                        'bluetooth' => 'Printer terhubung melalui Bluetooth browser (Chrome).',
-                        'thermal_agent' => 'Print Agent berjalan di komputer kasir, menerima perintah print dari aplikasi ini.',
-                        default => 'Printer terhubung langsung ke komputer melalui kabel USB atau jaringan lokal.',
-                    }),
+                        Forms\Components\Select::make('tipe_koneksi')
+                            ->label('Tipe Koneksi Printer')
+                            ->options([
+                                'local' => '🔌 Local (USB/Kabel)',
+                                'bluetooth' => '📶 Bluetooth',
+                                'thermal_agent' => '🖨️ Thermal Agent',
+                            ])
+                            ->default('local')
+                            ->required()
+                            ->live()
+                            ->helperText(fn ($state) => match ($state) {
+                                'bluetooth' => 'Printer terhubung melalui Bluetooth browser (Chrome).',
+                                'thermal_agent' => 'Mode ini hanya menyalakan jalur print via browser. Konfigurasi terminal, URL Print Agent, dan printer default ada di halaman Print Agent.',
+                                default => 'Printer terhubung langsung ke komputer melalui kabel USB atau jaringan lokal.',
+                            }),
+                    ]),
 
-                // OS Connector fields - sembunyikan jika bluetooth atau thermal_agent
-                Forms\Components\TextInput::make('windows_print_connector')
-                    ->maxLength(255)
-                    ->visible(fn (Forms\Get $get) => $get('tipe_koneksi') === 'local'),
+                Forms\Components\Section::make('Connector Lokal')
+                    ->description('Diisi hanya untuk mode local. Field ini akan diabaikan saat mode Bluetooth atau Thermal Agent.')
+                    ->schema([
+                        Forms\Components\TextInput::make('windows_print_connector')
+                            ->label('Windows Connector')
+                            ->maxLength(255)
+                            ->visible(fn (Get $get) => $get('tipe_koneksi') === 'local')
+                            ->dehydrated(fn (Get $get) => $get('tipe_koneksi') === 'local'),
 
-                Forms\Components\TextInput::make('linux_print_connector')
-                    ->maxLength(255)
-                    ->visible(fn (Forms\Get $get) => $get('tipe_koneksi') === 'local'),
+                        Forms\Components\TextInput::make('linux_print_connector')
+                            ->label('Linux Connector')
+                            ->maxLength(255)
+                            ->visible(fn (Get $get) => $get('tipe_koneksi') === 'local')
+                            ->dehydrated(fn (Get $get) => $get('tipe_koneksi') === 'local'),
 
-                Forms\Components\TextInput::make('macos_print_connector')
-                    ->maxLength(255)
-                    ->visible(fn (Forms\Get $get) => $get('tipe_koneksi') === 'local'),
+                        Forms\Components\TextInput::make('macos_print_connector')
+                            ->label('macOS Connector')
+                            ->maxLength(255)
+                            ->visible(fn (Get $get) => $get('tipe_koneksi') === 'local')
+                            ->dehydrated(fn (Get $get) => $get('tipe_koneksi') === 'local'),
+                    ]),
 
-                // Placeholder bluetooth (tidak berubah)
                 Forms\Components\Placeholder::make('bluetooth_info')
                     ->label('Informasi Bluetooth')
                     ->content('Koneksi printer Bluetooth diatur langsung melalui browser Chrome.')
-                    ->visible(fn (Forms\Get $get) => $get('tipe_koneksi') === 'bluetooth'),
+                    ->visible(fn (Get $get) => $get('tipe_koneksi') === 'bluetooth'),
 
-                // ← Tambah placeholder untuk thermal_agent
                 Forms\Components\Placeholder::make('thermal_agent_info')
                     ->label('Informasi Thermal Agent')
-                    ->content('Print Agent harus diinstall dan berjalan di komputer kasir. Akses halaman Pengaturan → Print Agent untuk konfigurasi dan test koneksi.')
-                    ->visible(fn (Forms\Get $get) => $get('tipe_koneksi') === 'thermal_agent'),
+                    ->content('Gunakan halaman Print Agent untuk memilih terminal, URL, API key, dan printer default pada masing-masing komputer kasir.')
+                    ->visible(fn (Get $get) => $get('tipe_koneksi') === 'thermal_agent'),
             ]);
     }
 
@@ -101,12 +114,15 @@ class PengaturanPrinterResource extends Resource
                     }),
                 Tables\Columns\TextColumn::make('windows_print_connector')
                     ->searchable()
+                    ->formatStateUsing(fn ($state, $record) => $record->isThermalAgent() ? '-' : ($state ?: '-'))
                     ->toggleable(isToggledHiddenByDefault: false),
                 Tables\Columns\TextColumn::make('linux_print_connector')
                     ->searchable()
+                    ->formatStateUsing(fn ($state, $record) => $record->isThermalAgent() ? '-' : ($state ?: '-'))
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('macos_print_connector')
                     ->searchable()
+                    ->formatStateUsing(fn ($state, $record) => $record->isThermalAgent() ? '-' : ($state ?: '-'))
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
@@ -230,6 +246,17 @@ class PengaturanPrinterResource extends Resource
         return [
             //
         ];
+    }
+
+    public static function mutateFormDataBeforeCreate(array $data): array
+    {
+        if (($data['tipe_koneksi'] ?? null) !== 'local') {
+            $data['windows_print_connector'] = null;
+            $data['linux_print_connector'] = null;
+            $data['macos_print_connector'] = null;
+        }
+
+        return $data;
     }
 
     public static function getPages(): array

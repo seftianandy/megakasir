@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 class StokMasukStatsWidget extends BaseWidget
 {
+    protected int|string|array $columnSpan = 'full';
+    
     protected function getStats(): array
     {
         // Total Stok Masuk Bulan Ini
