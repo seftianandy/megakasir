@@ -3,8 +3,7 @@
     @push('scripts')
         <script>
             document.addEventListener('DOMContentLoaded', function () {
-                checkAgentStatus();
-                restoreConfigFromStorage();
+                void restoreConfigFromStorage();
             });
 
             async function restoreConfigFromStorage() {
@@ -23,6 +22,8 @@
                     agent_key: storedKey,
                     printer_name: storedPrinter
                 });
+
+                await checkAgentStatus();
             }
 
             async function checkAgentStatus() {
@@ -31,21 +32,47 @@
                 @this.dispatch('print-agent-status', { online: !!online });
             }
 
+            function normalizeEventDetail(detail) {
+                const payload = detail?.[0] || detail || {};
+
+                return {
+                    terminal_id: payload.terminal_id || payload.terminalId || '',
+                    agent_url: (payload.agent_url || payload.agentUrl || '').trim(),
+                    api_key: (payload.api_key || payload.apiKey || '').trim(),
+                    printer_name: payload.printer_name || payload.printerName || '',
+                };
+            }
+
             window.addEventListener('print-test-connection', async function (e) {
-                const detail = e.detail?.[0] || e.detail || {};
-                const { terminal_id, agent_url, api_key, printer_name } = detail;
-                if (agent_url) await window.PrintClient.saveConfig(agent_url, api_key, terminal_id, printer_name || '');
-                const online = await window.PrintClient.isOnline();
-                const authenticated = online ? await window.PrintClient.canAuthenticate() : false;
+                const { terminal_id, agent_url, api_key, printer_name } = normalizeEventDetail(e.detail);
+                const currentConfig = window.PrintClient?.getConfig?.() || {};
+                const targetAgentUrl = agent_url || currentConfig.agentUrl || 'http://localhost:6789';
+                const targetApiKey = api_key || currentConfig.apiKey || '';
+
+                // Simpan config ke localStorage dan server, tapi gunakan credential dari event
+                // langsung untuk test — bukan dari localStorage yang mungkin sudah di-overwrite
+                // oleh response server (agent_key bisa berubah setelah saveTerminalConfig).
+                if (targetAgentUrl) {
+                    try {
+                        await window.PrintClient.saveConfig(targetAgentUrl, targetApiKey, terminal_id, printer_name || '');
+                    } catch (_) {
+                        // Abaikan error simpan config, tetap lanjutkan test koneksi
+                    }
+                }
+
+                const online = await window.PrintClient.isOnlineAt(targetAgentUrl);
+                @this.dispatch('print-agent-status', { online: !!online });
+                const authenticated = online ? await window.PrintClient.canAuthenticateWith(targetAgentUrl, targetApiKey) : false;
 
                 if (online && authenticated) {
                     @this.dispatch('print-success', { message: 'Print Agent online dan siap digunakan!' });
                 } else if (online) {
                     @this.dispatch('print-failed', { message: 'Print Agent online, tetapi API Key tidak valid atau tidak cocok dengan service.' });
                 } else {
-                    @this.dispatch('print-failed', { message: 'Print Agent tidak merespons di ' + (agent_url || 'localhost:6789') });
+                    @this.dispatch('print-failed', { message: 'Print Agent tidak merespons di ' + targetAgentUrl });
                 }
             });
+
         </script>
     @endpush
 

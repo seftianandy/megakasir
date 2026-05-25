@@ -233,8 +233,6 @@ class PrintAgentSettings extends Page implements HasForms
             ->body($message ?: 'Print Agent tidak merespons.')
             ->danger()
             ->send();
-
-        $this->agentStatus = false;
     }
 
     #[On('print-agent-status')]

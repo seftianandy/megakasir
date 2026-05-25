@@ -183,6 +183,36 @@ window.PrintClient = (function () {
         }
     }
 
+    // Cek autentikasi langsung dengan credential yang diberikan (tidak pakai localStorage)
+    async function canAuthenticateWith(agentUrl, apiKey) {
+        try {
+            const url = agentUrl.replace(/\/$/, "") + "/printers";
+            const res = await fetch(url, {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Api-Key": apiKey || "",
+                },
+            });
+            const data = await res.json();
+            return Array.isArray(data.printers);
+        } catch {
+            return false;
+        }
+    }
+
+    // Cek online langsung dengan URL yang diberikan (tidak pakai localStorage)
+    async function isOnlineAt(agentUrl) {
+        try {
+            const res = await fetch(agentUrl.replace(/\/$/, "") + "/health", {
+                method: "GET",
+            });
+            return res.ok;
+        } catch {
+            return false;
+        }
+    }
+
     async function getPrinters() {
         try {
             const data = await request("/printers");
@@ -320,8 +350,10 @@ window.PrintClient = (function () {
         saveTerminalConfig,
         syncTerminalConfig,
         isOnline,
+        isOnlineAt,
         getPrinters,
         canAuthenticate,
+        canAuthenticateWith,
         printReceipt,
         testPrint,
         saveConfig,

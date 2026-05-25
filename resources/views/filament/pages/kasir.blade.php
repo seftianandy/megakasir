@@ -81,7 +81,7 @@
                                 <input
                                     type="text"
                                     id="barcodeProduk"
-                                    wire:model.live.debounce.150ms="barcodeProduk"
+                                    wire:model="barcodeProduk"
                                     wire:keydown.enter.prevent="handleBarcodeProduk"
                                     autocomplete="off"
                                     autocapitalize="off"
