@@ -1,6 +1,6 @@
 <footer class="bg-gray-200 text-center py-4 text-sm text-gray-600">
     <strong>Copyright &copy; {{ now()->year }} Megakasir</strong> - CV IT TECH PRODUCTION. All Rights Reserved.
-    <span class="text-right"><strong>Version App</strong> v{{ app(\App\Services\AppUpdateService::class)->getConfiguredVersion() }} in use.</span>
+    <span class="text-right"><strong>Version App</strong> v{{ app(\App\Services\AppUpdateService::class)->getCurrentVersion() }} in use.</span>
 </footer>
 
 <div id="pwa-install-banner" class="fixed bottom-4 right-4 z-[60] hidden max-w-sm rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl">
@@ -41,15 +41,23 @@
         const installButton = document.getElementById('pwa-install-button');
         const dismissButton = document.getElementById('pwa-dismiss-button');
         let deferredPrompt = null;
+        const bannerDismissedKey = 'megakasir_pwa_banner_dismissed';
 
         const isStandalone = window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true;
         if (isStandalone) {
             return;
         }
 
+        const showBannerIfAllowed = () => {
+            if (localStorage.getItem(bannerDismissedKey) !== '1') {
+                banner?.classList.remove('hidden');
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', showBannerIfAllowed, { once: true });
         window.addEventListener('load', () => {
             navigator.serviceWorker.register('{{ asset('sw.js') }}').catch(() => {});
-            banner?.classList.remove('hidden');
+            showBannerIfAllowed();
         });
 
         window.addEventListener('beforeinstallprompt', (event) => {
@@ -76,6 +84,7 @@
         });
 
         dismissButton?.addEventListener('click', () => {
+            localStorage.setItem(bannerDismissedKey, '1');
             banner?.classList.add('hidden');
         });
     })();

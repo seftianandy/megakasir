@@ -27,30 +27,49 @@ class AppUpdateService
      */
     public function getCurrentVersion(): string
     {
-        return $this->getConfiguredVersion();
+        $gitVersion = $this->getLatestGitTag($this->resolveGit());
+
+        if ($gitVersion) {
+            return $gitVersion;
+        }
+
+        return (string) config('app.version', '1.0.0');
     }
 
     /**
-     * Get version from the application config/.env source of truth.
+     * Get the highest semantic version tag from git.
      */
-    public function getConfiguredVersion(): string
+    protected function getLatestGitTag(string $git): ?string
     {
-        $envPath = base_path('.env');
+        $command = $git . ' tag --sort=-version:refname';
 
-        if (is_readable($envPath)) {
-            $content = file_get_contents($envPath) ?: '';
+        $process = proc_open($command, [
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes, base_path());
 
-            if (preg_match('/^APP_VERSION=(.+)$/m', $content, $matches)) {
-                $version = trim($matches[1]);
-                $version = trim($version, "\"'");
+        if (! is_resource($process)) {
+            return null;
+        }
 
-                if ($version !== '') {
-                    return $version;
+        $tag = null;
+
+        while (! feof($pipes[1])) {
+            $line = trim(fgets($pipes[1]));
+            if ($line !== '') {
+                $version = ltrim($line, 'v');
+                if (preg_match('/^\d+\.\d+\.\d+/', $version)) {
+                    $tag = $version;
+                    break;
                 }
             }
         }
 
-        return (string) config('app.version', '1.0.0');
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($process);
+
+        return $tag;
     }
 
     /**
