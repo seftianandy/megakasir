@@ -48,6 +48,28 @@ window.PrintClient = (function () {
         return "http://localhost:6789";
     }
 
+    function isSecurePage() {
+        return window.location.protocol === "https:";
+    }
+
+    function isLocalAgentUrl(url) {
+        return /^(https?:\/\/)?(localhost|127\.0\.0\.1|::1)(:\d+)?(\/|$)/i.test(url || "");
+    }
+
+    function normalizeAgentUrlForCurrentPage(url) {
+        const normalized = (url || "").trim().replace(/\/$/, "");
+
+        if (!normalized) {
+            return getDefaultAgentUrl();
+        }
+
+        if (isSecurePage() && /^http:\/\//i.test(normalized) && !isLocalAgentUrl(normalized)) {
+            return "http://localhost:6789";
+        }
+
+        return normalized;
+    }
+
     function persistTerminalConfig(data = {}) {
         if (data.terminal_id) {
             localStorage.setItem("print_terminal_id", data.terminal_id);
@@ -133,7 +155,7 @@ window.PrintClient = (function () {
         const storedPrinter = localStorage.getItem("print_printer_name");
 
         return {
-            agentUrl: storedUrl || getDefaultAgentUrl(),
+            agentUrl: normalizeAgentUrlForCurrentPage(storedUrl || getDefaultAgentUrl()),
             apiKey: storedKey || "",
             printerName: storedPrinter || "",
         };

@@ -11,8 +11,9 @@
                     await window.PrintClient.syncTerminalConfig();
                 }
 
+                const currentConfig = window.PrintClient?.getConfig?.() || {};
                 const storedTerminalId = localStorage.getItem('print_terminal_id') || '';
-                const storedUrl = localStorage.getItem('print_agent_url') || 'http://localhost:6789';
+                const storedUrl = currentConfig.agentUrl || localStorage.getItem('print_agent_url') || 'http://localhost:6789';
                 const storedKey = localStorage.getItem('print_agent_key') || '';
                 const storedPrinter = localStorage.getItem('print_printer_name') || '';
 
