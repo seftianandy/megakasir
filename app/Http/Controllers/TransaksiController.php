@@ -35,12 +35,22 @@ class TransaksiController extends Controller
 
             if ($os === 'Darwin') { // macOS
                 $printerName = $pengaturanPrinter->macos_print_connector;
+                $tmpFile = tempnam(sys_get_temp_dir(), 'receipt_');
 
-                // Format struk lengkap dengan struktur baru
-                $struk = $this->generateStrukText($transaksi, $toko);
+                if (! $tmpFile) {
+                    throw new \Exception('Gagal membuat file sementara untuk print.');
+                }
 
-                // Kirim ke CUPS dengan format string penuh
-                exec("echo '$struk' | lp -d $printerName -o raw");
+                $connector = new FilePrintConnector($tmpFile);
+                $printer = new Printer($connector);
+                $this->writeEscPosReceipt($printer, $transaksi, $toko);
+
+                $command = $printerName
+                    ? 'lp -d ' . escapeshellarg($printerName) . ' -o raw ' . escapeshellarg($tmpFile)
+                    : 'lp -o raw ' . escapeshellarg($tmpFile);
+
+                exec($command);
+                @unlink($tmpFile);
 
                 return back()->with('success', 'Struk berhasil dicetak!');
             } elseif ($os === 'Windows') {
@@ -53,147 +63,173 @@ class TransaksiController extends Controller
 
             // 🔹 INISIALISASI PRINTER (untuk Windows & Linux)
             $printer = new Printer($connector);
-
-            // 🔹 Cetak Logo
-            if ($toko->logo && file_exists(public_path('storage/'.$toko->logo))) {
-                $logo = EscposImage::load(public_path('storage/'.$toko->logo), false);
-                $printer->setJustification(Printer::JUSTIFY_CENTER);
-                $printer->graphics($logo);
-            }
-
-            // 🔹 Header Toko
-            $printer->setJustification(Printer::JUSTIFY_CENTER);
-            $printer->setEmphasis(true);
-            $printer->text(strtoupper($toko->nama_toko) . "\n");
-            $printer->setEmphasis(false);
-            $printer->text($toko->alamat . "\n");
-            $printer->text("Telp: " . $toko->telepon . "\n");
-            $printer->text(date('d/m/Y H:i', strtotime($transaksi->tanggal_transaksi)) . "\n");
-            $printer->text(str_repeat("=", 32) . "\n");
-            $printer->feed();
-
-            // 🔹 Info Transaksi
-            $printer->setJustification(Printer::JUSTIFY_LEFT);
-            $printer->text("Kode: " . $transaksi->nota_transaksi . "\n");
-            $printer->text("Kasir: " . $transaksi->user->name . "\n");
-
-            if ($transaksi->pelanggan) {
-                $printer->text("Pelanggan: " . $transaksi->pelanggan->nama_pelanggan . "\n");
-            }
-
-            $printer->text("Status: " . strtoupper($transaksi->status_pembayaran) . "\n");
-            $printer->text(str_repeat("-", 32) . "\n");
-
-            // 🔹 Detail Barang
-            foreach ($transaksi->detailTransaksi as $item) {
-                $printer->text($item->nama_produk . "\n");
-
-                $line = sprintf(
-                    "%-3s x %-8s Rp%-10s\n",
-                    $item->jumlah . ' ' . $item->nama_satuan,
-                    number_format($item->harga_satuan, 0, ',', '.'),
-                    number_format($item->subtotal, 0, ',', '.')
-                );
-                $printer->text($line);
-
-                // Tampilkan diskon per item jika ada
-                if ($item->total_diskon > 0) {
-                    $printer->text(sprintf("  Diskon Item: -Rp%s\n",
-                        number_format($item->total_diskon, 0, ',', '.')
-                    ));
-                }
-            }
-
-            // 🔹 Ringkasan Pembayaran
-            $printer->text(str_repeat("=", 32) . "\n");
-            $printer->text(sprintf("Subtotal  : Rp%s\n",
-                number_format($transaksi->subtotal, 0, ',', '.')
-            ));
-
-            // Total Diskon Produk
-            if ($transaksi->total_diskon_produk > 0) {
-                $printer->text(sprintf("Diskon Produk: -Rp%s\n",
-                    number_format($transaksi->total_diskon_produk, 0, ',', '.')
-                ));
-            }
-
-            // Diskon Kode
-            if ($transaksi->total_diskon_kode > 0) {
-                $kodeDiskonText = "Diskon Kode";
-                if ($transaksi->kodeDiskon) {
-                    $kodeDiskonText .= " (" . $transaksi->kodeDiskon->kode . ")";
-                }
-                $printer->text(sprintf("%s: -Rp%s\n",
-                    $kodeDiskonText,
-                    number_format($transaksi->total_diskon_kode, 0, ',', '.')
-                ));
-            }
-
-            // Total Diskon
-            if ($transaksi->total_diskon > 0) {
-                $printer->text(sprintf("Total Diskon: -Rp%s\n",
-                    number_format($transaksi->total_diskon, 0, ',', '.')
-                ));
-            }
-
-            if ($transaksi->nilai_pajak > 0) {
-                // Total Akhir (setelah diskon)
-                $printer->text(str_repeat("-", 32) . "\n");
-                $printer->text(sprintf("Total Akhir: Rp%s\n",
-                    number_format($transaksi->total_akhir ?? ($transaksi->subtotal - $transaksi->total_diskon), 0, ',', '.')
-                ));
-
-                // PPN
-                $persen = $transaksi->pajakPpn ? $transaksi->pajakPpn->persen : 11;
-                $printer->text(sprintf("PPN %s%%   : +Rp%s\n",
-                    $persen,
-                    number_format($transaksi->nilai_pajak, 0, ',', '.')
-                ));
-            }
-
-            // Grand Total
-            $printer->setEmphasis(true);
-            $printer->text(sprintf("GRAND TOTAL: Rp%s\n",
-                number_format($transaksi->grand_total, 0, ',', '.')
-            ));
-            $printer->setEmphasis(false);
-
-            $printer->text(str_repeat("-", 32) . "\n");
-
-            // Uang yang dibayar
-            $printer->text(sprintf("Uang Bayar : Rp%s\n",
-                number_format($transaksi->total_bayar, 0, ',', '.')
-            ));
-
-            // Kembalian atau Sisa Pembayaran
-            if ($transaksi->status_pembayaran === 'lunas') {
-                $printer->text(sprintf("Kembalian  : Rp%s\n",
-                    number_format($transaksi->kembalian, 0, ',', '.')
-                ));
-            } else {
-                $printer->text(sprintf("Sisa Bayar : Rp%s\n",
-                    number_format($transaksi->sisa_pembayaran, 0, ',', '.')
-                ));
-            }
-
-            $printer->text("Metode     : " . ($transaksi->metodePembayaran->nama_metode ?? '-') . "\n");
-
-            // 🔹 Footer
-            $printer->feed();
-            $printer->setJustification(Printer::JUSTIFY_CENTER);
-            $printer->text(str_repeat("=", 32) . "\n");
-            $printer->text("~ Terima Kasih ~\n");
-            $printer->text("Barang yang sudah dibeli\n");
-            $printer->text("tidak dapat dikembalikan.\n");
-
-            $printer->feed(3);
-            $printer->cut();
-            $printer->close();
+            $this->writeEscPosReceipt($printer, $transaksi, $toko);
 
             return back()->with('success', 'Struk berhasil dicetak!');
 
         } catch (\Exception $e) {
             return back()->with('error', 'Gagal mencetak struk: ' . $e->getMessage());
+        }
+    }
+
+    protected function writeEscPosReceipt(Printer $printer, Transaksi $transaksi, ?PengaturanToko $toko): void
+    {
+        // Cetak logo jika tersedia
+        $this->printStoreLogo($printer, $toko);
+
+        // Header toko
+        $printer->setJustification(Printer::JUSTIFY_CENTER);
+        $printer->setEmphasis(true);
+        $printer->text(strtoupper($toko?->nama_toko ?? config('app.name')) . "\n");
+        $printer->setEmphasis(false);
+        if ($toko?->alamat) {
+            $printer->text($toko->alamat . "\n");
+        }
+        if ($toko?->telepon) {
+            $printer->text("Telp: " . $toko->telepon . "\n");
+        }
+        $printer->text(date('d/m/Y H:i', strtotime($transaksi->tanggal_transaksi)) . "\n");
+        $printer->text(str_repeat("=", 32) . "\n");
+        $printer->feed();
+
+        // Info transaksi
+        $printer->setJustification(Printer::JUSTIFY_LEFT);
+        $printer->text("Kode: " . $transaksi->nota_transaksi . "\n");
+        $printer->text("Kasir: " . $transaksi->user->name . "\n");
+
+        if ($transaksi->pelanggan) {
+            $printer->text("Pelanggan: " . $transaksi->pelanggan->nama_pelanggan . "\n");
+        }
+
+        $printer->text("Status: " . strtoupper($transaksi->status_pembayaran) . "\n");
+        $printer->text(str_repeat("-", 32) . "\n");
+
+        // Detail barang
+        foreach ($transaksi->detailTransaksi as $item) {
+            $printer->text($item->nama_produk . "\n");
+
+            $line = sprintf(
+                "%-3s x %-8s Rp%-10s\n",
+                $item->jumlah . ' ' . $item->nama_satuan,
+                number_format($item->harga_satuan, 0, ',', '.'),
+                number_format($item->subtotal, 0, ',', '.')
+            );
+            $printer->text($line);
+
+            if ($item->total_diskon > 0) {
+                $printer->text(sprintf(
+                    "  Diskon Item: -Rp%s\n",
+                    number_format($item->total_diskon, 0, ',', '.')
+                ));
+            }
+        }
+
+        // Ringkasan pembayaran
+        $printer->text(str_repeat("=", 32) . "\n");
+        $printer->text(sprintf(
+            "Subtotal  : Rp%s\n",
+            number_format($transaksi->subtotal, 0, ',', '.')
+        ));
+
+        if ($transaksi->total_diskon_produk > 0) {
+            $printer->text(sprintf(
+                "Diskon Produk: -Rp%s\n",
+                number_format($transaksi->total_diskon_produk, 0, ',', '.')
+            ));
+        }
+
+        if ($transaksi->total_diskon_kode > 0) {
+            $kodeDiskonText = "Diskon Kode";
+            if ($transaksi->kodeDiskon) {
+                $kodeDiskonText .= " (" . $transaksi->kodeDiskon->kode . ")";
+            }
+            $printer->text(sprintf(
+                "%s: -Rp%s\n",
+                $kodeDiskonText,
+                number_format($transaksi->total_diskon_kode, 0, ',', '.')
+            ));
+        }
+
+        if ($transaksi->total_diskon > 0) {
+            $printer->text(sprintf(
+                "Total Diskon: -Rp%s\n",
+                number_format($transaksi->total_diskon, 0, ',', '.')
+            ));
+        }
+
+        if ($transaksi->nilai_pajak > 0) {
+            $printer->text(str_repeat("-", 32) . "\n");
+            $printer->text(sprintf(
+                "Total Akhir: Rp%s\n",
+                number_format($transaksi->total_akhir ?? ($transaksi->subtotal - $transaksi->total_diskon), 0, ',', '.')
+            ));
+
+            $persen = $transaksi->pajakPpn ? $transaksi->pajakPpn->persen : 11;
+            $printer->text(sprintf(
+                "PPN %s%%   : +Rp%s\n",
+                $persen,
+                number_format($transaksi->nilai_pajak, 0, ',', '.')
+            ));
+        }
+
+        $printer->setEmphasis(true);
+        $printer->text(sprintf(
+            "GRAND TOTAL: Rp%s\n",
+            number_format($transaksi->grand_total, 0, ',', '.')
+        ));
+        $printer->setEmphasis(false);
+
+        $printer->text(str_repeat("-", 32) . "\n");
+        $printer->text(sprintf(
+            "Uang Bayar : Rp%s\n",
+            number_format($transaksi->total_bayar, 0, ',', '.')
+        ));
+
+        if ($transaksi->status_pembayaran === 'lunas') {
+            $printer->text(sprintf(
+                "Kembalian  : Rp%s\n",
+                number_format($transaksi->kembalian, 0, ',', '.')
+            ));
+        } else {
+            $printer->text(sprintf(
+                "Sisa Bayar : Rp%s\n",
+                number_format($transaksi->sisa_pembayaran, 0, ',', '.')
+            ));
+        }
+
+        $printer->text("Metode     : " . ($transaksi->metodePembayaran->nama_metode ?? '-') . "\n");
+
+        $printer->feed();
+        $printer->setJustification(Printer::JUSTIFY_CENTER);
+        $printer->text(str_repeat("=", 32) . "\n");
+        $printer->text("~ Terima Kasih ~\n");
+        $printer->text("Barang yang sudah dibeli\n");
+        $printer->text("tidak dapat dikembalikan.\n");
+
+        $printer->feed(3);
+        $printer->cut();
+        $printer->close();
+    }
+
+    protected function printStoreLogo(Printer $printer, ?PengaturanToko $toko): void
+    {
+        if (! $toko || blank($toko->logo)) {
+            return;
+        }
+
+        try {
+            $logoPath = $toko->resolvePrintReadyLogoPath();
+
+            if (! $logoPath) {
+                return;
+            }
+
+            $logo = EscposImage::load($logoPath, false);
+            $printer->setJustification(Printer::JUSTIFY_CENTER);
+            $printer->graphics($logo);
+            $printer->feed(1);
+        } catch (\Throwable $e) {
+            return;
         }
     }
 

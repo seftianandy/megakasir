@@ -47,11 +47,9 @@ class PrintServiceHybrid
     /**
      * Trigger test print
      */
-    public function dispatchTestPrint($livewire, ?string $printerName = null): void
+    public function dispatchTestPrint($livewire, array $payload = []): void
     {
-        $livewire->dispatch('print-test', [
-            'printer_name' => $printerName,
-        ]);
+        $livewire->dispatch('print-test', $payload);
     }
 
     /**

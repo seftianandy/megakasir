@@ -53,7 +53,8 @@ class PengaturanTokoResource extends Resource
                     ->directory('logos')
                     ->visibility('public')
                     ->maxSize(1024) // 1 MB
-                    ->acceptedFileTypes(['image/*']),
+                    ->acceptedFileTypes(['image/*'])
+                    ->helperText('Logo asli disimpan apa adanya untuk tampilan UI. Sistem akan otomatis membuat versi siap-cetak yang sudah diresize dan dibinary-kan untuk struk.'),
                 Forms\Components\Toggle::make('gunakan_opsi_pilihan_produk')
                     ->label('Gunakan opsi pilihan produk')
                     ->helperText('Aktif: pilih produk memakai select option. Nonaktif: gunakan input barcode only untuk scanner barcode.')

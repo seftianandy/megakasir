@@ -7,6 +7,7 @@ use App\Models\PengaturanToko;
 use App\Models\PrintTerminal;
 use App\Models\Transaksi;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Trait HasPrintStruk
@@ -85,6 +86,7 @@ trait HasPrintStruk
 
         $receipt = [
             'paper_width' => 32, // 32 = 58mm | 48 = 80mm
+            'logo_png_base64' => $this->buildLogoPngBase64($toko),
 
             'header' => [
                 'store_name' => $toko?->nama_toko ?? config('app.name'),
@@ -172,5 +174,24 @@ trait HasPrintStruk
             ->danger()
             ->persistent()
             ->send();
+    }
+
+    protected function buildLogoPngBase64(?PengaturanToko $toko): ?string
+    {
+        if (! $toko || blank($toko->logo)) {
+            return null;
+        }
+
+        try {
+            $logoPath = Storage::disk('public')->path($toko->logo);
+
+            if (! file_exists($logoPath)) {
+                return null;
+            }
+
+            return base64_encode(file_get_contents($logoPath));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

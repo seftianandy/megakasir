@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Clusters\Pengaturan;
 use App\Filament\Resources\PrintTerminalResource;
+use App\Models\PengaturanToko;
 use App\Models\PrintTerminal;
 use App\Services\PrintServiceHybrid;
 use Filament\Pages\Page;
@@ -37,6 +38,7 @@ class PrintAgentSettings extends Page implements HasForms
 
     public ?array $data = [];
     public bool $agentStatus = false;
+    public ?string $storeLogoPngBase64 = null;
 
     public function mount(): void
     {
@@ -47,6 +49,8 @@ class PrintAgentSettings extends Page implements HasForms
             'agent_key' => '',
             'printer_name' => null,
         ]);
+
+        $this->storeLogoPngBase64 = $this->buildLogoPngBase64(PengaturanToko::first());
     }
 
     // Terima config dari localStorage browser via JS setelah page load
@@ -191,6 +195,7 @@ class PrintAgentSettings extends Page implements HasForms
     {
         $data = $this->form->getState();
         $printerName = filled($data['printer_name'] ?? null) ? trim((string) $data['printer_name']) : null;
+        $this->storeLogoPngBase64 = $this->buildLogoPngBase64(PengaturanToko::first());
 
         $this->dispatch('print-save-config', [
             'terminal_id' => $data['terminal_id'],
@@ -199,7 +204,29 @@ class PrintAgentSettings extends Page implements HasForms
             'printer_name' => $printerName,
         ]);
 
-        (new PrintServiceHybrid)->dispatchTestPrint($this);
+        (new PrintServiceHybrid)->dispatchTestPrint($this, [
+            'printer_name' => $printerName,
+            'logo_png_base64' => $this->storeLogoPngBase64,
+        ]);
+    }
+
+    protected function buildLogoPngBase64(?PengaturanToko $toko): ?string
+    {
+        if (! $toko || blank($toko->logo)) {
+            return null;
+        }
+
+        try {
+            $logoPath = $toko->resolvePrintReadyLogoPath();
+
+            if (! $logoPath) {
+                return null;
+            }
+
+            return base64_encode(file_get_contents($logoPath));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     // Terima event sukses dari JS

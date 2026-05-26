@@ -236,8 +236,11 @@ window.PrintClient = (function () {
         }
     }
 
-    async function testPrint(printerName = null) {
-        const payload = printerName ? { printer_name: printerName } : {};
+    async function testPrint(printerName = null, receiptExtras = {}) {
+        const payload = {
+            ...(printerName ? { printer_name: printerName } : {}),
+            ...(receiptExtras && typeof receiptExtras === "object" ? receiptExtras : {}),
+        };
         try {
             return await request("/print/test", "POST", payload);
         } catch (err) {
@@ -309,7 +312,9 @@ window.PrintClient = (function () {
 
         window.Livewire.on("print-test", async function (data) {
             const d = Array.isArray(data) ? data[0] : data;
-            const result = await testPrint(d?.printer_name);
+            const result = await testPrint(d?.printer_name, {
+                logo_png_base64: d?.logo_png_base64 || null,
+            });
 
             window.Livewire.dispatch(
                 result.success ? "print-success" : "print-failed",
