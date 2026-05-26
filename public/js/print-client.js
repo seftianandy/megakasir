@@ -48,6 +48,11 @@ window.PrintClient = (function () {
         return "http://localhost:6789";
     }
 
+    function getDefaultAgentKey() {
+        const metaKey = document.querySelector('meta[name="print-agent-key"]')?.content?.trim();
+        return metaKey || "";
+    }
+
     function isSecurePage() {
         return window.location.protocol === "https:";
     }
@@ -156,7 +161,7 @@ window.PrintClient = (function () {
 
         return {
             agentUrl: normalizeAgentUrlForCurrentPage(storedUrl || getDefaultAgentUrl()),
-            apiKey: storedKey || "",
+            apiKey: storedKey || getDefaultAgentKey(),
             printerName: storedPrinter || "",
         };
     }
@@ -299,6 +304,16 @@ window.PrintClient = (function () {
         }
     }
 
+    async function refreshTerminalConfigBeforePrint() {
+        const terminalId = localStorage.getItem("print_terminal_id");
+
+        if (!terminalId) {
+            return null;
+        }
+
+        return await syncTerminalConfig();
+    }
+
     // ─── Livewire Event Listener ───────────────────────────────────────────────
     // Gunakan flag global agar tidak ter-reset saat Livewire navigate SPA
     // me-execute ulang script ini di setiap navigasi halaman.
@@ -314,6 +329,8 @@ window.PrintClient = (function () {
             _printing = true;
 
             try {
+                await refreshTerminalConfigBeforePrint();
+
                 const { receipt, printer_name } = Array.isArray(data)
                     ? data[0]
                     : data;
@@ -337,6 +354,9 @@ window.PrintClient = (function () {
 
         window.Livewire.on("print-test", async function (data) {
             const d = Array.isArray(data) ? data[0] : data;
+
+            await refreshTerminalConfigBeforePrint();
+
             const result = await testPrint(d?.printer_name, {
                 logo_png_base64: d?.logo_png_base64 || null,
             });

@@ -136,7 +136,29 @@ trait HasPrintStruk
             ],
         ];
 
-        $this->dispatch('print-receipt', receipt: $receipt);
+        // Ambil printer_name dari database (PrintTerminal) berdasarkan session terminal aktif.
+        // Ini memastikan printer_name selalu up-to-date dari DB, bukan dari localStorage
+        // browser yang bisa saja stale (nilai lama) jika pernah diubah tanpa refresh halaman.
+        $printerName = $this->getTerminalPrinterName();
+
+        $this->dispatch('print-receipt', receipt: $receipt, printer_name: $printerName);
+    }
+
+    /**
+     * Ambil printer_name dari PrintTerminal aktif di session.
+     * Mengembalikan null jika belum ada terminal aktif atau printer belum dikonfigurasi.
+     */
+    protected function getTerminalPrinterName(): ?string
+    {
+        $terminalId = session('print_terminal_id');
+
+        if (blank($terminalId)) {
+            return null;
+        }
+
+        $terminal = PrintTerminal::where('terminal_id', $terminalId)->first();
+
+        return filled($terminal?->printer_name) ? $terminal->printer_name : null;
     }
 
     /**
