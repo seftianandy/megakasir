@@ -27,14 +27,30 @@ class AppUpdateService
      */
     public function getCurrentVersion(): string
     {
-        // Prioritas 1: Baca dari git tag (tidak perlu restart container)
-        $gitVersion = $this->getVersionFromGitTag($this->resolveGit());
-        if ($gitVersion) {
-            return $gitVersion;
+        return $this->getConfiguredVersion();
+    }
+
+    /**
+     * Get version from the application config/.env source of truth.
+     */
+    public function getConfiguredVersion(): string
+    {
+        $envPath = base_path('.env');
+
+        if (is_readable($envPath)) {
+            $content = file_get_contents($envPath) ?: '';
+
+            if (preg_match('/^APP_VERSION=(.+)$/m', $content, $matches)) {
+                $version = trim($matches[1]);
+                $version = trim($version, "\"'");
+
+                if ($version !== '') {
+                    return $version;
+                }
+            }
         }
 
-        // Prioritas 2: Fallback ke .env / config
-        return config('app.version', '1.0.0');
+        return (string) config('app.version', '1.0.0');
     }
 
     /**
@@ -293,12 +309,11 @@ class AppUpdateService
         }
 
         if ($success) {
-            // Update APP_VERSION di .env sesuai git tag terbaru
-            // $newVersion = $this->getVersionFromGitTag($git);
-            // if ($newVersion) {
-            //     $this->updateEnvVersion($newVersion);
-            //     yield "📝 APP_VERSION updated to {$newVersion}\n";
-            // }
+            $newVersion = $this->getVersionFromGitTag($git);
+            if ($newVersion) {
+                $this->updateEnvVersion($newVersion);
+                yield "📝 APP_VERSION updated to {$newVersion}\n";
+            }
             Cache::forget('app_latest_version');
 
             yield "✅ Versi terbaru aktif dari git tag\n";

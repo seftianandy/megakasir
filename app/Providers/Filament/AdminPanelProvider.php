@@ -53,6 +53,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
+            ->renderHook('panels::head.end', fn () => view('filament.components.pwa-head'))
             ->renderHook('panels::body.end', fn () => view('filament.components.admin-footer'))
             ->renderHook('panels::body.end', function (): string {
                 if (! file_exists(storage_path('app/private/active_restore.json'))) {
