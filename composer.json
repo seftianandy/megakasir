@@ -13,6 +13,7 @@
         "blade-ui-kit/blade-icons": "^1.8",
         "codeat3/blade-carbon-icons": "^2.35",
         "codeat3/blade-fluentui-system-icons": "^1.34",
+        "danihidayatx/image-optimizer": "^2.2",
         "filament/filament": "^3.3",
         "flowframe/laravel-trend": "^0.4.0",
         "laravel/framework": "^12.0",

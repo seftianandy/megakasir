@@ -13,6 +13,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Filament\Forms\Components\FileUpload;
 
 class PengaturanTokoResource extends Resource
 {
@@ -47,13 +48,14 @@ class PengaturanTokoResource extends Resource
                 Forms\Components\TextInput::make('email')
                     ->email()
                     ->maxLength(255),
-                Forms\Components\FileUpload::make('logo')
+                FileUpload::make('logo')
                     ->image()
                     ->disk('public')
                     ->directory('logos')
                     ->visibility('public')
                     ->maxSize(1024) // 1 MB
                     ->acceptedFileTypes(['image/*'])
+                    ->optimize('png')
                     ->helperText('Logo asli disimpan apa adanya untuk tampilan UI. Sistem akan otomatis membuat versi siap-cetak yang sudah diresize dan dibinary-kan untuk struk.'),
                 Forms\Components\Toggle::make('gunakan_opsi_pilihan_produk')
                     ->label('Gunakan opsi pilihan produk')

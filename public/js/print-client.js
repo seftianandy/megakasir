@@ -39,6 +39,15 @@ window.PrintClient = (function () {
         return terminalId;
     }
 
+    function getDefaultAgentUrl() {
+        const metaUrl = document.querySelector('meta[name="print-agent-url"]')?.content?.trim();
+        if (metaUrl) {
+            return metaUrl.replace(/\/$/, "");
+        }
+
+        return "http://localhost:6789";
+    }
+
     function persistTerminalConfig(data = {}) {
         if (data.terminal_id) {
             localStorage.setItem("print_terminal_id", data.terminal_id);
@@ -123,14 +132,8 @@ window.PrintClient = (function () {
         const storedKey = localStorage.getItem("print_agent_key");
         const storedPrinter = localStorage.getItem("print_printer_name");
 
-        const pageHost = window.location.hostname;
-        const pageFallback =
-            pageHost && pageHost !== "localhost" && pageHost !== "127.0.0.1"
-                ? `${window.location.protocol}//${pageHost}:6789`
-                : "http://localhost:6789";
-
         return {
-            agentUrl: storedUrl || pageFallback,
+            agentUrl: storedUrl || getDefaultAgentUrl(),
             apiKey: storedKey || "",
             printerName: storedPrinter || "",
         };
