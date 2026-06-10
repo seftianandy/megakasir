@@ -1299,6 +1299,16 @@
                                 'steps'   => ['Buka Pengaturan → Terminal Print, periksa detail terminal, URL, API Key, dan nama printer default', 'Buka Pengaturan → Print Agent, pilih terminal yang sesuai, klik Simpan Konfigurasi', 'Lakukan Test Koneksi di halaman Print Agent. Pastikan statusnya online dan service Print Agent di komputer berjalan'],
                             ],
                             [
+                                'problem' => 'Error CORS Policy / Print Agent tidak merespons (Offline) saat berjalan di VPS',
+                                'cause'   => 'Situs kasir menggunakan HTTP biasa (insecure) sedangkan Print Agent berjalan secara lokal (localhost/loopback). Browser memblokir koneksi ini secara otomatis demi keamanan (Private Network Access).',
+                                'steps' => [
+                                    'Solusi Tercepat (Bypass Browser): Pada browser komputer kasir, buka tab baru dan masuk ke alamat: chrome://flags/#block-insecure-private-network-requests (atau edge://flags/... jika menggunakan Microsoft Edge).',
+                                    'Cari flag "Block insecure private network requests" (atau Respect the result of Private Network Access preflights), lalu ubah statusnya menjadi "Disabled".',
+                                    'Klik tombol "Relaunch" di bagian bawah browser untuk merestart browser kasir, kemudian coba lakukan test koneksi kembali.',
+                                    'Solusi Rekomendasi (Keamanan): Pasang sertifikat SSL (HTTPS) pada server VPS Anda, lalu download & install ulang Print Agent v2.1+ terbaru dari panel pengaturan (karena Print Agent terbaru sudah dilengkapi dengan handler PNA CORS).'
+                                ],
+                            ],
+                            [
                                 'problem' => 'Saldo kasbon pelanggan tidak berubah setelah pelunasan',
                                 'cause'   => 'Pembayaran belum disimpan atau tersimpan dengan nilai 0',
                                 'steps'   => ['Buka Keuangan → Pembayaran Kasbon atau halaman detail transaksi terkait', 'Periksa apakah pembayaran sudah tercatat dengan jumlah benar', 'Jika belum, tambahkan pembayaran baru — saldo diperbarui otomatis'],

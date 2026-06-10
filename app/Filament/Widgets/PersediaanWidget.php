@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 class PersediaanWidget extends StatsOverviewWidget
 {
+    protected static bool $isLazy = true;
     protected int|string|array $columnSpan = 'full';
 
     protected function getStats(): array

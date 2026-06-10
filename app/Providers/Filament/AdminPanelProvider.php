@@ -41,7 +41,7 @@ class AdminPanelProvider extends PanelProvider
                 'warning' => Color::Amber,
             ])
             ->topNavigation()
-            ->spa()
+            // ->spa()
             ->spaUrlExceptions(fn (): array => [
                 url('/admin/kasir'),
             ])

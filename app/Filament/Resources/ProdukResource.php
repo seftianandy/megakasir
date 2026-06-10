@@ -175,7 +175,8 @@ class ProdukResource extends Resource
                 'hargaEceran.satuanPaket',
                 'hargaEceran.satuanEceran',
                 'satuanProduk',
-                'kategoriProduk'
+                'kategoriProduk',
+                'supplier'
             ]))
             ->columns([
                 Tables\Columns\IconColumn::make('status_stok')
@@ -225,6 +226,10 @@ class ProdukResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('satuanProduk.nama_satuan')
                     ->label('Satuan')
+                    ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('supplier.name')
+                    ->label('Supplier')
                     ->searchable()
                     ->sortable(),
 
@@ -346,6 +351,12 @@ class ProdukResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('supplier')
+                    ->label('Supplier')
+                    ->relationship('supplier', 'name')
+                    ->searchable()
+                    ->preload()
+                    ->placeholder('Pilih Supplier'),
                 Tables\Filters\TrashedFilter::make(),
                 Tables\Filters\SelectFilter::make('status_stok')
                     ->label('Status Stok')

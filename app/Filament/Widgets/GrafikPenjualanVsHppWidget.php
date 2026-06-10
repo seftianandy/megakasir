@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 class GrafikPenjualanVsHppWidget extends ChartWidget
 {
+    protected static bool $isLazy = true;
     protected static ?string $heading = 'Penjualan vs HPP (FIFO)';
 
     protected function getData(): array

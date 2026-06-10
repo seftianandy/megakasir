@@ -6,7 +6,6 @@ use App\Filament\Clusters\Pengaturan;
 use App\Filament\Resources\PrintTerminalResource;
 use App\Models\PengaturanToko;
 use App\Models\PrintTerminal;
-use App\Services\PrintServiceHybrid;
 use Filament\Pages\Page;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
@@ -158,21 +157,42 @@ class PrintAgentSettings extends Page implements HasForms
     }
 
     /**
-     * Simpan config ke localStorage browser kasir via JS event
+     * Simpan config ke DB via Livewire (tidak pakai out-of-band fetch dari JS),
+     * lalu dispatch event ke JS hanya untuk update localStorage.
+     *
+     * Ini mencegah raw fetch POST dari JS yang dapat merusak session
+     * integrity Filament (AuthenticateSession middleware).
      */
     public function saveConfig(): void
     {
         $data = $this->form->getState();
         $printerName = filled($data['printer_name'] ?? null) ? trim((string) $data['printer_name']) : null;
 
-        // Dispatch ke JS untuk simpan ke localStorage
-        (new PrintServiceHybrid)->dispatchSaveConfig(
-            $this,
-            $data['terminal_id'],
-            $data['agent_url'],
-            $data['agent_key'],
-            $printerName
-        );
+        // Simpan ke DB langsung dari Livewire — tidak lewat HTTP request terpisah
+        $terminal = PrintTerminal::where('terminal_id', $data['terminal_id'])->first();
+        if ($terminal) {
+            $terminal->fill([
+                'agent_url'    => $data['agent_url'],
+                'agent_key'    => $data['agent_key'],
+                'printer_name' => $printerName,
+                'is_active'    => true,
+                'last_seen_at' => now(),
+            ])->save();
+        }
+
+        // Dispatch ke JS hanya untuk update localStorage (tanpa server POST dari JS)
+        $this->dispatch('print-persist-local', [
+            'terminal_id'  => $data['terminal_id'],
+            'agent_url'    => $data['agent_url'],
+            'api_key'      => $data['agent_key'],
+            'printer_name' => $printerName,
+        ]);
+
+        Notification::make()
+            ->title('Konfigurasi Tersimpan')
+            ->body('Pengaturan Print Agent disimpan di browser ini.')
+            ->success()
+            ->send();
     }
 
     /**
@@ -197,15 +217,16 @@ class PrintAgentSettings extends Page implements HasForms
         $printerName = filled($data['printer_name'] ?? null) ? trim((string) $data['printer_name']) : null;
         $this->storeLogoPngBase64 = $this->buildLogoPngBase64(PengaturanToko::first());
 
-        $this->dispatch('print-save-config', [
+        // Sync localStorage terlebih dahulu (tanpa server POST), lalu lakukan test print
+        $this->dispatch('print-persist-local', [
             'terminal_id' => $data['terminal_id'],
-            'agent_url' => $data['agent_url'],
-            'api_key'   => $data['agent_key'],
+            'agent_url'   => $data['agent_url'],
+            'api_key'     => $data['agent_key'],
             'printer_name' => $printerName,
         ]);
 
-        (new PrintServiceHybrid)->dispatchTestPrint($this, [
-            'printer_name' => $printerName,
+        $this->dispatch('print-test', [
+            'printer_name'    => $printerName,
             'logo_png_base64' => $this->storeLogoPngBase64,
         ]);
     }
@@ -229,16 +250,7 @@ class PrintAgentSettings extends Page implements HasForms
         }
     }
 
-    // Terima event sukses dari JS
-    #[On('print-config-saved')]
-    public function onConfigSaved(): void
-    {
-        Notification::make()
-            ->title('Konfigurasi Tersimpan')
-            ->body('Pengaturan Print Agent disimpan di browser ini.')
-            ->success()
-            ->send();
-    }
+    // ─── Event Listeners ──────────────────────────────────────────────────────
 
     #[On('print-success')]
     public function onPrintSuccess(string $message = ''): void

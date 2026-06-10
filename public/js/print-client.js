@@ -20,6 +20,22 @@
 window.PrintClient = (function () {
     const terminalConfigPath = "/admin/print-terminals/current";
 
+    // Controller aktif untuk membatalkan fetch yang sedang berjalan
+    // ketika Livewire SPA navigate dimulai.
+    let _activeController = null;
+
+    function newAbortController(timeoutMs = 3000) {
+        // Batalkan controller sebelumnya jika masih aktif
+        if (_activeController) {
+            _activeController.abort();
+        }
+        const controller = new AbortController();
+        _activeController = controller;
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        controller.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+        return controller;
+    }
+
     function getCsrfToken() {
         return document.querySelector('meta[name="csrf-token"]')?.content || "";
     }
@@ -102,24 +118,31 @@ window.PrintClient = (function () {
             return null;
         }
 
-        const response = await fetch(
-            `${terminalConfigPath}?terminal_id=${encodeURIComponent(terminalId)}`,
-            {
-                method: "GET",
-                headers: {
-                    Accept: "application/json",
+        const controller = newAbortController(3000);
+
+        try {
+            const response = await fetch(
+                `${terminalConfigPath}?terminal_id=${encodeURIComponent(terminalId)}`,
+                {
+                    method: "GET",
+                    headers: {
+                        Accept: "application/json",
+                    },
+                    signal: controller.signal,
                 },
-            },
-        );
+            );
 
-        if (!response.ok) {
-            throw new Error("Gagal memuat konfigurasi terminal.");
+            if (!response.ok) {
+                throw new Error("Gagal memuat konfigurasi terminal.");
+            }
+
+            const payload = await response.json();
+            const data = payload.data || {};
+            persistTerminalConfig(data);
+            return data;
+        } catch (err) {
+            throw err;
         }
-
-        const payload = await response.json();
-        const data = payload.data || {};
-        persistTerminalConfig(data);
-        return data;
     }
 
     async function saveTerminalConfig({ agentUrl, apiKey, terminalId, isActive }) {
@@ -195,8 +218,10 @@ window.PrintClient = (function () {
 
     async function isOnline() {
         try {
+            const controller = newAbortController(3000);
             const res = await fetch(getConfig().agentUrl + "/health", {
                 method: "GET",
+                signal: controller.signal,
             });
             return res.ok;
         } catch {
@@ -216,6 +241,7 @@ window.PrintClient = (function () {
     // Cek autentikasi langsung dengan credential yang diberikan (tidak pakai localStorage)
     async function canAuthenticateWith(agentUrl, apiKey) {
         try {
+            const controller = newAbortController(3000);
             const url = agentUrl.replace(/\/$/, "") + "/printers";
             const res = await fetch(url, {
                 method: "GET",
@@ -223,6 +249,7 @@ window.PrintClient = (function () {
                     "Content-Type": "application/json",
                     "X-Api-Key": apiKey || "",
                 },
+                signal: controller.signal,
             });
             const data = await res.json();
             return Array.isArray(data.printers);
@@ -234,8 +261,10 @@ window.PrintClient = (function () {
     // Cek online langsung dengan URL yang diberikan (tidak pakai localStorage)
     async function isOnlineAt(agentUrl) {
         try {
+            const controller = newAbortController(3000);
             const res = await fetch(agentUrl.replace(/\/$/, "") + "/health", {
                 method: "GET",
+                signal: controller.signal,
             });
             return res.ok;
         } catch {
@@ -381,24 +410,44 @@ window.PrintClient = (function () {
                 });
             }
         });
+
+        // Event baru: hanya update localStorage, tanpa server POST
+        // Digunakan oleh saveConfig() dan testPrint() di PHP agar tidak
+        // menyebabkan session expiry akibat CSRF token rotation dari raw fetch.
+        window.Livewire.on("print-persist-local", function (data) {
+            const d = Array.isArray(data) ? data[0] : data;
+            persistTerminalConfig({
+                terminal_id:  d.terminal_id || "",
+                agent_url:    d.agent_url   || "",
+                agent_key:    d.api_key     || "",
+                printer_name: d.printer_name ?? null,
+            });
+        });
     }
 
     // First load
     if (document.readyState !== "loading") {
         registerListeners();
-        void syncTerminalConfig();
     } else {
         document.addEventListener("DOMContentLoaded", registerListeners);
-        document.addEventListener("DOMContentLoaded", function () {
-            void syncTerminalConfig();
-        });
     }
+
+    // Batalkan semua fetch ke Print Agent yang masih pending
+    // ketika Livewire SPA mulai navigasi ke halaman lain.
+    // Ini mencegah ERR_FAILED karena request lama interferensi dengan prefetch Livewire.
+    document.addEventListener("livewire:navigate", function () {
+        if (_activeController) {
+            _activeController.abort();
+            _activeController = null;
+        }
+    });
 
     return {
         getTerminalId,
         fetchTerminalConfig,
         saveTerminalConfig,
         syncTerminalConfig,
+        persistTerminalConfigLocal: persistTerminalConfig,
         isOnline,
         isOnlineAt,
         getPrinters,

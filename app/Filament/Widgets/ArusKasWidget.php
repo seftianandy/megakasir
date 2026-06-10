@@ -7,10 +7,10 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 use App\Models\Transaksi;
 use App\Models\Pengeluaran;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 
 class ArusKasWidget extends StatsOverviewWidget
 {
+    protected static bool $isLazy = true;
     protected int|string|array $columnSpan = 'full';
 
     protected function getStats(): array
@@ -30,19 +30,13 @@ class ArusKasWidget extends StatsOverviewWidget
         // KAS KELUAR (OPERASIONAL)
         // ========================
 
-        $kasKeluar = 0;
-
-        if (Schema::hasTable('pengeluarans')) {
-            $kasKeluar = Pengeluaran::where(function ($q) use ($mulai, $akhir) {
-                    $q->whereBetween('tanggal', [$mulai, $akhir])
-                      ->orWhereBetween('tanggal_pengeluaran', [$mulai, $akhir]);
-                })
-                ->whereNull('stok_masuk_id') // PENTING: exclude pembelian stok
-                ->get()
-                ->sum(function ($item) {
-                    return $item->jumlah ?? $item->jumlah_pengeluaran ?? 0;
-                });
-        }
+        $kasKeluar = Pengeluaran::where(function ($q) use ($mulai, $akhir) {
+                $q->whereBetween('tanggal', [$mulai, $akhir])
+                  ->orWhereBetween('tanggal_pengeluaran', [$mulai, $akhir]);
+            })
+            ->whereNull('stok_masuk_id') // PENTING: exclude pembelian stok
+            ->selectRaw('COALESCE(SUM(jumlah), 0) + COALESCE(SUM(jumlah_pengeluaran), 0) as total')
+            ->value('total') ?? 0;
 
         $arusKasBersih = $kasMasuk - $kasKeluar;
 

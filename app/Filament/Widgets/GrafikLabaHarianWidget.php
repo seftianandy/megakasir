@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class GrafikLabaHarianWidget extends ChartWidget
 {
+    protected static bool $isLazy = true;
     protected static ?string $heading = 'Laba Kotor Harian';
 
     protected function getData(): array

@@ -6,14 +6,15 @@
                 void restoreConfigFromStorage();
             });
 
-            async function restoreConfigFromStorage() {
-                if (window.PrintClient?.syncTerminalConfig) {
-                    await window.PrintClient.syncTerminalConfig();
-                }
+            // Di SPA mode, DOMContentLoaded hanya fired sekali.
+            // Gunakan livewire:navigated untuk re-init saat kembali ke halaman ini.
+            // Handler ini di-cleanup otomatis oleh Livewire saat blade ini di-unmount.
 
-                const currentConfig = window.PrintClient?.getConfig?.() || {};
+            async function restoreConfigFromStorage() {
+                // Baca langsung dari localStorage — tanpa fetch ke server
+                // agar tidak memicu session mutation di SPA mode.
                 const storedTerminalId = localStorage.getItem('print_terminal_id') || '';
-                const storedUrl = currentConfig.agentUrl || localStorage.getItem('print_agent_url') || 'http://localhost:6789';
+                const storedUrl = localStorage.getItem('print_agent_url') || 'http://localhost:6789';
                 const storedKey = localStorage.getItem('print_agent_key') || '';
                 const storedPrinter = localStorage.getItem('print_printer_name') || '';
 
@@ -24,11 +25,13 @@
                     printer_name: storedPrinter
                 });
 
-                await checkAgentStatus();
+                // Jalankan non-blocking — tidak perlu await agar tidak menahan render
+                void checkAgentStatus();
             }
 
             async function checkAgentStatus() {
                 if (!window.PrintClient) return;
+                // isOnline() sudah memiliki timeout 3 detik — tidak akan hang
                 const online = await window.PrintClient.isOnline();
                 @this.dispatch('print-agent-status', { online: !!online });
             }
@@ -50,15 +53,15 @@
                 const targetAgentUrl = agent_url || currentConfig.agentUrl || 'http://localhost:6789';
                 const targetApiKey = api_key || currentConfig.apiKey || '';
 
-                // Simpan config ke localStorage dan server, tapi gunakan credential dari event
-                // langsung untuk test — bukan dari localStorage yang mungkin sudah di-overwrite
-                // oleh response server (agent_key bisa berubah setelah saveTerminalConfig).
-                if (targetAgentUrl) {
-                    try {
-                        await window.PrintClient.saveConfig(targetAgentUrl, targetApiKey, terminal_id, printer_name || '');
-                    } catch (_) {
-                        // Abaikan error simpan config, tetap lanjutkan test koneksi
-                    }
+                // Simpan hanya ke localStorage (tanpa server POST) untuk menghindari
+                // CSRF token rotation yang merusak session Filament di SPA mode.
+                if (targetAgentUrl && window.PrintClient?.persistTerminalConfigLocal) {
+                    window.PrintClient.persistTerminalConfigLocal({
+                        terminal_id:  terminal_id || '',
+                        agent_url:    targetAgentUrl,
+                        agent_key:    targetApiKey,
+                        printer_name: printer_name || null,
+                    });
                 }
 
                 const online = await window.PrintClient.isOnlineAt(targetAgentUrl);
@@ -102,6 +105,11 @@
             <button onclick="checkAgentStatus()" class="text-xs text-gray-500 hover:text-gray-700 underline shrink-0">↻
                 Refresh</button>
         </div>
+        @if(!$agentStatus)
+            <div class="mt-2 p-3 rounded-xl border border-orange-200 dark:border-orange-800 text-xs animate-pulse" style="background-color:#fffbeb;color:#c2410c;">
+                ⚠️ <strong>Menggunakan VPS (HTTP)?</strong> Jika status tetap OFFLINE padahal Print Agent sudah berjalan, koneksi kemungkinan diblokir oleh kebijakan keamanan browser (CORS / Private Network Access). Silakan baca solusi cepat di bagian bawah pada menu <strong>🔧 Troubleshooting</strong>.
+            </div>
+        @endif
     </div>
 
     {{-- Akses Panel Print Agent --}}
@@ -434,6 +442,24 @@
                     <p class="mt-0.5">Buka tab browser baru, akses <code
                             class="bg-gray-100 dark:bg-gray-800 px-1 rounded">http://localhost:6789/health</code>. Jika
                         tidak bisa dibuka, Print Agent belum berjalan — buka panel dan start service.</p>
+                </div>
+                <div>
+                    <p class="font-semibold text-gray-700 dark:text-gray-300">Error CORS / Blocked by CORS Policy saat menggunakan VPS?</p>
+                    <p class="mt-0.5">
+                        Jika aplikasi kasir Anda berjalan di VPS menggunakan protokol HTTP biasa (misal: <code>http://103.170.97.192:8000</code>), browser modern akan memblokir request ke <code>localhost</code> demi alasan keamanan (Private Network Access).
+                    </p>
+                    <div class="mt-2 p-3 rounded-lg border border-orange-200 dark:border-orange-850 text-xs" style="background-color:#fffbeb;color:#c2410c;">
+                        <p class="font-semibold">Cara Mengatasinya (Solusi Tercepat):</p>
+                        <ol class="list-decimal pl-4 mt-1.5 space-y-1">
+                            <li>Buka tab baru di browser komputer kasir tersebut, akses alamat url: <code class="bg-white dark:bg-gray-800 px-1 rounded font-mono">chrome://flags/#block-insecure-private-network-requests</code> (atau <code>edge://flags/...</code> jika menggunakan Microsoft Edge).</li>
+                            <li>Cari flag <strong>"Block insecure private network requests"</strong> (atau <em>Respect the result of Private Network Access preflights</em>).</li>
+                            <li>Ubah pilihannya dari Default/Enabled menjadi <strong>Disabled</strong>.</li>
+                            <li>Klik tombol <strong>Relaunch</strong> di bagian bawah browser untuk me-restart browser kasir.</li>
+                        </ol>
+                        <p class="mt-2 text-gray-600 dark:text-gray-500">
+                            <em>Catatan:</em> Solusi permanen dan lebih aman adalah menggunakan <strong>HTTPS</strong> pada domain VPS Anda, lalu mengunduh ulang Print Agent dari halaman ini (Print Agent terbaru sudah memiliki handler PNA CORS).
+                        </p>
+                    </div>
                 </div>
                 <div>
                     <p class="font-semibold text-gray-700 dark:text-gray-300">Start / Stop / Restart / Uninstall

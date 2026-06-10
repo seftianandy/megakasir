@@ -23,17 +23,20 @@ class AppUpdateService
     }
 
     /**
-     * Get current app version — baca dari git tag, fallback ke config
+     * Get current app version — baca dari git tag, fallback ke config.
+     * Di-cache 24 jam agar tidak spawn git process setiap request.
      */
     public function getCurrentVersion(): string
     {
-        $gitVersion = $this->getLatestGitTag($this->resolveGit());
+        return Cache::remember('app_current_version', 86400, function () {
+            $gitVersion = $this->getLatestGitTag($this->resolveGit());
 
-        if ($gitVersion) {
-            return $gitVersion;
-        }
+            if ($gitVersion) {
+                return $gitVersion;
+            }
 
-        return (string) config('app.version', '1.0.0');
+            return (string) config('app.version', '1.0.0');
+        });
     }
 
     /**

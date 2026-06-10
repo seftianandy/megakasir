@@ -10,6 +10,7 @@ use Illuminate\Support\Carbon;
 
 class RingkasanBisnisWidget extends StatsOverviewWidget
 {
+    protected static bool $isLazy = true;
     protected function getStats(): array
     {
         $mulai = now()->startOfMonth();
