@@ -59,6 +59,15 @@ class ProdukResource extends Resource
                                 Forms\Components\TextInput::make('nama_produk')
                                     ->required()
                                     ->maxLength(255)
+                                    ->unique(
+                                        table: 'produks',
+                                        column: 'nama_produk',
+                                        ignoreRecord: true,
+                                        modifyRuleUsing: fn($rule) => $rule->whereNull('deleted_at'),
+                                    )
+                                    ->validationMessages([
+                                        'unique' => 'Nama produk sudah terdaftar.',
+                                    ])
                                     ->reactive()
                                     ->debounce(500)
                                     ->afterStateUpdated(function ($state, callable $set) {
@@ -72,7 +81,12 @@ class ProdukResource extends Resource
                                 Forms\Components\TextInput::make('barcode')
                                     ->maxLength(255)
                                     ->dehydrateStateUsing(fn ($state) => filled($state) ? trim((string) $state) : null)
-                                    ->unique(ignoreRecord: true)
+                                    ->unique(
+                                        table: 'produks',
+                                        column: 'barcode',
+                                        ignoreRecord: true,
+                                        modifyRuleUsing: fn($rule) => $rule->whereNull('deleted_at'),
+                                    )
                                     ->validationMessages([
                                         'unique' => 'Barcode sudah terdaftar.',
                                     ])
@@ -719,7 +733,7 @@ class ProdukResource extends Resource
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\BulkAction::make('generate_sku')
                         ->label('Generate SKU')
-                        ->icon('heroicon-o-tag')
+                        ->icon('heroicon-o-clipboard-document-list')
                         ->requiresConfirmation()
                         ->modalHeading('Generate SKU')
                         ->modalDescription('Apakah Anda yakin ingin generate SKU untuk produk yang dipilih? Hanya produk yang belum memiliki SKU yang akan di-generate.')
@@ -790,6 +804,25 @@ class ProdukResource extends Resource
                                 ->body("$count produk berhasil di-generate barcodenya.")
                                 ->success()
                                 ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    Tables\Actions\BulkAction::make('print_label')
+                        ->label('Cetak Label')
+                        ->icon('heroicon-o-printer')
+                        ->requiresConfirmation()
+                        ->modalHeading('Cetak Label Produk')
+                        ->modalDescription('Masukkan jumlah copy label yang ingin dicetak untuk setiap produk.')
+                        ->modalSubmitActionLabel('Ya, Cetak')
+                        ->form([
+                            Forms\Components\TextInput::make('copies')
+                                ->label('Jumlah Copy')
+                                ->numeric()
+                                ->default(1)
+                                ->minValue(1)
+                                ->required(),
+                        ])
+                        ->action(function (Collection $records, array $data) {
+                            return self::printLabels($records, (int) $data['copies']);
                         })
                         ->deselectRecordsAfterCompletion(),
                     Tables\Actions\BulkAction::make('print_barcode')
@@ -864,6 +897,47 @@ class ProdukResource extends Resource
         } while ($exists);
 
         return $barcode;
+    }
+
+    /**
+     * Print label produk untuk etalase
+     */
+    public static function printLabels(Collection $products, int $copies = 1)
+    {
+        if ($products->isEmpty()) {
+            Notification::make()
+                ->title('Tidak Ada Produk')
+                ->body('Tidak ada produk yang bisa dicetak labelnya.')
+                ->warning()
+                ->send();
+            return null;
+        }
+
+        // Load relasi yang dibutuhkan
+        $products->loadMissing([
+            'satuanProduk',
+            'kategoriProduk',
+            'hargaEceran' => fn($q) => $q->where('is_active', true),
+            'diskonKuantitas' => fn($q) => $q->where('is_active', true)->orderBy('minimal_qty'),
+        ]);
+
+        // Gandakan produk sesuai jumlah copy
+        $expandedProducts = collect();
+        foreach ($products as $product) {
+            for ($i = 0; $i < $copies; $i++) {
+                $expandedProducts->push($product);
+            }
+        }
+
+        $pdf = Pdf::loadView('pdf.label-produk', [
+            'products' => $expandedProducts,
+        ]);
+
+        $pdf->setPaper('a4', 'portrait');
+
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf->output();
+        }, 'label-produk-' . now()->format('YmdHis') . '.pdf');
     }
 
     /**

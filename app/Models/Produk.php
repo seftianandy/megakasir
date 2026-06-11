@@ -45,6 +45,38 @@ class Produk extends Model
 
     protected static function booted()
     {
+        // Saat produk di-soft-delete: nullify field unique agar tidak memblokir entri baru
+        static::deleting(function ($produk) {
+            if (!$produk->isForceDeleting()) {
+                $produk->withoutEvents(function () use ($produk) {
+                    $produk->updateQuietly([
+                        'nama_produk' => '__deleted__' . $produk->id . '__' . $produk->nama_produk,
+                        'kode_produk'  => $produk->kode_produk
+                            ? '__deleted__' . $produk->id . '__' . $produk->kode_produk
+                            : null,
+                        'barcode'      => null,
+                    ]);
+                });
+            }
+        });
+
+        // Saat produk di-restore: kembalikan nama dan kode produk semula
+        static::restoring(function ($produk) {
+            $id = $produk->id;
+            $prefix = '__deleted__' . $id . '__';
+
+            $nama = str_starts_with($produk->nama_produk, $prefix)
+                ? substr($produk->nama_produk, strlen($prefix))
+                : $produk->nama_produk;
+
+            $kode = $produk->kode_produk && str_starts_with($produk->kode_produk, $prefix)
+                ? substr($produk->kode_produk, strlen($prefix))
+                : $produk->kode_produk;
+
+            $produk->nama_produk = $nama;
+            $produk->kode_produk = $kode;
+        });
+
         static::updating(function ($produk) {
             // Track perubahan harga beli
             if ($produk->isDirty('harga_beli')) {

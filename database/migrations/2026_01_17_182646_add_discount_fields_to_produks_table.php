@@ -12,6 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('produks', function (Blueprint $table) {
+            // Hapus index sebelum drop kolom (SQLite requires this)
+            $table->dropIndex(['is_discounted']);
+
             // Hapus field lama yang tidak terpakai
             $table->dropColumn(['is_discounted', 'diskon']);
 
