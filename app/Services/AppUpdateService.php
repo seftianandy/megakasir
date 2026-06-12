@@ -293,6 +293,7 @@ class AppUpdateService
             'Updating dependencies' => $composer . ' install --no-dev --optimize-autoloader',
             'Running migrations' => 'php artisan migrate --force',
             'Building assets' => $npm . ' run build',
+            'Generasi permission ulang dari Filament Shield ' => 'php artisan shield:generate --all --panel=admin',
             'Clearing application cache' => 'php artisan optimize:clear',
             'Clearing Filament cache' => 'php artisan filament:optimize-clear',
             'Caching application' => 'php artisan optimize',
