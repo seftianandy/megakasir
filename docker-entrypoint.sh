@@ -79,6 +79,21 @@ fi
 echo "✅ FrankenPHP running (PID: $FRANKENPHP_PID)"
 
 # ──────────────────────────────────────────────
+# 5.5. Jalankan Queue Worker di background
+# ──────────────────────────────────────────────
+echo "⚙️  Starting Laravel Queue Worker..."
+php artisan queue:work \
+    --sleep=3 \
+    --tries=1 \
+    --timeout=3600 \
+    --max-jobs=1000 \
+    --memory=512 \
+    --queue=default \
+    >> /app/storage/logs/queue-worker.log 2>&1 &
+QUEUE_WORKER_PID=$!
+echo "✅ Queue Worker running (PID: $QUEUE_WORKER_PID)"
+
+# ──────────────────────────────────────────────
 # 6. Jalankan instalasi di background
 # ──────────────────────────────────────────────
 (

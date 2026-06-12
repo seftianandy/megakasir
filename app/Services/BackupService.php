@@ -371,16 +371,23 @@ class BackupService
         $tables = $pdo->query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename")
             ->fetchAll(\PDO::FETCH_COLUMN);
 
+        // Write all TRUNCATE statements first to prevent CASCADE from clearing newly inserted rows
+        $sql .= "-- -----------------------------------------------------\n";
+        $sql .= "-- TRUNCATE ALL TABLES FIRST\n";
+        $sql .= "-- -----------------------------------------------------\n";
         foreach ($tables as $table) {
-            $sql .= "-- Table: {$table}\n";
             $sql .= "TRUNCATE TABLE \"public\".\"{$table}\" CASCADE;\n";
+        }
+        $sql .= "\n";
 
+        // Write all INSERT statements
+        foreach ($tables as $table) {
             $rows = $pdo->query("SELECT * FROM \"public\".\"{$table}\"")->fetchAll(\PDO::FETCH_ASSOC);
             if (empty($rows)) {
-                $sql .= "\n";
                 continue;
             }
 
+            $sql .= "-- Table: {$table}\n";
             $columns = array_keys($rows[0]);
             $columnList = implode(', ', array_map(fn ($c) => '"' . $c . '"', $columns));
 
