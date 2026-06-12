@@ -66,8 +66,9 @@ class UpdateAplikasi extends Page
      */
     public function checkForUpdates(): void
     {
-        // Clear cache untuk force check
+        // Clear kedua cache agar force re-check dari GitHub dan git lokal
         Cache::forget('app_latest_version');
+        Cache::forget('app_current_version');
 
         $this->loadVersionInfo();
 

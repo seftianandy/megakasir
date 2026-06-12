@@ -24,11 +24,11 @@ class AppUpdateService
 
     /**
      * Get current app version — baca dari git tag, fallback ke config.
-     * Di-cache 24 jam agar tidak spawn git process setiap request.
+     * Di-cache 1 jam. Akan di-clear saat checkForUpdates atau executeUpdate.
      */
     public function getCurrentVersion(): string
     {
-        return Cache::remember('app_current_version', 86400, function () {
+        return Cache::remember('app_current_version', 3600, function () {
             $gitVersion = $this->getLatestGitTag($this->resolveGit());
 
             if ($gitVersion) {
@@ -337,12 +337,14 @@ class AppUpdateService
                 yield "📝 APP_VERSION updated to {$newVersion}\n";
             }
             Cache::forget('app_latest_version');
+            Cache::forget('app_current_version');
 
             yield "✅ Versi terbaru aktif dari git tag\n";
         }
 
         // Clear cache untuk version check
         Cache::forget('app_latest_version');
+        Cache::forget('app_current_version');
 
         yield "\n🎉 Update completed successfully!\n";
     }
