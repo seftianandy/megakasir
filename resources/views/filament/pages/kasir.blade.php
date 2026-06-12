@@ -217,7 +217,7 @@
                         </div>
                     @else
                         <div class="space-y-3 max-h-96 overflow-y-auto">
-                            @foreach ($cart as $index => $item)
+                            @foreach (array_reverse($cart, true) as $index => $item)
                                 <div
                                     class="border border-gray-200 dark:border-gray-700 rounded-lg p-3 hover:shadow-md transition">
                                     <div class="flex items-center gap-6 py-3">
@@ -345,7 +345,7 @@
                 @endif
 
                 <p class="mt-6 text-xs text-gray-500 dark:text-gray-400">
-                    Masukkan kode diskon manual atau pilih dari daftar diskon yang tersedia.
+                    &#128712; Masukkan kode diskon manual atau pilih dari daftar diskon yang tersedia.
                 </p>
 
                 <x-filament::button class="mt-3" color="primary" size="xs" outlined
@@ -367,6 +367,40 @@
                             </option>
                         @endforeach
                     </select>
+                </div>
+
+                {{-- Tanggal Transaksi --}}
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        Tanggal Transaksi
+                        @if($tanggal_transaksi && $tanggal_transaksi !== now()->toDateString())
+                            <span class="ml-1 text-xs font-semibold px-1.5 py-0.5 bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 rounded">
+                                Backdate
+                            </span>
+                        @endif
+                    </label>
+                    <input
+                        type="date"
+                        wire:model.live="tanggal_transaksi"
+                        max="{{ now()->toDateString() }}"
+                        class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm focus:ring-primary-500 focus:border-primary-500"
+                    >
+                    @if($tanggal_transaksi && $tanggal_transaksi !== now()->toDateString())
+                        <div class="flex items-center justify-between mt-1">
+                            <p class="text-xs text-amber-600 dark:text-amber-400">
+                                ⚠️ Transaksi akan dicatat pada {{ \Carbon\Carbon::parse($tanggal_transaksi)->translatedFormat('d M Y') }}
+                            </p>
+                            <button
+                                type="button"
+                                wire:click="$set('tanggal_transaksi', '{{ now()->toDateString() }}')"
+                                class="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 underline ml-2"
+                            >
+                                Reset ke hari ini
+                            </button>
+                        </div>
+                    @else
+                        <p class="text-xs text-gray-400 mt-1">Default: hari ini. Ubah untuk transaksi backdate.</p>
+                    @endif
                 </div>
 
                 {{-- Checkbox PPN --}}

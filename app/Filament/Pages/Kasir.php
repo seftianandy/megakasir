@@ -119,6 +119,11 @@ class Kasir extends Page
     public $pajakPpn = null; // New: object PajakPpn jika digunakan
 
     // ============================================
+    // PROPERTIES - TANGGAL TRANSAKSI
+    // ============================================
+    public ?string $tanggal_transaksi = null; // diisi di mount()
+
+    // ============================================
     // PROPERTIES - SHIFT & PELANGGAN
     // ============================================
     public $shiftId; // New: shift kerja
@@ -156,6 +161,9 @@ class Kasir extends Page
     public function mount(): void
     {
         // abort_unless(auth()->user()?->hasRole('kasir'), 403);
+        // Set tanggal transaksi default ke hari ini
+        $this->tanggal_transaksi = now()->toDateString();
+
         // Load shift kerja
         if (! $this->shiftId) {
             $this->shiftId = ShiftKerja::orderBy('id')->value('id');
@@ -1090,7 +1098,7 @@ class Kasir extends Page
                 'sisa_pembayaran' => $this->sisa_pembayaran,
 
                 'nota_transaksi' => $kodeTransaksi,
-                'tanggal_transaksi' => now(),
+                'tanggal_transaksi' => \Carbon\Carbon::parse($this->tanggal_transaksi)->setTimeFrom(now()),
                 'status_pembayaran' => $this->statusPembayaran,
                 'keterangan' => 'Transaksi kasir',
                 'status_transaksi' => 'selesai',
