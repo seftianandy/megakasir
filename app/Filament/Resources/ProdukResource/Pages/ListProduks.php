@@ -7,6 +7,7 @@ use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 use App\Models\Produk;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 
 class ListProduks extends ListRecords
 {
@@ -81,7 +82,7 @@ class ListProduks extends ListRecords
                         return;
                     }
 
-                    return self::printLabels($products, (int) $data['copies']);
+                    return ProdukResource::printLabels($products, (int) $data['copies']);
                 }),
             Actions\CreateAction::make(),
         ];
