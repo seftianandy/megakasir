@@ -345,7 +345,7 @@
                 @endif
 
                 <p class="mt-6 text-xs text-gray-500 dark:text-gray-400">
-                    Masukkan kode diskon manual atau pilih dari daftar diskon yang tersedia.
+                    &#128712; Masukkan kode diskon manual atau pilih dari daftar diskon yang tersedia.
                 </p>
 
                 <x-filament::button class="mt-3" color="primary" size="xs" outlined
@@ -371,7 +371,7 @@
 
                 {{-- Tanggal Transaksi --}}
                 <div>
-                    <label class="block text-sm font-medium mb-1">
+                    <label class="block text-sm font-medium mb-2">
                         Tanggal Transaksi
                         @if($tanggal_transaksi && $tanggal_transaksi !== now()->toDateString())
                             <span class="ml-1 text-xs font-semibold px-1.5 py-0.5 bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 rounded">
