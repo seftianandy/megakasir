@@ -15,6 +15,7 @@ class StokMasuk extends Model
     protected $table = 'stok_masuks';
 
     protected $fillable = [
+        'nota_pembelian_id',
         'produk_id',
         'jumlah',
         'sisa_jumlah',
@@ -107,6 +108,11 @@ class StokMasuk extends Model
     public function produk()
     {
         return $this->belongsTo(Produk::class, 'produk_id');
+    }
+
+    public function notaPembelian()
+    {
+        return $this->belongsTo(NotaPembelian::class, 'nota_pembelian_id');
     }
 
     public function satuan()

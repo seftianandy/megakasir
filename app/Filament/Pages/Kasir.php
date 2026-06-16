@@ -1221,6 +1221,13 @@ class Kasir extends Page
                 ]);
             }
 
+            // Tambahkan sisa_pembayaran ke saldo_kasbon pelanggan
+            // (hanya jika ada sisa yang belum dilunasi)
+            if ($this->statusPembayaran !== 'lunas' && $this->sisa_pembayaran > 0 && $this->pelangganId) {
+                \App\Models\Pelanggan::where('id', $this->pelangganId)
+                    ->increment('saldo_kasbon', $this->sisa_pembayaran);
+            }
+
             DB::commit();
 
             Log::info('Transaksi berhasil disimpan dengan jurnal', [

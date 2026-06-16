@@ -12,6 +12,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Get;
 use Filament\Actions\Action;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Support\Facades\DB;
@@ -108,7 +109,7 @@ class DetailTransaksiPage extends Page implements HasForms
             Action::make('tambahPembayaran')
                 ->label('Tambah Pembayaran')
                 ->icon('heroicon-o-banknotes')
-                ->color('success')
+                ->color('primary')
                 ->visible(fn () => in_array($this->transaksi->status_pembayaran, ['kasbon', 'cicilan'])
                     && $this->transaksi->sisa_pembayaran > 0
                     && $this->transaksi->status_transaksi !== 'batal')
@@ -118,9 +119,24 @@ class DetailTransaksiPage extends Page implements HasForms
                         ->numeric()
                         ->required()
                         ->prefix('Rp')
+                        ->live()
+                        ->suffix(function (Get $get) {
+                            $jumlahBayar = (int) str_replace(',', '', $get('jumlah_bayar') ?? 0);
+
+                            $sisa = max(
+                                0,
+                                $this->transaksi->sisa_pembayaran - $jumlahBayar
+                            );
+
+                            return 'Kurang pembayaran: Rp ' . number_format($sisa, 0, ',', '.');
+                        })
                         ->minValue(1)
-                        ->maxValue(fn () => $this->transaksi->sisa_pembayaran)
-                        ->helperText(fn () => 'Kurang pembayaran: Rp ' . number_format($this->transaksi->sisa_pembayaran, 0, ',', '.')),
+                        ->currencyMask(
+                            thousandSeparator: ',',
+                            decimalSeparator: '.',
+                            precision: 0
+                        )
+                        ->maxValue(fn () => $this->transaksi->sisa_pembayaran),
 
                     Select::make('metode_pembayaran_id')
                         ->label('Metode Pembayaran')
@@ -187,6 +203,19 @@ class DetailTransaksiPage extends Page implements HasForms
                 $this->transaksi->kodeDiskon->decrement('jumlah_terpakai');
             }
 
+            // 4. Kurangi saldo_kasbon pelanggan jika transaksi ini punya sisa pembayaran
+            //    (kasbon/cicilan yang belum lunas) — transaksi batal tidak dihitung sebagai piutang
+            $sisaPembayaranSebelumBatal = $this->transaksi->sisa_pembayaran ?? 0;
+            if ($sisaPembayaranSebelumBatal > 0 && $this->transaksi->pelanggan_id) {
+                $pelanggan = \App\Models\Pelanggan::find($this->transaksi->pelanggan_id);
+                if ($pelanggan) {
+                    $selisih = min($pelanggan->saldo_kasbon, $sisaPembayaranSebelumBatal);
+                    if ($selisih > 0) {
+                        $pelanggan->decrement('saldo_kasbon', $selisih);
+                    }
+                }
+            }
+
             DB::commit();
             Log::info('Commit berhasil');
 
@@ -250,6 +279,17 @@ class DetailTransaksiPage extends Page implements HasForms
                 'sisa_pembayaran' => $sisaBaru,
                 'status_pembayaran' => $statusBaru,
             ]);
+
+            // Kurangi saldo_kasbon pelanggan sebesar jumlah yang dibayarkan
+            if ($this->transaksi->pelanggan_id) {
+                $pelanggan = \App\Models\Pelanggan::find($this->transaksi->pelanggan_id);
+                if ($pelanggan) {
+                    $selisih = min($pelanggan->saldo_kasbon, $jumlahBayar);
+                    if ($selisih > 0) {
+                        $pelanggan->decrement('saldo_kasbon', $selisih);
+                    }
+                }
+            }
 
             DB::commit();
 

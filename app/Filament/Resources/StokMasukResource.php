@@ -531,8 +531,10 @@ class StokMasukResource extends Resource
                 'produk.hargaEceran.satuanPaket',
                 'produk.hargaEceran.satuanEceran',
                 'produk.kategoriProduk',
+                'produk.supplier',
                 'satuan',
                 'user',
+                'notaPembelian.supplier',
             ]))
             ->columns([
                 Tables\Columns\TextColumn::make('produk.kode_produk')
@@ -548,6 +550,25 @@ class StokMasukResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->wrap(),
+
+                Tables\Columns\TextColumn::make('notaPembelian.no_nota')
+                    ->label('No. Nota')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder('-')
+                    ->badge()
+                    ->color('gray')
+                    ->url(fn ($record) => $record->nota_pembelian_id
+                        ? \App\Filament\Resources\NotaPembelianResource::getUrl('view', ['record' => $record->nota_pembelian_id])
+                        : null)
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('notaPembelian.supplier.name')
+                    ->label('Supplier')
+                    ->searchable()
+                    ->sortable()
+                    ->placeholder(fn ($record) => $record->produk?->supplier?->name ?? '-')
+                    ->toggleable(),
 
                 Tables\Columns\TextColumn::make('produk.kategoriProduk.nama_kategori')
                     ->label('Kategori')
@@ -732,19 +753,38 @@ class StokMasukResource extends Resource
                     ->preload()
                     ->indicator('Kategori'),
 
-                TernaryFilter::make('has_harga_eceran')
-                    ->label('Penjualan Eceran')
-                    ->placeholder('Semua Produk')
-                    ->trueLabel('Produk Eceran')
-                    ->falseLabel('Produk Reguler')
-                    ->queries(
-                        true:  fn (Builder $query) => $query->whereHas('produk', fn ($q) => $q->where('has_harga_eceran', true)),
-                        false: fn (Builder $query) => $query->whereHas('produk', fn ($q) => $q->where('has_harga_eceran', false)),
-                    )
-                    ->indicator('Tipe Penjualan'),
+                Filter::make('supplier')
+                    ->form([
+                        Forms\Components\Select::make('supplier_id')
+                            ->label('Supplier')
+                            ->placeholder('Semua')
+                            ->options(fn () => \App\Models\Supplier::pluck('name', 'id')->map(function ($name) {
+                                return mb_strlen($name) > 30 ? mb_substr($name, 0, 27) . '...' : $name;
+                            }))
+                            ->searchable()
+                            ->preload()
+                            ->live()
+                            ->afterStateUpdated(fn (callable $set) => $set('nota_pembelian.nota_pembelian_id', null)),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['supplier_id'],
+                        fn (Builder $query, $supplierId) => $query->where(function (Builder $q) use ($supplierId) {
+                            $q->whereHas('notaPembelian', fn (Builder $sub) => $sub->where('supplier_id', $supplierId))
+                                ->orWhereHas('produk', fn (Builder $sub) => $sub->where('supplier_id', $supplierId));
+                        })
+                    ))
+                    ->indicateUsing(function (array $data): ?string {
+                        if (!$data['supplier_id']) return null;
+                        $supplierName = \App\Models\Supplier::find($data['supplier_id'])?->name;
+                        return $supplierName ? 'Supplier: ' . $supplierName : null;
+                    }),
 
                 Filter::make('dari_tanggal')
-                    ->form([Forms\Components\DatePicker::make('dari_tanggal')->label('Dari Tanggal')])
+                    ->form([
+                        Forms\Components\DatePicker::make('dari_tanggal')
+                            ->label('Dari Tanggal')
+                            ->live(),
+                    ])
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
                         $data['dari_tanggal'],
                         fn (Builder $query, $date): Builder => $query->whereDate('tanggal_masuk', '>=', $date),
@@ -756,7 +796,11 @@ class StokMasukResource extends Resource
                     ),
 
                 Filter::make('sampai_tanggal')
-                    ->form([Forms\Components\DatePicker::make('sampai_tanggal')->label('Sampai Tanggal')])
+                    ->form([
+                        Forms\Components\DatePicker::make('sampai_tanggal')
+                            ->label('Sampai Tanggal')
+                            ->live(),
+                    ])
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
                         $data['sampai_tanggal'],
                         fn (Builder $query, $date): Builder => $query->whereDate('tanggal_masuk', '<=', $date),
@@ -766,9 +810,67 @@ class StokMasukResource extends Resource
                             ? 'Sampai: ' . \Carbon\Carbon::parse($data['sampai_tanggal'])->format('d M Y')
                             : null
                     ),
+
+                TernaryFilter::make('has_harga_eceran')
+                    ->label('Penjualan Eceran')
+                    ->placeholder('Semua Produk')
+                    ->trueLabel('Produk Eceran')
+                    ->falseLabel('Produk Reguler')
+                    ->queries(
+                        true:  fn (Builder $query) => $query->whereHas('produk', fn ($q) => $q->where('has_harga_eceran', true)),
+                        false: fn (Builder $query) => $query->whereHas('produk', fn ($q) => $q->where('has_harga_eceran', false)),
+                    )
+                    ->indicator('Tipe Penjualan'),
+
+                Filter::make('nota_pembelian')
+                    ->form([
+                        Forms\Components\Select::make('nota_pembelian_id')
+                            ->label('Nota Pembelian')
+                            ->placeholder('Semua Nota')
+                            ->options(function (Get $get) {
+                                $supplierId = $get('../supplier.supplier_id');
+                                $dariTanggal = $get('../dari_tanggal.dari_tanggal');
+                                $sampaiTanggal = $get('../sampai_tanggal.sampai_tanggal');
+
+                                $query = \App\Models\NotaPembelian::query()
+                                    ->whereHas('stokMasuks')
+                                    ->with('supplier');
+
+                                if ($supplierId) {
+                                    $query->where('supplier_id', $supplierId);
+                                }
+
+                                if ($dariTanggal && $sampaiTanggal) {
+                                    $query->whereBetween('tanggal_nota', [$dariTanggal, $sampaiTanggal]);
+                                } elseif ($dariTanggal) {
+                                    $query->whereBetween('tanggal_nota', [$dariTanggal, now()->format('Y-m-d')]);
+                                } elseif ($sampaiTanggal) {
+                                    $query->whereDate('tanggal_nota', '<=', $sampaiTanggal);
+                                }
+
+                                return $query->get()->mapWithKeys(function ($nota) {
+                                    $supplierName = $nota->supplier?->name ?? 'Tanpa Supplier';
+                                    if (mb_strlen($supplierName) > 25) {
+                                        $supplierName = mb_substr($supplierName, 0, 22) . '...';
+                                    }
+                                    return [$nota->id => "{$nota->no_nota} - {$supplierName}"];
+                                });
+                            })
+                            ->searchable()
+                            ->preload(),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['nota_pembelian_id'],
+                        fn (Builder $query, $notaId) => $query->where('nota_pembelian_id', $notaId)
+                    ))
+                    ->indicateUsing(function (array $data): ?string {
+                        if (!$data['nota_pembelian_id']) return null;
+                        $notaNo = \App\Models\NotaPembelian::find($data['nota_pembelian_id'])?->no_nota;
+                        return $notaNo ? 'Nota: ' . $notaNo : null;
+                    }),
             ])
             ->filtersLayout(Tables\Enums\FiltersLayout::AboveContent)
-            ->filtersFormColumns(6)
+            ->filtersFormColumns(4)
             ->persistFiltersInSession()
             ->actions([
                 Tables\Actions\ViewAction::make(),
@@ -849,7 +951,9 @@ class StokMasukResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => Pages\ListStokMasuks::route('/'),
+            'index'  => Pages\ListStokMasuks::route('/'),
+            'create' => Pages\CreateStokMasuk::route('/create'),
+            'edit'   => Pages\EditStokMasuk::route('/{record}/edit'),
         ];
     }
 }

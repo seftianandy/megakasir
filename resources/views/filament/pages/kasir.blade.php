@@ -344,8 +344,15 @@
                     </div>
                 @endif
 
-                <p class="mt-6 text-xs text-gray-500 dark:text-gray-400">
-                    &#128712; Masukkan kode diskon manual atau pilih dari daftar diskon yang tersedia.
+                <p class="mt-6 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                    <x-filament::icon
+                        icon="carbon-information"
+                        class="h-4 w-4"
+                    />
+
+                    <span>
+                        Masukkan kode diskon manual atau pilih dari daftar diskon yang tersedia.
+                    </span>
                 </p>
 
                 <x-filament::button class="mt-3" color="primary" size="xs" outlined
