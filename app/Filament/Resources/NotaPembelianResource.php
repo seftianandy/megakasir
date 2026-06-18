@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources;
 
-use App\Filament\Clusters\Stok;
 use App\Filament\Resources\NotaPembelianResource\Pages;
 use App\Filament\Resources\NotaPembelianResource\RelationManagers;
 use App\Models\DetailTransaksi;
@@ -25,7 +24,7 @@ class NotaPembelianResource extends Resource
 {
     protected static ?string $model = NotaPembelian::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-document-text';
+    protected static ?string $navigationIcon = null;
 
     protected static ?string $navigationLabel = 'Nota Pembelian';
 
@@ -34,10 +33,10 @@ class NotaPembelianResource extends Resource
     protected static ?string $label = 'Nota Pembelian';
 
     protected static ?string $slug = 'nota-pembelian';
+    
+    protected static ?string $navigationGroup = 'Mutasi Stok';
 
-    protected static ?string $cluster = Stok::class;
-
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 4;
 
     protected static bool $shouldRegisterNavigation = false;
 
@@ -292,6 +291,25 @@ class NotaPembelianResource extends Resource
                     ->copyable()
                     ->weight('bold'),
 
+                Tables\Columns\BadgeColumn::make('status')
+                    ->label('Status')
+                    ->colors([
+                        'warning' => 'order',
+                        'info'    => 'proses',
+                        'success' => 'selesai',
+                    ])
+                    ->formatStateUsing(fn ($state) => \App\Models\NotaPembelian::labelStatus($state ?? 'selesai')),
+
+                Tables\Columns\IconColumn::make('is_flash')
+                    ->label('Flash')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-bolt')
+                    ->trueColor('warning')
+                    ->falseIcon('heroicon-o-minus')
+                    ->falseColor('gray')
+                    ->tooltip('Mode Flash: langsung selesai')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 Tables\Columns\IconColumn::make('is_auto_generated')
                     ->label('Auto')
                     ->boolean()
@@ -395,6 +413,7 @@ class NotaPembelianResource extends Resource
     {
         return [
             RelationManagers\StokMasuksRelationManager::class,
+            RelationManagers\LogsRelationManager::class,
         ];
     }
 

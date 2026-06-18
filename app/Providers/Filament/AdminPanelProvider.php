@@ -41,6 +41,11 @@ class AdminPanelProvider extends PanelProvider
                 'warning' => Color::Amber,
             ])
             ->topNavigation()
+            ->navigationGroups([
+                \Filament\Navigation\NavigationGroup::make()
+                    ->label('Mutasi Stok')
+                    ->icon('fluentui-box-search-24-o'),
+            ])
             // ->spa()
             ->spaUrlExceptions(fn (): array => [
                 url('/admin/kasir'),

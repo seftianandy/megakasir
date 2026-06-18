@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\StokPenyesuaianResource\Pages;
-use App\Filament\Clusters\Stok;
 use App\Models\StokPenyesuaian;
 use App\Models\Produk;
 use Filament\Forms;
@@ -19,7 +18,7 @@ class StokPenyesuaianResource extends Resource
 {
     protected static ?string $model = StokPenyesuaian::class;
 
-    protected static ?string $navigationIcon = 'fluentui-box-edit-24-o';
+    protected static ?string $navigationIcon = null;
 
     protected static ?string $navigationLabel = 'Penyesuaian Stok / Opname';
 
@@ -28,8 +27,8 @@ class StokPenyesuaianResource extends Resource
     protected static ?string $label = 'Penyesuaian Stok / Opname';
 
     protected static ?string $slug = 'penyesuaian-stok';
-
-    protected static ?string $cluster = Stok::class;
+    
+    protected static ?string $navigationGroup = 'Mutasi Stok';
 
     protected static ?int $navigationSort = 3;
 

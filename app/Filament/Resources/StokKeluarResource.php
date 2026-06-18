@@ -4,7 +4,6 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\StokKeluarResource\Pages;
 use App\Filament\Resources\StokKeluarResource\RelationManagers;
-use App\Filament\Clusters\Stok;
 use App\Models\StokKeluar;
 use App\Models\StokMasuk;
 use App\Models\Produk;
@@ -21,7 +20,7 @@ class StokKeluarResource extends Resource
 {
     protected static ?string $model = StokKeluar::class;
 
-    protected static ?string $navigationIcon = 'fluentui-box-arrow-up-24-o';
+    protected static ?string $navigationIcon = null;
 
     protected static ?string $navigationLabel = 'Stok Keluar (Rusak dsb)';
 
@@ -30,8 +29,8 @@ class StokKeluarResource extends Resource
     protected static ?string $label = 'Stok Keluar (Rusak dsb)';
     
     protected static ?string $slug = 'stok-keluar';
-
-    protected static ?string $cluster = Stok::class;
+    
+    protected static ?string $navigationGroup = 'Mutasi Stok';
 
     protected static ?int $navigationSort = 2;
 

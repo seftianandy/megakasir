@@ -9,8 +9,11 @@ use Illuminate\Support\Facades\DB;
 
 class StokMasukStatsWidget extends BaseWidget
 {
+    protected static bool $isLazy = true;
+
     protected int|string|array $columnSpan = 'full';
-    
+
+    protected int $columns = 5;
     protected function getStats(): array
     {
         // Total Stok Masuk Bulan Ini

@@ -18,10 +18,14 @@ class StokMasuk extends Model
         'nota_pembelian_id',
         'produk_id',
         'jumlah',
+        'jumlah_order',
+        'jumlah_diterima',
+        'selisih',
+        'catatan_selisih',
         'sisa_jumlah',
-        'satuan_id', // BARU
-        'jumlah_terkecil', // BARU
-        'sisa_terkecil', // BARU
+        'satuan_id',
+        'jumlah_terkecil',
+        'sisa_terkecil',
         'tanggal_masuk',
         'keterangan',
         'harga_beli',
@@ -29,12 +33,15 @@ class StokMasuk extends Model
     ];
 
     protected $casts = [
-        'tanggal_masuk' => 'datetime',
-        'jumlah' => 'integer',
-        'sisa_jumlah' => 'integer',
+        'tanggal_masuk'   => 'datetime',
+        'jumlah'          => 'integer',
+        'jumlah_order'    => 'integer',
+        'jumlah_diterima' => 'integer',
+        'selisih'         => 'integer',
+        'sisa_jumlah'     => 'integer',
         'jumlah_terkecil' => 'integer',
-        'sisa_terkecil' => 'integer',
-        'harga_beli' => 'decimal:2',
+        'sisa_terkecil'   => 'integer',
+        'harga_beli'      => 'decimal:2',
     ];
 
     protected static function booted()
@@ -42,63 +49,98 @@ class StokMasuk extends Model
         static::creating(function ($stokMasuk) {
             Log::info('StokMasuk CREATING', [
                 'produk_id' => $stokMasuk->produk_id,
-                'jumlah' => $stokMasuk->jumlah,
+                'jumlah'    => $stokMasuk->jumlah,
                 'satuan_id' => $stokMasuk->satuan_id,
             ]);
         });
 
         static::created(function ($stokMasuk) {
+            // Cek status nota — jika masih order/proses, jangan proses stok dulu
+            $notaStatus = $stokMasuk->notaPembelian?->status ?? NotaPembelian::STATUS_SELESAI;
 
-            $produk = $stokMasuk->produk;
+            if (in_array($notaStatus, [NotaPembelian::STATUS_ORDER, NotaPembelian::STATUS_PROSES])) {
+                // Hanya simpan jumlah_order, belum update stok
+                $satuanId = $stokMasuk->satuan_id ?? $stokMasuk->produk?->satuan_produk_id;
+                $stokMasuk->forceFill([
+                    'jumlah_order'    => $stokMasuk->jumlah,
+                    'jumlah_diterima' => null,
+                    'satuan_id'       => $satuanId,
+                ])->saveQuietly();
 
-            // 1️⃣ Pastikan harga beli ada
-            if (!$stokMasuk->harga_beli || $stokMasuk->harga_beli <= 0) {
-                $stokMasuk->harga_beli = $produk->harga_beli;
+                Log::info('StokMasuk CREATING (order mode — stok pending)', [
+                    'stok_masuk_id' => $stokMasuk->id,
+                    'nota_status'   => $notaStatus,
+                ]);
+                return; // Stok, pengeluaran, jurnal ditunda sampai nota selesai
             }
 
-            // 2️⃣ Konversi ke satuan terkecil
-            $satuanId = $stokMasuk->satuan_id ?? $produk->satuan_produk_id;
-            $jumlahTerkecil = $produk->konversiKeSatuanTerkecil(
-                $stokMasuk->jumlah,
-                $satuanId
-            );
-
-            // 3️⃣ Update stok produk
-            $produk->increment('stok', $jumlahTerkecil);
-
-            // 4️⃣ Catat pengeluaran pembelian (bukan operasional)
-            $nilaiPembelian = $stokMasuk->jumlah * $stokMasuk->harga_beli;
-
-            Pengeluaran::create([
-                'nama_pengeluaran'   => 'Pembelian Stok: ' . $produk->nama_produk,
-                'jumlah_pengeluaran' => $nilaiPembelian,
-                'tanggal_pengeluaran'=> $stokMasuk->tanggal_masuk,
-                'stok_masuk_id'      => $stokMasuk->id,
-                'deskripsi'          => "Pembelian {$stokMasuk->jumlah} unit",
-            ]);
-
-            // 5️⃣ Set field final stok masuk
-            $stokMasuk->forceFill([
-                'sisa_jumlah'     => $stokMasuk->jumlah,
-                'satuan_id'       => $satuanId,
-                'jumlah_terkecil' => $jumlahTerkecil,
-                'sisa_terkecil'   => $jumlahTerkecil,
-                'harga_beli'      => $stokMasuk->harga_beli,
-            ])->saveQuietly();
-
-            // 6️⃣ BARU BUAT JURNAL (INI YANG PENTING)
-            if (!$stokMasuk->harga_beli) {
-                $stokMasuk->harga_beli = $stokMasuk->produk->harga_beli;
-                $stokMasuk->saveQuietly();
-            }
-            
-            app(\App\Services\JurnalService::class)->pembelianStok($stokMasuk);
-
-            Log::info('StokMasuk & Jurnal OK', [
-                'stok_masuk_id' => $stokMasuk->id,
-                'nilai' => $nilaiPembelian,
-            ]);
+            // Status selesai / flash / tanpa nota — langsung proses
+            $stokMasuk->prosesSelesai();
         });
+    }
+
+    /**
+     * Proses stok + pengeluaran + jurnal saat item dikonfirmasi selesai diterima.
+     * Dipanggil saat:
+     * - Nota berstatus 'selesai' (dari NotaPembelian::selesaikan())
+     * - Atau saat created dengan nota langsung selesai / flash / tanpa nota
+     */
+    public function prosesSelesai(): void
+    {
+        $produk = $this->produk;
+
+        if (!$produk) {
+            Log::warning('StokMasuk prosesSelesai: produk tidak ditemukan', ['id' => $this->id]);
+            return;
+        }
+
+        // 1️⃣ Pastikan harga beli ada
+        if (!$this->harga_beli || $this->harga_beli <= 0) {
+            $this->harga_beli = $produk->harga_beli;
+        }
+
+        // 2️⃣ Konversi ke satuan terkecil
+        $satuanId = $this->satuan_id ?? $produk->satuan_produk_id;
+        $jumlahTerkecil = $produk->konversiKeSatuanTerkecil($this->jumlah, $satuanId);
+
+        // 3️⃣ Update stok produk
+        $produk->increment('stok', $jumlahTerkecil);
+
+        // 4️⃣ Catat pengeluaran pembelian
+        $nilaiPembelian = $this->jumlah * $this->harga_beli;
+
+        // Cek jika pengeluaran sudah ada (hindari duplikat jika dipanggil ulang)
+        if (!$this->pengeluaran()->exists()) {
+            Pengeluaran::create([
+                'nama_pengeluaran'    => 'Pembelian Stok: ' . $produk->nama_produk,
+                'jumlah_pengeluaran'  => $nilaiPembelian,
+                'tanggal_pengeluaran' => $this->tanggal_masuk,
+                'stok_masuk_id'       => $this->id,
+                'deskripsi'           => "Pembelian {$this->jumlah} unit",
+            ]);
+        }
+
+        // 5️⃣ Set field final
+        $this->forceFill([
+            'jumlah_diterima' => $this->jumlah,
+            'jumlah_order'    => $this->jumlah_order ?? $this->jumlah,
+            'sisa_jumlah'     => $this->jumlah,
+            'satuan_id'       => $satuanId,
+            'jumlah_terkecil' => $jumlahTerkecil,
+            'sisa_terkecil'   => $jumlahTerkecil,
+            'harga_beli'      => $this->harga_beli,
+        ])->saveQuietly();
+
+        // 6️⃣ Buat jurnal
+        if ($this->harga_beli > 0) {
+            app(JurnalService::class)->pembelianStok($this);
+        }
+
+        Log::info('StokMasuk prosesSelesai OK', [
+            'stok_masuk_id' => $this->id,
+            'jumlah'        => $this->jumlah,
+            'nilai'         => $nilaiPembelian,
+        ]);
     }
 
     // ==========================================
