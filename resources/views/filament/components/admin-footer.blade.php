@@ -1,6 +1,26 @@
-<footer class="bg-gray-200 text-center py-4 text-sm text-gray-600">
-    <strong>Copyright &copy; {{ now()->year }} Megakasir</strong> - CV IT TECH PRODUCTION. All Rights Reserved.
-    <span class="text-right"><strong>Version App</strong> v{{ app(\App\Services\AppUpdateService::class)->getCurrentVersion() }} in use.</span>
+<footer class="bottom-0 w-full z-20 border-t bg-gray-100 px-6 py-2 text-xs text-gray-600">
+    <div class="flex items-center justify-between">
+
+        {{-- Kiri --}}
+        <div class="flex items-center gap-4">
+            <span class="font-semibold text-primary-600">
+                MegaKasir - POS System
+            </span>
+
+            <span>
+                v{{ app(\App\Services\AppUpdateService::class)->getCurrentVersion() }}
+            </span>
+        </div>
+
+        {{-- Kanan --}}
+        <div class="flex items-center gap-4">
+            <span class="font-semibold text-primary-600">
+                Copyright © {{ now()->year }}
+                CV IT TECH PRODUCTION
+            </span>
+        </div>
+
+    </div>
 </footer>
 
 <div id="pwa-install-banner" class="fixed bottom-4 right-4 z-[60] hidden max-w-sm rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl">

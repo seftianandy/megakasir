@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             KategoriProdukJasaSeeder::class,
             SatuanProdukJasaSeeder::class,
             PrinterSeeder::class,
+            KasirThemeSeeder::class,
             PengaturanTokoSeeder::class,
             PelangganSeeder::class,
             AkunSeeder::class,

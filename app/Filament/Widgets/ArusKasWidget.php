@@ -10,7 +10,6 @@ use Illuminate\Support\Carbon;
 
 class ArusKasWidget extends StatsOverviewWidget
 {
-    protected static bool $isLazy = true;
     protected int|string|array $columnSpan = 'full';
 
     protected function getStats(): array

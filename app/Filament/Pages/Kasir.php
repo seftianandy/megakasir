@@ -11,6 +11,7 @@ use App\Models\PengaturanPrinter;
 use App\Models\Produk;
 use App\Models\ShiftKerja;
 use App\Models\Transaksi;
+use App\Services\KasirThemeService;
 use App\Services\TransaksiService;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Notifications\Notification;
@@ -41,7 +42,8 @@ class Kasir extends Page
     protected static ?int $navigationSort = 2;
 
     // Di dalam class Livewire kasir, inject service
-    protected TransaksiService $transaksiService;
+    protected ?TransaksiService $transaksiService = null;
+    protected ?KasirThemeService $kasirThemeService = null;
 
     public function getHeading(): string|Htmlable
     {
@@ -79,7 +81,7 @@ class Kasir extends Page
     public $metodePembayarans = [];
 
     // public $statusPembayaran = 'lunas'; // New: lunas, kasbon, cicilan
-    public ?string $statusPembayaran = null;
+    public ?string $statusPembayaran = 'lunas';
 
     public $subtotal = 0;
 
@@ -183,18 +185,17 @@ class Kasir extends Page
             ->orderBy('nama_metode', 'desc') // UBAH ordering
             ->get();
         // $this->metodePembayarans = MetodePembayaran::orderBy('id', 'asc')->get();
+
+        // Set default metode pembayaran ke yang cash (is_cash = true)
+        $this->metodePembayaranId = $this->metodePembayarans->firstWhere('is_cash', true)?->id
+            ?? $this->metodePembayarans->first()?->id;
+
         $this->shifts = ShiftKerja::active()->orderBy('nama_shift')->get();
         $this->muatPelanggans();
 
         // Set default
         $this->cart = [];
         $this->pelangganId = 1; // Umum
-
-        // Auto detect shift
-        $currentShift = ShiftKerja::detectShift();
-        if ($currentShift) {
-            $this->shiftId = $currentShift->id;
-        }
 
         // Load pajak aktif
         $this->pajakPpn = PajakPpn::getActive();
@@ -211,9 +212,22 @@ class Kasir extends Page
         $this->hitungUlangTotal();
     }
 
-    public function boot(TransaksiService $transaksiService)
+    public function boot(KasirThemeService $kasirThemeService, TransaksiService $transaksiService): void
     {
+        $this->kasirThemeService = $kasirThemeService;
         $this->transaksiService = $transaksiService;
+    }
+
+    public function getView(): string
+    {
+        return $this->kasirThemeService?->resolveViewPath() ?? app(KasirThemeService::class)->resolveViewPath();
+    }
+
+    protected function getViewData(): array
+    {
+        return [
+            'kasirTheme' => $this->kasirThemeService?->currentTheme() ?? app(KasirThemeService::class)->currentTheme(),
+        ];
     }
 
     protected function resetProdukSelection(): void
@@ -1288,7 +1302,8 @@ class Kasir extends Page
         $this->kodeDiskonValid = null;
         $this->gunakan_ppn = false;
         $this->statusPembayaran = 'lunas';
-        $this->metodePembayaranId = null;
+        $this->metodePembayaranId = $this->metodePembayarans->firstWhere('is_cash', true)?->id
+            ?? $this->metodePembayarans->first()?->id;
 
         $this->dispatch('resetForm');
         $this->dispatch('fokus-produk');

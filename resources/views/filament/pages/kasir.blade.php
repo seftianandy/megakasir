@@ -31,10 +31,16 @@
                         Pusat Kontrol
                     </label>
                     <div class="flex gap-3">
-                        {{-- Connect Print --}}
-                        <x-filament::button class="text-xs w-full" color="primary" icon="heroicon-o-printer"
-                            x-on:click="window.location.href='{{ url('/admin/pengaturan/pengaturan-printer') }}'">
-                            Hubungkan Printer
+                        {{-- Beranda --}}
+                        <x-filament::button class="text-xs w-full" color="primary" icon="heroicon-o-home"
+                            x-on:click="window.location.href='{{ url('/admin') }}'">
+                            Beranda
+                        </x-filament::button>
+
+                        {{-- Pengaturan --}}
+                        <x-filament::button class="text-xs w-full" color="primary" icon="heroicon-o-cog-6-tooth"
+                            x-on:click="window.location.href='{{ url('/admin/pengaturan/pengaturan-toko') }}'">
+                            Pengaturan
                         </x-filament::button>
 
                         {{-- Full Screen --}}
@@ -46,7 +52,7 @@
                                     document.exitFullscreen();
                                 }
                             ">
-                            Layar Penuh <kbd>[F11]</kbd>
+                            LP <kbd>[F11]</kbd>
                         </x-filament::button>
                     </div>
                 </div>
@@ -211,9 +217,9 @@
 
                 <div class="p-4">
                     @if (empty($cart))
-                        <div class="text-center py-12 text-gray-400">
-                            <i class="fas fa-shopping-cart text-5xl mb-4"></i>
-                            <p>Keranjang masih kosong</p>
+                        <div class="flex items-center justify-center gap-3 text-gray-400 dark:text-gray-500" style="min-height: 384px;">
+                            <x-heroicon-o-shopping-cart class="h-8 w-8 opacity-40 flex-shrink-0" />
+                            <p class="text-sm">Keranjang masih kosong</p>
                         </div>
                     @else
                         <div class="space-y-3 max-h-96 overflow-y-auto">
@@ -369,7 +375,7 @@
                     <select
                         class="shift-select w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm">
                         @foreach ($shifts as $shift)
-                            <option value="{{ $shift->id }}">
+                            <option value="{{ $shift->id }}" @selected((string) $shift->id === (string) $shiftId)>
                                 {{ $shift->nama_lengkap }}
                             </option>
                         @endforeach
@@ -514,7 +520,7 @@
             {{-- CARD: PEMBAYARAN --}}
             <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4"
                 x-data="{
-                    showCashButtons: false,
+                    showCashButtons: {{ ($metodePembayarans->firstWhere('id', $metodePembayaranId)?->is_cash ?? false) ? 'true' : 'false' }},
                     setCashAmount(amount) {
                         const input = document.getElementById('input-uang');
                         if (!input) return;
@@ -557,7 +563,9 @@
                             <option value="">-- Pilih Metode --</option>
                             @forelse($metodePembayarans as $metode)
                                 <option value="{{ $metode->id }}"
-                                    isCash="{{ $metode->is_cash ? 'true' : 'false' }}">{{ $metode->nama_metode }}
+                                    isCash="{{ $metode->is_cash ? 'true' : 'false' }}"
+                                    @selected((string) $metode->id === (string) $metodePembayaranId)>
+                                    {{ $metode->nama_metode }}
                                 </option>
                             @empty
                                 <option value="" disabled>Tidak ada metode pembayaran</option>
@@ -662,25 +670,34 @@
             <strong>tombol refresh 🔄</strong> untuk memperbarui daftar member.
         </x-slot>
 
-        <label for="nama">Nama Member <span style="color: red">*</span></label>
-        <x-filament::input.wrapper>
-            <x-filament::input type="text" wire:model.defer="pelangganBaru.nama" id="nama" required />
-        </x-filament::input.wrapper>
-        @error('pelangganBaru.nama')
-            <div class="text-sm" style="color: red">{{ $message }}</div>
-        @enderror
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label for="nama">Nama Member <span style="color: red">*</span></label>
+                <x-filament::input.wrapper>
+                    <x-filament::input type="text" wire:model.defer="pelangganBaru.nama" id="nama" required />
+                </x-filament::input.wrapper>
+                @error('pelangganBaru.nama')
+                    <div class="text-sm" style="color: red">{{ $message }}</div>
+                @enderror
+            </div>
+            <div>
+                <label for="telepon">Telepon</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input type="text" wire:model.defer="pelangganBaru.telepon" placeholder="Opsional" id="telepon" />
+                </x-filament::input.wrapper>
+            </div>
+        </div>
 
-        <label for="telepon">Telepon</label>
-        <x-filament::input.wrapper>
-            <x-filament::input type="text" wire:model.defer="pelangganBaru.telepon" placeholder="Opsional"
-                id="telepon" />
-        </x-filament::input.wrapper>
+        <div>
+            <label for="alamat">Alamat</label>
+            <textarea wire:model.defer="pelangganBaru.alamat" placeholder="Opsional" id="alamat" rows="3"
+                    class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm focus:ring-primary-500 focus:border-primary-500"></textarea>
+        </div>
 
-        <label for="alamat">Alamat</label>
-        <x-filament::input.wrapper>
-            <x-filament::input type="text" wire:model.defer="pelangganBaru.alamat" placeholder="Opsional"
-                id="alamat" />
-        </x-filament::input.wrapper>
+        <div>
+            <x-filament::button wire:click="simpanPelanggan" color="primary"
+                class="w-full">Simpan</x-filament::button>
+        </div>
 
         <div class="border rounded-md p-4" style="margin-top: 2rem;">
             <h3 class="text-lg font-semibold mb-2">Daftar Member</h3>
@@ -702,6 +719,7 @@
                     <tr>
                         <th class="text-left">Nama</th>
                         <th class="text-left">Detail</th>
+                        <th class="text-right">Saldo Kasbon</th>
                         <th class="text-left"></th>
                     </tr>
                 </thead>
@@ -713,8 +731,22 @@
                                 No. Telp : <i>{{ $pelanggan->telepon ?: '-' }}</i><br>
                                 <i>{{ $pelanggan->alamat ?: '-' }}</i>
                             </td>
+                            <td class="text-right">
+                                @if ($pelanggan->saldo_kasbon > 0)
+                                    <span class="font-semibold text-danger-600 dark:text-danger-400">
+                                        Rp {{ number_format($pelanggan->saldo_kasbon, 0, ',', '.') }}
+                                    </span>
+                                @else
+                                    <span class="text-gray-400">Rp 0</span>
+                                @endif
+                            </td>
                             <td class="flex items-center justify-end space-x-2">
                                 @if ($pelanggan->id != 1)
+                                    <a href="{{ url('/admin/master/pelanggans/' . $pelanggan->id) }}"
+                                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition"
+                                        title="Bayar Kasbon">
+                                        <x-heroicon-s-banknotes class="w-4 h-4" />
+                                    </a>
                                     <x-filament::icon-button icon="heroicon-s-pencil"
                                         wire:click="editPelanggan({{ $pelanggan->id }})"
                                         style="margin-right: .4rem;" />
@@ -729,21 +761,53 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="3" class="text-center text-gray-500 py-4">Tidak ada data.</td>
+                            <td colspan="4" class="text-center text-gray-500 py-4">Tidak ada data.</td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
-            <div style="margin-top: 1.5rem;">
-                {{-- Pagination --}}
+            <style>
+                /* Modal member pagination */
+                .mk-member-pagination p {
+                    padding-right: 1.5rem;
+                }
+                .mk-member-pagination nav a,
+                .mk-member-pagination nav button,
+                .mk-member-pagination nav [wire\:click*="gotoPage"],
+                .mk-member-pagination nav [wire\:click*="previousPage"],
+                .mk-member-pagination nav [wire\:click*="nextPage"] {
+                    min-width: 32px;
+                    height: 32px;
+
+                    display: inline-flex !important;
+                    align-items: center;
+                    justify-content: center;
+
+                    border-radius: 6px;
+                    border: 1px solid var(--mk-outline-variant);
+
+                    background: var(--mk-surface-container-lowest);
+                    color: var(--mk-on-surface);
+
+                    text-decoration: none;
+                    font-size: 13px;
+                    font-weight: 500;
+                }
+                .mk-member-pagination nav [aria-current="page"] * {
+                    background: var(--mk-primary) !important;
+                    color: var(--mk-on-primary) !important;
+                    border-color: var(--mk-primary) !important;
+                }
+            </style>
+            <div class="mt-6 mk-member-pagination">
                 {{ $pelanggans->links() }}
             </div>
         </div>
 
-        <x-slot name="footer">
+        {{-- <x-slot name="footer">
             <x-filament::button wire:click="simpanPelanggan" color="primary"
                 class="w-full">Simpan</x-filament::button>
-        </x-slot>
+        </x-slot> --}}
     </x-filament::modal>
 
     <x-filament::modal id="modalPilihDiskon" width="lg">
