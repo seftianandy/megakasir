@@ -48,7 +48,7 @@
         </div>
 
         {{-- Tabel Nota --}}
-        <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
+        <div class="relative overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
             <table class="w-full text-sm">
                 <thead>
                     <tr class="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">
@@ -92,10 +92,23 @@
                             <td class="px-4 py-4">
                                 <div class="font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs">
                                     {{ $nota->no_nota }}
-                                    @if($nota->is_flash)<span class="ml-1 text-yellow-500" title="Flash Mode">⚡</span>@endif
+                                    @if($nota->is_flash)<span class="ml-1" style="color: #eab308;" title="Flash Mode"> (⚡)</span>@endif
                                 </div>
                             </td>
-                            <td class="px-4 py-4 text-gray-600 dark:text-gray-400 text-xs">{{ $nota->supplier?->name ?? '—' }}</td>
+                            <td class="px-4 py-4 text-gray-600 dark:text-gray-400 text-xs">
+                                @php
+                                    $supplierNames = collect($nota->stokMasuks)
+                                        ->map(fn($sm) => $sm->produk?->supplier?->name)
+                                        ->filter()
+                                        ->unique()
+                                        ->values();
+                                @endphp
+                                @if($supplierNames->isNotEmpty())
+                                    {{ $supplierNames->implode(', ') }}
+                                @else
+                                    {{ $nota->supplier?->name ?? '—' }}
+                                @endif
+                            </td>
                             <td class="px-4 py-4 text-center">
                                 <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-bold">
                                     {{ $nota->stok_masuks_count }}
@@ -575,7 +588,7 @@
     {{-- ── SECTION 3: Detail (Nota atau Tanpa Nota) ── --}}
     @if(($selectedNotaId && $this->selectedNota) || $showTanpaNota)
         @php $nota = $selectedNotaId ? $this->selectedNota : null; @endphp
-        <x-filament::section class="mt-4">
+        <x-filament::section class="mt-4" id="detail-produk-section">
             <x-slot name="heading">
                 <div style="
                     display: flex;
@@ -675,7 +688,14 @@
             </x-slot>
             <x-slot name="description">
                 @if($nota)
-                    Supplier: <strong>{{ $nota->supplier?->name ?? '—' }}</strong>
+                    @php
+                        $detailSupplierNames = collect($nota->stokMasuks)
+                            ->map(fn($sm) => $sm->produk?->supplier?->name)
+                            ->filter()
+                            ->unique()
+                            ->values();
+                    @endphp
+                    Supplier: <strong>{{ $detailSupplierNames->isNotEmpty() ? $detailSupplierNames->implode(', ') : ($nota->supplier?->name ?? '—') }}</strong>
                     &nbsp;·&nbsp; Total Nilai: <strong>Rp {{ number_format($nota->total_nilai ?? 0, 0, ',', '.') }}</strong>
                     @if($nota->keterangan) &nbsp;·&nbsp; {{ $nota->keterangan }} @endif
                 @else
@@ -831,5 +851,99 @@
             )
         </x-filament::section>
     @endif
+
+    {{-- Notification Toast --}}
+    <div id="stok-loading-notif"
+        class="fixed inset-0 z-[9999] flex items-center justify-center transition-all duration-300 ease-out pointer-events-none"
+        style="opacity: 0;">
+        {{-- Backdrop --}}
+        <div class="absolute inset-0 bg-black/10 backdrop-blur-[2px]"></div>
+
+        {{-- Card --}}
+        <div id="notif-inner"
+            class="relative flex items-center gap-4 px-6 py-4 rounded-2xl border"
+            style="min-width: 280px; background: #fff; border-color: #e5e7eb; box-shadow: 0 20px 40px -12px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.04); transition: all 0.3s ease;">
+
+            {{-- Spinner --}}
+            <div id="notif-spinner" class="flex-shrink-0">
+                <div style="width: 24px; height: 24px; border: 3px solid #e0e7ff; border-top-color: #4f46e5; border-radius: 50%; animation: mk-notif-spin 0.7s linear infinite;"></div>
+            </div>
+
+            {{-- Checkmark --}}
+            <div id="notif-check" class="hidden flex-shrink-0">
+                <div style="width: 24px; height: 24px; border-radius: 50%; background: #dcfce7; display: flex; align-items: center; justify-content: center;">
+                    <svg style="width: 14px; height: 14px;" fill="none" stroke="#16a34a" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                    </svg>
+                </div>
+            </div>
+
+            {{-- Text --}}
+            <span id="notif-text" class="text-sm font-semibold" style="color: #1f2937; letter-spacing: -0.01em;">Sedang mengambil data...</span>
+        </div>
+    </div>
+
+    <style>
+        @keyframes mk-notif-spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+
+    <script>
+        (function() {
+            const notif = document.getElementById('stok-loading-notif');
+            const notifText = document.getElementById('notif-text');
+            const spinner = document.getElementById('notif-spinner');
+            const check = document.getElementById('notif-check');
+            const inner = document.getElementById('notif-inner');
+
+            function showNotif() {
+                spinner.classList.remove('hidden');
+                check.classList.add('hidden');
+                notifText.textContent = 'Sedang mengambil data...';
+                notifText.style.color = '#1f2937';
+                inner.style.borderColor = '#e5e7eb';
+                inner.style.background = '#fff';
+                inner.style.transform = 'scale(1)';
+                notif.style.opacity = '1';
+            }
+
+            function showSuccess() {
+                spinner.classList.add('hidden');
+                check.classList.remove('hidden');
+                notifText.textContent = 'Data berhasil dimuat';
+                notifText.style.color = '#15803d';
+                inner.style.borderColor = '#bbf7d0';
+                inner.style.background = '#f0fdf4';
+                inner.style.transform = 'scale(1.02)';
+                setTimeout(() => { inner.style.transform = 'scale(1)'; }, 200);
+                setTimeout(hideNotif, 1800);
+            }
+
+            function hideNotif() {
+                notif.style.opacity = '0';
+            }
+
+            document.addEventListener('livewire:init', () => {
+                Livewire.on('scroll-to-detail', () => {
+                    showNotif();
+
+                    const cleanup = Livewire.hook('commit', ({ succeed }) => {
+                        succeed(() => {
+                            cleanup();
+
+                            setTimeout(() => {
+                                showSuccess();
+                                const el = document.getElementById('detail-produk-section');
+                                if (el) {
+                                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }
+                            }, 150);
+                        });
+                    });
+                });
+            });
+        })();
+    </script>
 
 </x-filament-panels::page>

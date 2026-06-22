@@ -13,6 +13,7 @@ use Filament\Support\Enums\MaxWidth;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Widgets;
+use Filament\Navigation\MenuItem;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -41,6 +42,13 @@ class AdminPanelProvider extends PanelProvider
                 'warning' => Color::Amber,
             ])
             ->topNavigation()
+            ->breadcrumbs(false)
+            ->userMenuItems([
+                MenuItem::make()
+                    ->label('Pengaturan')
+                    ->icon('heroicon-o-cog-6-tooth')
+                    ->url('/admin/pengaturan/pengaturan-toko'),
+            ])
             ->navigationGroups([
                 \Filament\Navigation\NavigationGroup::make()
                     ->label('Mutasi Stok')

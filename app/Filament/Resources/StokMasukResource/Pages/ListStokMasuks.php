@@ -136,7 +136,7 @@ class ListStokMasuks extends Page implements HasForms
     {
         $query = NotaPembelian::query()
             ->withCount('stokMasuks')
-            ->with(['supplier', 'user'])
+            ->with(['supplier', 'user', 'stokMasuks.produk.supplier'])
             ->withSum('stokMasuks as total_nilai_item', \Illuminate\Support\Facades\DB::raw('jumlah * harga_beli'));
 
         if ($this->filterDari) {
@@ -198,7 +198,7 @@ class ListStokMasuks extends Page implements HasForms
     public function getSelectedNotaProperty(): ?NotaPembelian
     {
         if (!$this->selectedNotaId) return null;
-        return NotaPembelian::with(['supplier', 'logs.user'])->find($this->selectedNotaId);
+        return NotaPembelian::with(['supplier', 'logs.user', 'stokMasuks.produk.supplier'])->find($this->selectedNotaId);
     }
 
     // ─── Actions ──────────────────────────────────────────────────────────────
@@ -214,6 +214,10 @@ class ListStokMasuks extends Page implements HasForms
             notaId: $this->selectedNotaId,
             tanpaNota: false
         );
+
+        if ($this->selectedNotaId) {
+            $this->dispatch('scroll-to-detail');
+        }
     }
 
     public function clearSelectedNota(): void
@@ -235,6 +239,10 @@ class ListStokMasuks extends Page implements HasForms
             notaId: null,
             tanpaNota: $this->showTanpaNota
         );
+
+        if ($this->showTanpaNota) {
+            $this->dispatch('scroll-to-detail');
+        }
     }
 
     public function resetFilter(): void
