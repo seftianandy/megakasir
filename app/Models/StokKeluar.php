@@ -14,8 +14,31 @@ class StokKeluar extends Model
 
     protected $table = 'stok_keluars';
 
+    /** Predefined kategori_keluar options */
+    public const KATEGORI_OPTIONS = [
+        'Rusak'           => 'Rusak',
+        'Hilang'          => 'Hilang',
+        'Kedaluwarsa'     => 'Kedaluwarsa',
+        'Retur Supplier'  => 'Retur Supplier',
+        'Mutasi'          => 'Mutasi',
+        'Penyesuaian'     => 'Penyesuaian',
+        'Lainnya'         => 'Lainnya',
+    ];
+
+    /** Color mapping for kategori badges */
+    public const KATEGORI_COLORS = [
+        'Rusak'           => ['#fee2e2', '#dc2626'],
+        'Hilang'          => ['#fef3c7', '#d97706'],
+        'Kedaluwarsa'     => ['#ffedd5', '#ea580c'],
+        'Retur Supplier'  => ['#dbeafe', '#2563eb'],
+        'Mutasi'          => ['#e0e7ff', '#4f46e5'],
+        'Penyesuaian'     => ['#f3e8ff', '#9333ea'],
+        'Lainnya'         => ['#f3f4f6', '#374151'],
+    ];
+
     protected $fillable = [
         'produk_id',
+        'kategori_keluar',
         'jumlah',
         'keterangan',
         'tanggal_keluar',

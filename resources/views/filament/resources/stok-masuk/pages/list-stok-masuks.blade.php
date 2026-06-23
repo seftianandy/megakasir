@@ -891,11 +891,12 @@
 
     <script>
         (function() {
-            const notif = document.getElementById('stok-loading-notif');
+            const notif     = document.getElementById('stok-loading-notif');
             const notifText = document.getElementById('notif-text');
-            const spinner = document.getElementById('notif-spinner');
-            const check = document.getElementById('notif-check');
-            const inner = document.getElementById('notif-inner');
+            const spinner   = document.getElementById('notif-spinner');
+            const check     = document.getElementById('notif-check');
+            const inner     = document.getElementById('notif-inner');
+            let observer    = null;
 
             function showNotif() {
                 spinner.classList.remove('hidden');
@@ -924,23 +925,34 @@
                 notif.style.opacity = '0';
             }
 
+            function watchForDetail() {
+                if (observer) observer.disconnect();
+
+                if (document.getElementById('detail-produk-section')) {
+                    showSuccess();
+                    document.getElementById('detail-produk-section')
+                        .scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    return;
+                }
+
+                observer = new MutationObserver(() => {
+                    const el = document.getElementById('detail-produk-section');
+                    if (el) {
+                        observer.disconnect();
+                        observer = null;
+                        setTimeout(() => {
+                            showSuccess();
+                            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 150);
+                    }
+                });
+                observer.observe(document.body, { childList: true, subtree: true });
+            }
+
             document.addEventListener('livewire:init', () => {
                 Livewire.on('scroll-to-detail', () => {
                     showNotif();
-
-                    const cleanup = Livewire.hook('commit', ({ succeed }) => {
-                        succeed(() => {
-                            cleanup();
-
-                            setTimeout(() => {
-                                showSuccess();
-                                const el = document.getElementById('detail-produk-section');
-                                if (el) {
-                                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                }
-                            }, 150);
-                        });
-                    });
+                    watchForDetail();
                 });
             });
         })();
