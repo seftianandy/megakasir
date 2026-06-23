@@ -45,7 +45,7 @@
                         <th class="px-4 py-3 text-left">Tanggal</th>
                         <th class="px-4 py-3 text-left">Kategori</th>
                         <th class="px-4 py-3 text-center">Jumlah Item</th>
-                        <th class="px-4 py-3 text-center">Total Qty</th>
+                        <th class="px-4 py-3 text-left">Total Qty</th>
                         <th class="px-4 py-3 text-right">Total Kerugian</th>
                         <th class="px-4 py-3 text-center">Aksi</th>
                     </tr>
@@ -98,8 +98,8 @@
                                     {{ $group->item_count }}
                                 </span>
                             </td>
-                            <td class="px-4 py-4 text-center text-gray-600 dark:text-gray-400 text-xs font-semibold">
-                                {{ number_format($group->total_jumlah, 0, ',', '.') }}
+                            <td class="px-4 py-4 text-left text-gray-600 dark:text-gray-400 text-xs font-semibold max-w-xs truncate" title="{{ $this->getGroupQtyBreakdown($group) }}">
+                                {{ $this->getGroupQtyBreakdown($group) }}
                             </td>
                             <td class="px-4 py-4 text-right text-gray-900 dark:text-gray-100 font-mono text-xs font-semibold">
                                 Rp {{ number_format($group->total_kerugian ?? 0, 0, ',', '.') }}
@@ -220,16 +220,16 @@
             <x-slot name="description">
                 @php
                     [$tglRaw, $katRaw] = explode('|', $selectedGroupKey, 2);
-                    $totalQty = $detailItems->sum('jumlah');
+                    $totalQtyDisplay = $this->formatQtyBreakdown($detailItems);
                     $totalLoss = $detailItems->sum(fn($d) => $d->jumlah * ($d->harga_beli ?? 0));
                 @endphp
                 Tanggal: <strong>{{ \Carbon\Carbon::parse($tglRaw)->format('d M Y') }}</strong>
-                &nbsp;·&nbsp; Total Qty: <strong>{{ number_format($totalQty, 0, ',', '.') }}</strong>
+                &nbsp;·&nbsp; Total Qty: <strong>{{ $totalQtyDisplay }}</strong>
                 &nbsp;·&nbsp; Total Kerugian: <strong>Rp {{ number_format($totalLoss, 0, ',', '.') }}</strong>
             </x-slot>
 
             {{-- Search bar --}}
-            <div class="mb-3">
+            <div class="mb-5" style="margin-bottom: 20px;">
                 <input type="text" wire:model.live.debounce.300ms="searchDetail"
                     placeholder="Cari produk (nama / kode)..."
                     class="w-full text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-primary-500" />
@@ -243,6 +243,7 @@
                             <th class="px-4 py-3 text-left">No</th>
                             <th class="px-4 py-3 text-left">Kode Produk</th>
                             <th class="px-4 py-3 text-left">Nama Produk</th>
+                            <th class="px-4 py-3 text-left">Supplier</th>
                             <th class="px-4 py-3 text-center">Jumlah</th>
                             <th class="px-4 py-3 text-right">Harga Beli @item</th>
                             <th class="px-4 py-3 text-right">Total Kerugian</th>
@@ -259,8 +260,11 @@
                                 <td class="px-4 py-3 text-gray-900 dark:text-gray-100 text-xs font-medium">
                                     {{ $item->produk?->nama_produk ?? '—' }}
                                 </td>
+                                <td class="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs">
+                                    {{ $item->produk?->supplier?->name ?? '—' }}
+                                </td>
                                 <td class="px-4 py-3 text-center text-gray-900 dark:text-gray-100 text-xs font-bold">
-                                    {{ number_format($item->jumlah, 0, ',', '.') }}
+                                    {{ $this->getJumlahDisplay($item) }}
                                 </td>
                                 <td class="px-4 py-3 text-right text-gray-600 dark:text-gray-400 font-mono text-xs">
                                     Rp {{ number_format($item->harga_beli ?? 0, 0, ',', '.') }}
@@ -274,7 +278,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-4 py-10 text-center text-gray-400 dark:text-gray-500">
+                                <td colspan="8" class="px-4 py-10 text-center text-gray-400 dark:text-gray-500">
                                     <div class="flex items-center justify-center gap-3">
                                         <svg class="h-8 w-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>

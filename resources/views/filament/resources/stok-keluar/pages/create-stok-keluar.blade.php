@@ -184,35 +184,54 @@
                         <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                             @foreach($details as $sm)
                                 @php
-                                    [$sisaDisplay, $maxQty, $satuanLabel] = $this->getSisaInfo($sm);
+                                    $info = $this->getSisaInfo($sm);
                                     $produk = $sm->produk;
                                     $smId = $sm->id;
                                     $ri = $rowInput[$smId] ?? [];
                                     $alreadyInCart = collect($keranjang)->contains('stok_masuk_id', $smId);
                                 @endphp
                                 <tr class="{{ $alreadyInCart ? 'bg-green-50 dark:bg-green-900/10' : 'bg-white dark:bg-gray-900' }} hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
-                                    <td class="px-3 py-3">
+                                    <td class="px-3 py-3 align-top">
                                         <div class="font-semibold text-gray-900 dark:text-gray-100 text-xs">{{ $produk?->nama_produk ?? '—' }}</div>
                                         @if($produk?->kode_produk)
                                             <div class="text-xs text-gray-400 mt-0.5">{{ $produk->kode_produk }}</div>
                                         @endif
                                     </td>
-                                    <td class="px-3 py-3 text-center">
-                                        <span class="font-bold text-gray-900 dark:text-gray-100 text-xs">{{ $sisaDisplay }}</span>
+                                    <td class="px-3 py-3 text-center align-top">
+                                        <span class="font-bold text-gray-900 dark:text-gray-100 text-xs">{{ $info['display'] }}</span>
                                     </td>
-                                    <td class="px-3 py-3 text-right text-gray-600 dark:text-gray-400 font-mono text-xs">
+                                    <td class="px-3 py-3 text-right align-top text-gray-600 dark:text-gray-400 font-mono text-xs">
                                         Rp {{ number_format($sm->harga_beli ?? 0, 0, ',', '.') }}
                                     </td>
-                                    <td class="px-3 py-3">
-                                        <div class="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-primary-500 overflow-hidden">
-                                            <span class="flex-shrink-0 px-2 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 border-r border-gray-300 dark:border-gray-600">{{ $satuanLabel }}</span>
-                                            <input type="number" wire:model="rowInput.{{ $smId }}.jumlah"
-                                                min="1" max="{{ $maxQty }}" placeholder="max {{ $maxQty }}"
-                                                class="w-full text-center text-sm border-0 bg-transparent px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-0 focus:outline-none" />
-                                        </div>
+                                    <td class="px-3 py-3 align-top">
+                                        @if($info['has_konversi'])
+                                            <div class="flex flex-col gap-1">
+                                                <div class="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-primary-500 overflow-hidden">
+                                                    <input type="number" wire:model.live="rowInput.{{ $smId }}.jumlah_paket"
+                                                        min="0" placeholder="0"
+                                                        class="w-full text-center text-sm border-0 bg-transparent px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-0 focus:outline-none" />
+                                                    <span class="flex-shrink-0 px-2 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 border-l border-gray-300 dark:border-gray-600">{{ $info['satuan_paket_label'] }}</span>
+                                                </div>
+                                                <div class="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-primary-500 overflow-hidden">
+                                                    <input type="number" wire:model.live="rowInput.{{ $smId }}.jumlah_eceran"
+                                                        min="0" placeholder="0"
+                                                        class="w-full text-center text-sm border-0 bg-transparent px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-0 focus:outline-none" />
+                                                    <span class="flex-shrink-0 px-2 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 border-l border-gray-300 dark:border-gray-600">{{ $info['satuan_label'] }}</span>
+                                                </div>
+                                                <span class="text-[10px] text-gray-400 dark:text-gray-500">maks {{ $info['display'] }}</span>
+                                            </div>
+                                        @else
+                                            <div class="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-primary-500 overflow-hidden">
+                                                <input type="number" wire:model.live="rowInput.{{ $smId }}.jumlah"
+                                                    min="1" max="{{ $info['max_qty'] }}" placeholder="max {{ $info['max_qty'] }}"
+                                                    class="w-full text-center text-sm border-0 bg-transparent px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-0 focus:outline-none" />
+
+                                                <span class="flex-shrink-0 px-2 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 border-r border-gray-300 dark:border-gray-600">{{ $info['satuan_label'] }}</span>
+                                            </div>
+                                        @endif
                                     </td>
-                                    <td class="px-3 py-3">
-                                        <select wire:model="rowInput.{{ $smId }}.kategori_keluar"
+                                    <td class="px-3 py-3 align-top">
+                                        <select wire:model.live="rowInput.{{ $smId }}.kategori_keluar"
                                             class="w-full text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-primary-500">
                                             <option value="">— Pilih —</option>
                                             @foreach(\App\Models\StokKeluar::KATEGORI_OPTIONS as $val => $label)
@@ -220,12 +239,15 @@
                                             @endforeach
                                         </select>
                                     </td>
-                                    <td class="px-3 py-3">
-                                        <input type="text" wire:model="rowInput.{{ $smId }}.keterangan"
+                                    <td class="px-3 py-3 align-top">
+                                        <textarea
+                                            wire:model.live.debounce.500ms="rowInput.{{ $smId }}.keterangan"
                                             placeholder="Opsional"
-                                            class="w-full text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-primary-500" />
+                                            rows="6"
+                                            class="w-full text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-primary-500"
+                                        ></textarea>
                                     </td>
-                                    <td class="px-3 py-3 text-center">
+                                    <td class="px-3 py-3 text-center align-top">
                                         <button wire:click="addToKeranjang({{ $smId }})"
                                             class="p-2 rounded-lg {{ $alreadyInCart ? 'text-green-600 hover:bg-green-50' : 'text-primary-600 hover:bg-primary-50' }} dark:hover:bg-primary-900/30 transition-colors"
                                             title="{{ $alreadyInCart ? 'Perbarui di keranjang' : 'Tambah ke keranjang' }}">
@@ -285,8 +307,7 @@
                                         <div class="font-semibold text-gray-900 dark:text-gray-100 text-xs">{{ $item['produk_label'] }}</div>
                                     </td>
                                     <td class="px-3 py-3 text-center">
-                                        <span class="font-bold text-gray-900 dark:text-gray-100">{{ number_format($item['jumlah']) }}</span>
-                                        <span class="text-xs text-gray-400 ml-1">{{ $item['satuan_label'] }}</span>
+                                        <span class="font-bold text-gray-900 dark:text-gray-100">{{ $item['jumlah_display'] ?? (number_format($item['jumlah']) . ' ' . $item['satuan_label']) }}</span>
                                     </td>
                                     <td class="px-3 py-3 text-right text-gray-700 dark:text-gray-300 font-mono text-xs">Rp {{ number_format($item['harga_beli'] ?? 0, 0, ',', '.') }}</td>
                                     <td class="px-3 py-3 text-right font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs">Rp {{ number_format(($item['harga_beli'] ?? 0) * ($item['jumlah'] ?? 0), 0, ',', '.') }}</td>

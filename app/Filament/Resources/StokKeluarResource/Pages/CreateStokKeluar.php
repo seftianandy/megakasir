@@ -38,6 +38,7 @@ class CreateStokKeluar extends Page implements HasForms
 
     // Per-row input state (indexed by stok_masuk_id)
     public array $rowInput = [];
+    public array $manualKeterangan = [];
 
     // ─── Mount ────────────────────────────────────────────────────────────────
 
@@ -45,6 +46,7 @@ class CreateStokKeluar extends Page implements HasForms
     {
         // Reset row inputs
         $this->rowInput = [];
+        $this->manualKeterangan = [];
     }
 
     // ─── Header Actions ───────────────────────────────────────────────────────
@@ -100,7 +102,7 @@ class CreateStokKeluar extends Page implements HasForms
         return StokMasuk::query()
             ->where('nota_pembelian_id', $this->selectedNotaId)
             ->where('sisa_terkecil', '>', 0)
-            ->with(['produk.satuanProduk', 'produk.hargaEceranAktif.satuanEceran', 'satuan'])
+            ->with(['produk.satuanProduk', 'produk.hargaEceranAktif.satuanEceran', 'produk.hargaEceranAktif.satuanPaket', 'satuan'])
             ->orderBy('id')
             ->get();
     }
@@ -124,7 +126,7 @@ class CreateStokKeluar extends Page implements HasForms
 
     public function addToKeranjang(int $stokMasukId): void
     {
-        $sm = StokMasuk::with(['produk.satuanProduk', 'produk.hargaEceranAktif.satuanEceran', 'satuan'])->find($stokMasukId);
+        $sm = StokMasuk::with(['produk.satuanProduk', 'produk.hargaEceranAktif.satuanEceran', 'produk.hargaEceranAktif.satuanPaket', 'satuan'])->find($stokMasukId);
         if (!$sm) {
             Notification::make()->title('Data stok tidak ditemukan')->danger()->send();
             return;
@@ -132,19 +134,27 @@ class CreateStokKeluar extends Page implements HasForms
 
         $produk = $sm->produk;
         $input  = $this->rowInput[$stokMasukId] ?? [];
-        $jumlah = (int) ($input['jumlah'] ?? 0);
         $kategori = $input['kategori_keluar'] ?? '';
         $keterangan = $input['keterangan'] ?? '';
 
-        // Max in smallest unit
-        $maxQty = (int) $sm->sisa_terkecil;
+        $info = $this->getSisaInfo($sm);
+        $maxQty = $info['max_qty'];
+
+        // Hitung jumlah (dalam satuan terkecil) dari input — konversi paket+eceran jika produk punya multi-satuan
+        if ($info['has_konversi']) {
+            $jumlahPaket  = (int) ($input['jumlah_paket'] ?? 0);
+            $jumlahEceran = (int) ($input['jumlah_eceran'] ?? 0);
+            $jumlah = ($jumlahPaket * $info['jumlah_per_paket']) + $jumlahEceran;
+        } else {
+            $jumlah = (int) ($input['jumlah'] ?? 0);
+        }
 
         if ($jumlah < 1) {
             Notification::make()->title('Jumlah harus minimal 1')->warning()->send();
             return;
         }
         if ($jumlah > $maxQty) {
-            Notification::make()->title("Jumlah melebihi sisa stok ({$maxQty})")->warning()->send();
+            Notification::make()->title("Jumlah melebihi sisa stok ({$info['display']})")->warning()->send();
             return;
         }
         if (!$kategori) {
@@ -152,16 +162,22 @@ class CreateStokKeluar extends Page implements HasForms
             return;
         }
 
-        // Determine satuan label (smallest unit)
-        $satuanLabel = $this->getSmallestUnitLabel($sm);
+        // Label tampilan jumlah yang dikeluarkan (pakai format konversi jika ada)
+        if ($info['has_konversi']) {
+            $jumlahDisplay = $produk->konversiDariSatuanTerkecil($jumlah, $info['satuan_paket_id'])['display']
+                ?? ($jumlah . ' ' . $info['satuan_label']);
+        } else {
+            $jumlahDisplay = $jumlah . ' ' . $info['satuan_label'];
+        }
 
         $row = [
             'stok_masuk_id' => $stokMasukId,
             'produk_id'     => $produk->id,
             'produk_label'  => ($produk->kode_produk ? $produk->kode_produk . ' - ' : '') . $produk->nama_produk,
             'jumlah'        => $jumlah,
+            'jumlah_display' => $jumlahDisplay,
             'max_jumlah'    => $maxQty,
-            'satuan_label'  => $satuanLabel,
+            'satuan_label'  => $info['satuan_label'],
             'harga_beli'    => (float) ($sm->harga_beli ?? 0),
             'kategori_keluar' => $kategori,
             'keterangan'    => $keterangan,
@@ -186,6 +202,7 @@ class CreateStokKeluar extends Page implements HasForms
 
         // Reset row input
         unset($this->rowInput[$stokMasukId]);
+        unset($this->manualKeterangan[$stokMasukId]);
     }
 
     public function removeKeranjangItem(int $index): void
@@ -259,9 +276,84 @@ class CreateStokKeluar extends Page implements HasForms
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
+    public function updated($propertyName, $value): void
+    {
+        if (str_starts_with($propertyName, 'rowInput.')) {
+            $parts = explode('.', $propertyName);
+            if (count($parts) === 3 && is_numeric($parts[1])) {
+                $stokMasukId = (int) $parts[1];
+                $field = $parts[2];
+
+                if ($field === 'keterangan') {
+                    $this->manualKeterangan[$stokMasukId] = true;
+                } elseif (in_array($field, ['kategori_keluar', 'jumlah', 'jumlah_paket', 'jumlah_eceran'])) {
+                    if ($field === 'kategori_keluar' && !$value) {
+                        unset($this->manualKeterangan[$stokMasukId]);
+                    }
+
+                    $currentKategori = $this->rowInput[$stokMasukId]['kategori_keluar'] ?? '';
+                    if ($currentKategori && empty($this->manualKeterangan[$stokMasukId])) {
+                        $this->autoFillKeterangan($stokMasukId);
+                    }
+                }
+            }
+        }
+    }
+
+    public function autoFillKeterangan(int $stokMasukId): void
+    {
+        $input = $this->rowInput[$stokMasukId] ?? [];
+        $kategori = $input['kategori_keluar'] ?? '';
+        if (!$kategori) {
+            return;
+        }
+
+        $sm = StokMasuk::with(['produk.satuanProduk', 'produk.hargaEceranAktif.satuanEceran', 'produk.hargaEceranAktif.satuanPaket', 'satuan', 'notaPembelian'])->find($stokMasukId);
+        if (!$sm) {
+            return;
+        }
+
+        $produk = $sm->produk;
+        $info = $this->getSisaInfo($sm);
+
+        if ($info['has_konversi']) {
+            $jumlahPaket  = (int) ($input['jumlah_paket'] ?? 0);
+            $jumlahEceran = (int) ($input['jumlah_eceran'] ?? 0);
+
+            $jumlahParts = [];
+            if ($jumlahPaket > 0) {
+                $jumlahParts[] = $jumlahPaket . ' ' . $info['satuan_paket_label'];
+            }
+            if ($jumlahEceran > 0) {
+                $jumlahParts[] = $jumlahEceran . ' ' . $info['satuan_label'];
+            }
+            if (empty($jumlahParts)) {
+                $jumlahDisplay = '0 ' . $info['satuan_label'];
+            } else {
+                $jumlahDisplay = implode(' ', $jumlahParts);
+            }
+        } else {
+            $jumlah = (int) ($input['jumlah'] ?? 0);
+            $jumlahDisplay = $jumlah . ' ' . $info['satuan_label'];
+        }
+
+        $namaProduk = $produk?->nama_produk ?? '—';
+        $noNota = $sm->notaPembelian?->no_nota ?? null;
+        $tanggalSekarang = Carbon::now()->translatedFormat('d F Y');
+
+        $notaText = $noNota ? " dalam no nota {$noNota}" : "";
+        $keterangan = "Stok keluar atas produk {$namaProduk} dengan kategori {$kategori}{$notaText} dengan jumlah {$jumlahDisplay} pada tanggal {$tanggalSekarang}";
+
+        $this->rowInput[$stokMasukId]['keterangan'] = $keterangan;
+    }
+
     /**
      * Get display info for a StokMasuk's remaining stock.
-     * Returns [display_string, max_qty_int, satuan_label]
+     *
+     * Selalu menyimpan sisa & max dalam satuan terkecil (basis FIFO), tapi jika
+     * produk punya >1 jenis satuan jual (mis. pack & pcs), 'display' ditampilkan
+     * dalam format gabungan "1 pack + 2 pcs" dan disertai info konversi untuk
+     * input ganda (jumlah_paket + jumlah_eceran).
      */
     public function getSisaInfo(StokMasuk $sm): array
     {
@@ -269,33 +361,43 @@ class CreateStokKeluar extends Page implements HasForms
         $sisaTerkecil = (int) ($sm->sisa_terkecil ?? 0);
 
         if (!$produk) {
-            return [$sisaTerkecil . ' unit', $sisaTerkecil, 'unit'];
+            return [
+                'display'      => $sisaTerkecil . ' unit',
+                'max_qty'      => $sisaTerkecil,
+                'satuan_label' => 'unit',
+                'has_konversi' => false,
+            ];
         }
 
-        // If product has harga_eceran (multiple selling units)
+        // Produk punya >1 jenis satuan jual (mis. pack & pcs)
         if ($produk->has_harga_eceran && $produk->hargaEceranAktif) {
             $he = $produk->hargaEceranAktif;
-            $satuanEceran = $he->satuanEceran?->nama_satuan ?? 'pcs';
-            return [$sisaTerkecil . ' ' . $satuanEceran, $sisaTerkecil, $satuanEceran];
+            $satuanEceranLabel = $he->satuanEceran?->nama_satuan ?? 'pcs';
+            $satuanPaketLabel  = $he->satuanPaket?->nama_satuan ?? 'pack';
+            $jumlahPerPaket    = (int) $he->jumlah_per_paket;
+
+            $converted = $jumlahPerPaket > 0
+                ? $produk->konversiDariSatuanTerkecil($sisaTerkecil, $he->satuan_paket_id)
+                : null;
+
+            return [
+                'display'           => $converted['display'] ?? ($sisaTerkecil . ' ' . $satuanEceranLabel),
+                'max_qty'           => $sisaTerkecil,
+                'satuan_label'      => $satuanEceranLabel,
+                'has_konversi'      => $jumlahPerPaket > 0,
+                'satuan_paket_label' => $satuanPaketLabel,
+                'satuan_paket_id'   => $he->satuan_paket_id,
+                'jumlah_per_paket'  => $jumlahPerPaket,
+            ];
         }
 
-        // No conversion — show in product's satuan
+        // Tidak ada konversi — tampilkan dalam satuan produk
         $satuanNama = $sm->satuan?->nama_satuan ?? $produk->satuanProduk?->nama_satuan ?? 'unit';
-        return [$sisaTerkecil . ' ' . $satuanNama, $sisaTerkecil, $satuanNama];
-    }
-
-    /**
-     * Get smallest unit label for a StokMasuk
-     */
-    protected function getSmallestUnitLabel(StokMasuk $sm): string
-    {
-        $produk = $sm->produk;
-        if (!$produk) return 'unit';
-
-        if ($produk->has_harga_eceran && $produk->hargaEceranAktif) {
-            return $produk->hargaEceranAktif->satuanEceran?->nama_satuan ?? 'pcs';
-        }
-
-        return $sm->satuan?->nama_satuan ?? $produk->satuanProduk?->nama_satuan ?? 'unit';
+        return [
+            'display'      => $sisaTerkecil . ' ' . $satuanNama,
+            'max_qty'      => $sisaTerkecil,
+            'satuan_label' => $satuanNama,
+            'has_konversi' => false,
+        ];
     }
 }
