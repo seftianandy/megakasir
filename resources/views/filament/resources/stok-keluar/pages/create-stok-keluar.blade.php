@@ -26,7 +26,16 @@
                     @endforeach
                 </select>
             </div>
-            @if($filterDari || $filterSampai || $filterSupplier)
+            <div class="flex flex-col gap-1">
+                <label class="text-xs font-medium text-gray-600 dark:text-gray-400">Kadaluarsa</label>
+                <select wire:model.live="filterKadaluarsa"
+                    class="text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-primary-500">
+                    <option value="">Semua</option>
+                    <option value="mendekati">🟡 Mendekati Kadaluarsa</option>
+                    <option value="sudah">🔴 Sudah Kadaluarsa</option>
+                </select>
+            </div>
+            @if($filterDari || $filterSampai || $filterSupplier || $filterKadaluarsa)
                 <button wire:click="resetFilter"
                     class="self-end text-xs text-red-500 hover:text-red-700 flex items-center gap-1 pb-2">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -62,7 +71,14 @@
                             onmouseover="@if(!$isSelected) this.style.backgroundColor='#f9fafb'; @endif"
                             onmouseout="@if(!$isSelected) this.style.backgroundColor='#ffffff'; @endif"
                         >
-                            <td class="px-4 py-4 font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs">{{ $nota->no_nota }}</td>
+                            <td class="px-4 py-4 font-semibold text-gray-900 dark:text-gray-100 font-mono text-xs">
+                                {{ $nota->no_nota }}
+                                @if($nota->has_sudah_kadaluarsa)
+                                    <span title="Ada produk sudah kadaluarsa" style="margin-left:4px;">🔴</span>
+                                @elseif($nota->has_mendekati_kadaluarsa)
+                                    <span title="Ada produk mendekati kadaluarsa" style="margin-left:4px;">🟡</span>
+                                @endif
+                            </td>
                             <td class="px-4 py-4 text-gray-600 dark:text-gray-400 text-xs">
                                 @php
                                     $supplierNames = collect($nota->stokMasuks)

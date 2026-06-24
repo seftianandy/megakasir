@@ -70,6 +70,7 @@
                                 <th class="px-3 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Harga Beli</th>
                                 <th class="px-3 py-3 text-right text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Subtotal</th>
                                 <th class="px-3 py-3 text-center text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Tgl Masuk</th>
+                                <th class="px-3 py-3 text-center text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Tgl Kadaluarsa</th>
                                 <th class="px-3 py-3 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Keterangan</th>
                                 <th class="px-3 py-3 text-center text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Aksi</th>
                             </tr>
@@ -114,6 +115,10 @@
                                         {{ \Carbon\Carbon::parse($item['tanggal_masuk'])->format('d M Y') }}
                                     </td>
 
+                                    <td class="px-3 py-3 text-center text-gray-600 dark:text-gray-400 text-xs">
+                                        {{ !empty($item['tanggal_kadaluarsa']) ? \Carbon\Carbon::parse($item['tanggal_kadaluarsa'])->format('d M Y') : '—' }}
+                                    </td>
+
                                     <td class="px-3 py-3 text-gray-500 dark:text-gray-400 text-xs max-w-xs truncate" title="{{ $item['keterangan'] }}">
                                         {{ $item['keterangan'] ?: '—' }}
                                     </td>
@@ -153,7 +158,7 @@
                                 <td class="px-3 py-3 text-right text-base font-bold text-gray-900 dark:text-gray-100 font-mono">
                                     {{ $this->totalKeranjang }}
                                 </td>
-                                <td colspan="3"></td>
+                                <td colspan="4"></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -168,8 +173,8 @@
                         border: 1px solid;
 
                         @if(($notaData['is_flash'] ?? false))
-                            background-color: #faf5ff;
-                            border-color: #d8b4fe;
+                            background-color: #fef3eeff;
+                            border-color: #ff9564ff;
                         @elseif(($notaData['status'] ?? '') === 'selesai')
                             background-color: #f0fdf4;
                             border-color: #bbf7d0;
@@ -191,7 +196,7 @@
                             font-weight: 600;
 
                             @if(($notaData['is_flash'] ?? false))
-                                color: #7e22ce;
+                                color: #994621;
                             @elseif(($notaData['status'] ?? '') === 'selesai')
                                 color: #15803d;
                             @elseif(($notaData['status'] ?? '') === 'proses')
@@ -223,13 +228,12 @@
                     <x-filament::button
                         wire:click="saveAll"
                         wire:loading.attr="disabled"
-                        color="{{ ($notaData['is_flash'] ?? false) ? 'success' : 'primary' }}"
                         size="lg"
                         icon="{{ ($notaData['is_flash'] ?? false) ? 'heroicon-o-bolt' : 'heroicon-o-check' }}"
                     >
                         <span wire:loading.remove wire:target="saveAll">
                             @if($notaData['is_flash'] ?? false)
-                                ⚡ Simpan & Selesai ({{ count($keranjang) }} item)
+                                Simpan & Selesai ({{ count($keranjang) }} item)
                             @else
                                 Simpan ({{ count($keranjang) }} item)
                             @endif

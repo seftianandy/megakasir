@@ -33,7 +33,7 @@ class NotaPembelianResource extends Resource
     protected static ?string $label = 'Nota Pembelian';
 
     protected static ?string $slug = 'nota-pembelian';
-    
+
     protected static ?string $navigationGroup = 'Mutasi Stok';
 
     protected static ?int $navigationSort = 4;

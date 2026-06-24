@@ -288,19 +288,71 @@ class Produk extends Model
      */
     public function getStokDisplayAttribute(): string
     {
+        return $this->formatJumlahTerkecil((int) $this->stok);
+    }
+
+    /**
+     * Format jumlah (dalam satuan terkecil) jadi string mudah dibaca, mis.
+     * "1 Bungkus + 2 Pcs" untuk produk multi-satuan, atau "7 Pcs" untuk produk biasa.
+     */
+    public function formatJumlahTerkecil(int $jumlah): string
+    {
         if (!$this->has_harga_eceran) {
-            return $this->stok . ' ' . $this->satuanProduk->nama_satuan;
+            return number_format($jumlah, 0, ',', '.') . ' ' . ($this->satuanProduk->nama_satuan ?? 'unit');
         }
 
         $hargaEceran = $this->hargaEceranAktif;
 
-        if (!$hargaEceran) {
-            return $this->stok . ' ' . $this->satuanProduk->nama_satuan;
+        if (!$hargaEceran || (int) $hargaEceran->jumlah_per_paket <= 0) {
+            return number_format($jumlah, 0, ',', '.') . ' ' . ($hargaEceran?->satuanEceran?->nama_satuan ?? $this->satuanProduk->nama_satuan ?? 'unit');
         }
 
-        $converted = $this->konversiDariSatuanTerkecil($this->stok, $hargaEceran->satuan_paket_id);
+        $converted = $this->konversiDariSatuanTerkecil($jumlah, $hargaEceran->satuan_paket_id);
 
-        return $converted['display'] ?? ($this->stok . ' ' . $hargaEceran->satuanEceran->nama_satuan);
+        return $converted['display'] ?? (number_format($jumlah, 0, ',', '.') . ' ' . $hargaEceran->satuanEceran->nama_satuan);
+    }
+
+    /** Apakah produk punya multi-satuan jual (pack & eceran) dengan konversi valid. */
+    public function hasKonversiAktif(): bool
+    {
+        return (bool) ($this->has_harga_eceran
+            && $this->hargaEceranAktif
+            && (int) $this->hargaEceranAktif->jumlah_per_paket > 0);
+    }
+
+    public function satuanPaketLabel(): ?string
+    {
+        return $this->hargaEceranAktif?->satuanPaket?->nama_satuan;
+    }
+
+    public function satuanEceranLabel(): ?string
+    {
+        return $this->hargaEceranAktif?->satuanEceran?->nama_satuan ?? $this->satuanProduk?->nama_satuan;
+    }
+
+    /** Pecah jumlah (satuan terkecil) jadi [paket, eceran] untuk input/tampilan ganda. */
+    public function decomposeJumlahTerkecil(int $jumlah): array
+    {
+        if (!$this->hasKonversiAktif()) {
+            return ['paket' => 0, 'eceran' => $jumlah];
+        }
+
+        $jumlahPerPaket = (int) $this->hargaEceranAktif->jumlah_per_paket;
+
+        return [
+            'paket'  => intdiv($jumlah, $jumlahPerPaket),
+            'eceran' => $jumlah % $jumlahPerPaket,
+        ];
+    }
+
+    /** Gabungkan input paket+eceran jadi total jumlah dalam satuan terkecil. */
+    public function gabungJumlahTerkecil(int $paket, int $eceran): int
+    {
+        if (!$this->hasKonversiAktif()) {
+            return $eceran;
+        }
+
+        return ($paket * (int) $this->hargaEceranAktif->jumlah_per_paket) + $eceran;
     }
 
     // ==========================================

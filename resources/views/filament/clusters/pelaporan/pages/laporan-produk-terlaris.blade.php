@@ -36,8 +36,8 @@
             <x-filament::card>
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="text-lg font-semibold">🔥 Produk Terlaris — {{ $this->namaSupplierActive }}</h3>
-                    <x-filament::button wire:click="exportExcel" icon="heroicon-o-arrow-down-tray" color="success" size="sm">
-                        Export Excel
+                    <x-filament::button wire:click="exportExcel" icon="heroicon-o-arrow-down-tray" color="gray" size="sm">
+                        Download Laporan
                     </x-filament::button>
                 </div>
                 <div class="overflow-x-auto">
@@ -161,8 +161,8 @@
                             Produk yang terjual di bawah rata-rata pada periode ini. Anjuran restok berdasarkan histori 90 hari.
                         </p>
                     </div>
-                    <x-filament::button wire:click="exportExcelJarang" icon="heroicon-o-arrow-down-tray" color="warning" size="sm">
-                        Export Excel
+                    <x-filament::button wire:click="exportExcelJarang" icon="heroicon-o-arrow-down-tray" color="gray" size="sm">
+                        Download Laporan
                     </x-filament::button>
                 </div>
 
@@ -303,8 +303,8 @@
                             Produk aktif yang tidak terjual sama sekali pada periode ini. Anjuran bersifat informatif.
                         </p>
                     </div>
-                    <x-filament::button wire:click="exportExcelTidakLaku" icon="heroicon-o-arrow-down-tray" color="danger" size="sm">
-                        Export Excel
+                    <x-filament::button wire:click="exportExcelTidakLaku" icon="heroicon-o-arrow-down-tray" color="gray" size="sm">
+                        Download Laporan
                     </x-filament::button>
                 </div>
 

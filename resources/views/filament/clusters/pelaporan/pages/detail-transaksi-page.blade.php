@@ -47,6 +47,34 @@
             </x-filament::card>
         @endif
 
+        {{-- Keterangan: transaksi tidak bisa dibatalkan karena masih ada tanggungan kasbon --}}
+        @if($transaksi->status_transaksi !== 'batal' && $transaksi->isKasbon())
+            <x-filament::card
+                style="
+                    border: 1px solid #fcd34d;
+                    background-color: #fffbeb;
+                "
+            >
+                <div class="flex items-start gap-3">
+                    <x-filament::icon
+                        icon="heroicon-o-exclamation-triangle"
+                        class="w-5 h-5 flex-shrink-0 mt-0.5"
+                        style="color: #d97706;"
+                    />
+
+                    <p
+                        class="text-sm"
+                        style="color: #92400e;"
+                    >
+                        Transaksi ini tidak dapat dibatalkan karena masih terdapat tanggungan (kasbon) sebesar
+                        <strong>Rp {{ number_format($transaksi->sisa_pembayaran, 0, ',', '.') }}</strong>
+                        yang belum lunas.
+                        Selesaikan pembayaran terlebih dahulu sebelum transaksi dapat dibatalkan.
+                    </p>
+                </div>
+            </x-filament::card>
+        @endif
+
         {{-- Info Transaksi --}}
         <x-filament::card>
             <div class="mb-4">
@@ -208,7 +236,9 @@
                     @else
                         <div class="flex justify-between text-sm">
                             <span class="text-gray-600">Kurang Pembayaran:</span>
-                            <span class="font-semibold text-red-600">Rp {{ number_format($transaksi->sisa_pembayaran, 0, ',', '.') }}</span>
+                            <span class="font-semibold" style="color: #dc2626;">
+                                Rp {{ number_format($transaksi->sisa_pembayaran, 0, ',', '.') }}
+                            </span>
                         </div>
                     @endif
                 </div>

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\StokKeluarResource\Pages;
 
 use App\Filament\Resources\StokKeluarResource;
+use App\Filament\Widgets\ProdukKadaluarsaWidget;
 use App\Models\NotaPembelian;
 use App\Models\StokKeluar;
 use App\Models\StokMasuk;
@@ -31,9 +32,10 @@ class CreateStokKeluar extends Page implements HasForms
     public int   $editingIndex   = -1;
 
     // Filters
-    public ?string $filterDari     = null;
-    public ?string $filterSampai   = null;
-    public ?string $filterSupplier = '';
+    public ?string $filterDari        = null;
+    public ?string $filterSampai      = null;
+    public ?string $filterSupplier    = '';
+    public string  $filterKadaluarsa  = '';
     public int     $notaPerPage    = 15;
 
     // Per-row input state (indexed by stok_masuk_id)
@@ -47,6 +49,21 @@ class CreateStokKeluar extends Page implements HasForms
         // Reset row inputs
         $this->rowInput = [];
         $this->manualKeterangan = [];
+
+        // Datang dari aksi "Tambah Stok Keluar" di laporan kadaluarsa — langsung
+        // buka nota terkait & pre-isi kategori "Kedaluwarsa" untuk batch tersebut.
+        $stokMasukId = request()->query('stok_masuk_id');
+        if ($stokMasukId) {
+            $sm = StokMasuk::find((int) $stokMasukId);
+            if ($sm && $sm->nota_pembelian_id) {
+                $this->selectedNotaId = $sm->nota_pembelian_id;
+                $this->rowInput[$sm->id]['kategori_keluar'] = 'Kedaluwarsa';
+                // updated() hanya bereaksi terhadap perubahan state dari frontend,
+                // jadi keterangan harus digenerate manual di sini juga.
+                $this->autoFillKeterangan($sm->id);
+                $this->dispatch('scroll-to-detail-keluar');
+            }
+        }
     }
 
     // ─── Header Actions ───────────────────────────────────────────────────────
@@ -62,6 +79,15 @@ class CreateStokKeluar extends Page implements HasForms
         ];
     }
 
+    // ─── Widgets ──────────────────────────────────────────────────────────────
+
+    public function getHeaderWidgets(): array
+    {
+        return [
+            ProdukKadaluarsaWidget::class,
+        ];
+    }
+
     // ─── Data: Tabel Nota ─────────────────────────────────────────────────────
 
     public function getNotasProperty()
@@ -71,7 +97,11 @@ class CreateStokKeluar extends Page implements HasForms
             ->whereHas('stokMasuks', fn ($q) => $q->where('sisa_terkecil', '>', 0))
             ->withCount('stokMasuks')
             ->with(['supplier', 'stokMasuks.produk.supplier'])
-            ->withSum('stokMasuks as total_nilai_item', DB::raw('jumlah * harga_beli'));
+            ->withSum('stokMasuks as total_nilai_item', DB::raw('jumlah * harga_beli'))
+            ->withExists([
+                'stokMasuks as has_sudah_kadaluarsa' => fn ($q) => $q->sudahKadaluarsa(),
+                'stokMasuks as has_mendekati_kadaluarsa' => fn ($q) => $q->mendekatiKadaluarsa(),
+            ]);
 
         if ($this->filterDari) {
             $query->whereDate('tanggal_selesai', '>=', $this->filterDari);
@@ -81,6 +111,11 @@ class CreateStokKeluar extends Page implements HasForms
         }
         if ($this->filterSupplier !== '' && $this->filterSupplier !== null) {
             $query->where('supplier_id', $this->filterSupplier);
+        }
+        if ($this->filterKadaluarsa === 'mendekati') {
+            $query->whereHas('stokMasuks', fn ($q) => $q->mendekatiKadaluarsa());
+        } elseif ($this->filterKadaluarsa === 'sudah') {
+            $query->whereHas('stokMasuks', fn ($q) => $q->sudahKadaluarsa());
         }
 
         return $query->orderByDesc('tanggal_selesai')
@@ -216,9 +251,10 @@ class CreateStokKeluar extends Page implements HasForms
 
     public function resetFilter(): void
     {
-        $this->filterDari     = null;
-        $this->filterSampai   = null;
-        $this->filterSupplier = '';
+        $this->filterDari       = null;
+        $this->filterSampai     = null;
+        $this->filterSupplier   = '';
+        $this->filterKadaluarsa = '';
     }
 
     // ─── Simpan Semua ─────────────────────────────────────────────────────────

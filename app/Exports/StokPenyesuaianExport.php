@@ -40,14 +40,19 @@ class StokPenyesuaianExport implements FromCollection, WithHeadings, WithStyles,
             $statusSelisih = 'SESUAI';
         }
 
+        $produk = $penyesuaian->produk;
+        $prefix = $penyesuaian->selisih > 0 ? '+' : ($penyesuaian->selisih < 0 ? '-' : '');
+
         return [
+            $penyesuaian->opnameStok->nomor_opname ?? '-',
+            $penyesuaian->opnameStok->deskripsi ?? '-',
             \Carbon\Carbon::parse($penyesuaian->tanggal_penyesuaian)->format('d/m/Y'),
-            "'" . $penyesuaian->produk->kode_produk ?? '-', // Akan diformat sebagai text
+            "'" . ($penyesuaian->produk->kode_produk ?? '-'), // Akan diformat sebagai text
             $penyesuaian->produk->nama_produk ?? '-',
             $penyesuaian->produk->kategoriProduk->nama_kategori ?? '-',
-            $penyesuaian->stok_sistem,
-            $penyesuaian->stok_fisik,
-            ($penyesuaian->selisih > 0 ? '+' : '') . $penyesuaian->selisih,
+            $produk ? $produk->formatJumlahTerkecil((int) $penyesuaian->stok_sistem) : $penyesuaian->stok_sistem,
+            $produk ? $produk->formatJumlahTerkecil((int) $penyesuaian->stok_fisik) : $penyesuaian->stok_fisik,
+            $prefix . ($produk ? $produk->formatJumlahTerkecil(abs((int) $penyesuaian->selisih)) : abs($penyesuaian->selisih)),
             $statusSelisih,
             $penyesuaian->keterangan ?? '-',
             $penyesuaian->user->name ?? '-',
@@ -58,6 +63,8 @@ class StokPenyesuaianExport implements FromCollection, WithHeadings, WithStyles,
     public function headings(): array
     {
         return [
+            'Nomor Opname',
+            'Deskripsi',
             'Tanggal Penyesuaian',
             'Kode Produk',
             'Nama Produk',
@@ -75,7 +82,7 @@ class StokPenyesuaianExport implements FromCollection, WithHeadings, WithStyles,
     public function columnFormats(): array
     {
         return [
-            'B' => NumberFormat::FORMAT_TEXT, // Kolom B (Kode Produk) sebagai TEXT
+            'D' => NumberFormat::FORMAT_TEXT, // Kolom D (Kode Produk) sebagai TEXT
         ];
     }
 
@@ -90,16 +97,16 @@ class StokPenyesuaianExport implements FromCollection, WithHeadings, WithStyles,
         $kontak = trim("{$alamat} | Telp: {$telepon} | {$email}", ' |');
 
         // ===== KOP LAPORAN =====
-        $sheet->mergeCells('A1:K1');
+        $sheet->mergeCells('A1:M1');
         $sheet->setCellValue('A1', strtoupper($namaToko));
 
-        $sheet->mergeCells('A2:K2');
+        $sheet->mergeCells('A2:M2');
         $sheet->setCellValue('A2', $kontak);
 
-        $sheet->mergeCells('A3:K3');
+        $sheet->mergeCells('A3:M3');
         $sheet->setCellValue('A3', 'LAPORAN STOK OPNAME');
 
-        $sheet->mergeCells('A4:K4');
+        $sheet->mergeCells('A4:M4');
         $sheet->setCellValue(
             'A4',
             'Periode: ' . now()->translatedFormat('F Y')
@@ -114,11 +121,11 @@ class StokPenyesuaianExport implements FromCollection, WithHeadings, WithStyles,
         $sheet->getStyle('A1:A4')->getAlignment()->setHorizontal('center');
 
         // Garis pemisah
-        $sheet->mergeCells('A5:K5');
+        $sheet->mergeCells('A5:M5');
         $sheet->getStyle('A5')->getBorders()->getBottom()->setBorderStyle('thin');
 
         // Style untuk header
-        $sheet->getStyle('A6:K6')->applyFromArray([
+        $sheet->getStyle('A6:M6')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'color' => ['rgb' => 'FFFFFF'],
@@ -130,13 +137,13 @@ class StokPenyesuaianExport implements FromCollection, WithHeadings, WithStyles,
         ]);
 
         // Auto width untuk semua kolom
-        foreach (range('A', 'K') as $col) {
+        foreach (range('A', 'M') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
         // Set kolom Kode Produk sebagai text (tambahan untuk memastikan)
         $lastRow = $this->penyesuaians->count() + 6;
-        $sheet->getStyle('B7:B' . $lastRow)
+        $sheet->getStyle('D7:D' . $lastRow)
             ->getNumberFormat()
             ->setFormatCode(NumberFormat::FORMAT_TEXT);
 
@@ -144,14 +151,14 @@ class StokPenyesuaianExport implements FromCollection, WithHeadings, WithStyles,
         $rowNumber = 7; // Mulai dari baris data pertama
         foreach ($this->penyesuaians as $penyesuaian) {
             if ($penyesuaian->selisih > 0) {
-                $sheet->getStyle("A{$rowNumber}:K{$rowNumber}")->applyFromArray([
+                $sheet->getStyle("A{$rowNumber}:M{$rowNumber}")->applyFromArray([
                     'fill' => [
                         'fillType' => 'solid',
                         'startColor' => ['rgb' => 'E2EFDA'],
                     ],
                 ]);
             } elseif ($penyesuaian->selisih < 0) {
-                $sheet->getStyle("A{$rowNumber}:K{$rowNumber}")->applyFromArray([
+                $sheet->getStyle("A{$rowNumber}:M{$rowNumber}")->applyFromArray([
                     'fill' => [
                         'fillType' => 'solid',
                         'startColor' => ['rgb' => 'FCE4D6'],

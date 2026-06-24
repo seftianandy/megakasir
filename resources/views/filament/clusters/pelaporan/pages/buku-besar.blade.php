@@ -106,11 +106,11 @@
                     <div class="flex gap-2">
                         <x-filament::button
                             wire:click="downloadExcel"
-                            color="success"
+                            color="gray"
                             icon="heroicon-o-arrow-down-tray"
                             size="sm"
                         >
-                            Export Excel
+                            Download Laporan
                         </x-filament::button>
 
                         <x-filament::button

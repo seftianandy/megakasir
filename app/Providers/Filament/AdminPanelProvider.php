@@ -94,6 +94,9 @@ class AdminPanelProvider extends PanelProvider
 
                 // 5️⃣ Grafik laba kotor harian
                 \App\Filament\Widgets\GrafikLabaHarianWidget::class,
+
+                // 6️⃣ Peringatan produk kadaluarsa
+                \App\Filament\Widgets\ProdukKadaluarsaWidget::class,
             ])
             ->middleware([
                 EncryptCookies::class,

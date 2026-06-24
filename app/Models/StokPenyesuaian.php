@@ -16,6 +16,7 @@ class StokPenyesuaian extends Model
     protected $table = 'stok_penyesuaians';
 
     protected $fillable = [
+        'opname_stok_id',
         'produk_id',
         'stok_sistem',
         'stok_fisik',
@@ -34,6 +35,11 @@ class StokPenyesuaian extends Model
     ];
 
     // Relasi
+    public function opnameStok()
+    {
+        return $this->belongsTo(OpnameStok::class, 'opname_stok_id');
+    }
+
     public function produk()
     {
         return $this->belongsTo(Produk::class, 'produk_id');
@@ -68,16 +74,19 @@ class StokPenyesuaian extends Model
                 // Jika ada kelebihan stok (selisih > 0)
                 if ($penyesuaian->selisih > 0) {
                     // Buat stok masuk tambahan dengan FIFO
-                    // PENTING: Jangan increment stok di sini, biarkan StokMasuk observer yang handle
+                    // PENTING: Jangan increment stok di sini, biarkan StokMasuk observer yang handle.
+                    // `selisih` sudah dalam satuan terkecil (dibandingkan langsung dengan produk->stok
+                    // yang juga satuan terkecil), jadi satuan_id HARUS diset ke satuan terkecil produk
+                    // agar StokMasuk::prosesSelesai() tidak mengonversi ulang (mengalikan jumlah_per_paket
+                    // dua kali untuk produk multi-satuan).
                     $stokMasuk = StokMasuk::create([
-                        'produk_id' => $produk->id, // Tambah produk_id
+                        'produk_id' => $produk->id,
                         'jumlah' => $penyesuaian->selisih,
-                        'sisa_jumlah' => $penyesuaian->selisih,
+                        'satuan_id' => $produk->satuan_terkecil_id,
                         'harga_beli' => $produk->harga_beli ?? 0,
                         'tanggal_masuk' => $penyesuaian->tanggal_penyesuaian,
                         'keterangan' => 'Penyesuaian stok opname (kelebihan) - ' . ($penyesuaian->keterangan ?? ''),
                         'user_id' => $penyesuaian->user_id,
-                        'supplier_id' => null,
                     ]);
 
                     Log::info('Stok masuk dari penyesuaian opname', [
@@ -92,10 +101,12 @@ class StokPenyesuaian extends Model
                 elseif ($penyesuaian->selisih < 0) {
                     $jumlahKurang = abs($penyesuaian->selisih);
 
-                    // Buat StokKeluar - Model StokKeluar akan handle FIFO, decrement stok, dan pengeluaran otomatis
+                    // Buat StokKeluar - Model StokKeluar akan handle FIFO (berbasis sisa_terkecil),
+                    // decrement stok, dan pengeluaran otomatis. `jumlahKurang` sudah satuan terkecil.
                     $stokKeluar = StokKeluar::create([
                         'produk_id' => $produk->id,
                         'jumlah' => $jumlahKurang,
+                        'kategori_keluar' => 'Penyesuaian',
                         'tanggal_keluar' => $penyesuaian->tanggal_penyesuaian,
                         'keterangan' => $penyesuaian->keterangan ?: 'Penyesuaian stok opname (kekurangan/kehilangan)',
                         'stok_masuk_id' => null, // FIFO otomatis
@@ -145,7 +156,7 @@ class StokPenyesuaian extends Model
                 'id' => $penyesuaian->id,
                 'produk' => $penyesuaian->produk->nama_produk,
                 'selisih' => $penyesuaian->selisih,
-                'user' => Auth::name(),
+                'user' => Auth::user()?->name,
             ]);
         });
     }

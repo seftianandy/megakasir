@@ -27,13 +27,15 @@ class StokMasuk extends Model
         'jumlah_terkecil',
         'sisa_terkecil',
         'tanggal_masuk',
+        'tanggal_kadaluarsa',
         'keterangan',
         'harga_beli',
         'user_id',
     ];
 
     protected $casts = [
-        'tanggal_masuk'   => 'datetime',
+        'tanggal_masuk'      => 'datetime',
+        'tanggal_kadaluarsa' => 'date',
         'jumlah'          => 'integer',
         'jumlah_order'    => 'integer',
         'jumlah_diterima' => 'integer',
@@ -234,5 +236,39 @@ class StokMasuk extends Model
         $converted = $this->produk->konversiDariSatuanTerkecil($this->sisa_terkecil, $this->satuan_id);
 
         return $converted['display'] ?? ($this->sisa_terkecil . ' unit');
+    }
+
+    // ==========================================
+    // SCOPE & ACCESSOR KADALUARSA
+    // ==========================================
+
+    /** Batch dengan stok kadaluarsa dalam <=30 hari ke depan (masih ada sisa stok). */
+    public function scopeMendekatiKadaluarsa($query, int $hari = 30)
+    {
+        return $query->whereNotNull('tanggal_kadaluarsa')
+            ->whereDate('tanggal_kadaluarsa', '>=', now()->startOfDay())
+            ->whereDate('tanggal_kadaluarsa', '<=', now()->addDays($hari)->endOfDay())
+            ->where('sisa_terkecil', '>', 0);
+    }
+
+    /** Batch yang tanggal kadaluarsanya sudah lewat (masih ada sisa stok). */
+    public function scopeSudahKadaluarsa($query)
+    {
+        return $query->whereNotNull('tanggal_kadaluarsa')
+            ->whereDate('tanggal_kadaluarsa', '<', now()->startOfDay())
+            ->where('sisa_terkecil', '>', 0);
+    }
+
+    /**
+     * Selisih hari ke tanggal_kadaluarsa. Positif = masih sisa sekian hari,
+     * negatif = sudah lewat sekian hari, null jika tanggal_kadaluarsa kosong.
+     */
+    public function getSisaHariKadaluarsaAttribute(): ?int
+    {
+        if (!$this->tanggal_kadaluarsa) {
+            return null;
+        }
+
+        return (int) now()->startOfDay()->diffInDays($this->tanggal_kadaluarsa, false);
     }
 }

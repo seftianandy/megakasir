@@ -90,7 +90,7 @@ class DetailTransaksiPage extends Page implements HasForms
                 ->label('Batalkan Transaksi')
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
-                ->visible(fn () => !in_array($this->transaksi->status_transaksi, ['batal']))
+                ->visible(fn () => !in_array($this->transaksi->status_transaksi, ['batal']) && !$this->transaksi->isKasbon())
                 ->requiresConfirmation()
                 ->modalHeading('Batalkan Transaksi')
                 ->modalDescription('Apakah Anda yakin ingin membatalkan transaksi ini? Stok produk akan dikembalikan.')

@@ -156,34 +156,11 @@ class CreateStokMasuk extends Page implements HasForms
                             ->required()
                             ->searchable()
                             ->extraAttributes(['id' => 'produk-select-container'])
-                            ->getSearchResultsUsing(function (string $search): array {
-                                $search     = strtolower($search);
-                                $supplierId = $this->notaData['supplier_id'] ?? null;
-
-                                return Produk::query()
-                                    ->with('supplier')
-                                    ->when($supplierId, fn ($q) => $q->where('supplier_id', $supplierId))
-                                    ->where('is_active', true)
-                                    ->where(function ($q) use ($search) {
-                                        $q->whereRaw('LOWER(nama_produk) LIKE ?', ["%{$search}%"])
-                                            ->orWhereRaw('LOWER(kode_produk) LIKE ?', ["%{$search}%"])
-                                            ->orWhereRaw('LOWER(barcode) LIKE ?', ["%{$search}%"]);
-                                    })
-                                    ->limit(50)
-                                    ->get()
-                                    ->mapWithKeys(fn ($p) => [
-                                        $p->id => implode(' - ', array_filter([
-                                            $p->supplier?->name,
-                                            $p->kode_produk,
-                                            $p->barcode,
-                                            $p->nama_produk,
-                                        ])),
-                                    ])
-                                    ->toArray();
-                            })
+                            ->options(fn (): array => $this->queryProdukOptions())
+                            ->getSearchResultsUsing(fn (string $search): array => $this->queryProdukOptions($search))
                             ->getOptionLabelUsing(fn ($value) => optional(
                                 Produk::with('supplier')->find($value),
-                                fn ($p) => implode(' - ', array_filter([
+                                fn ($p) => implode(' | ', array_filter([
                                     $p->supplier?->name,
                                     $p->kode_produk,
                                     $p->barcode,
@@ -210,12 +187,28 @@ class CreateStokMasuk extends Page implements HasForms
                             DatePicker::make('tanggal_masuk')
                                 ->label('Tanggal Masuk')
                                 ->required()
+                                ->native(false)
                                 ->default(now()->format('Y-m-d'))
                                 ->live()
                                 ->afterStateUpdated(fn (Set $set, Get $get) =>
                                     $this->updateItemKeterangan($set, $get)
                                 ),
                         ]),
+
+                        DatePicker::make('tanggal_kadaluarsa')
+                            ->label('Tgl Kadaluarsa (opsional)')
+                            ->native(false)
+                            ->minDate(fn (Get $get) => $get('tanggal_masuk') ? \Carbon\Carbon::parse($get('tanggal_masuk'))->startOfDay() : now()->startOfDay())
+                            ->validationMessages([
+                                'after_or_equal' => 'Tanggal kadaluarsa harus setelah atau sama dengan tanggal masuk.',
+                            ])
+                            ->helperText('Kosongkan jika produk tidak punya tanggal kadaluarsa.')
+                            ->live()
+                            ->afterStateUpdated(function ($state, Get $get) {
+                                if ($state) {
+                                    $this->notifyKadaluarsa($get('tanggal_masuk') ?: now()->format('Y-m-d'), $state);
+                                }
+                            }),
 
                         Textarea::make('keterangan')
                             ->label('Keterangan')
@@ -310,6 +303,7 @@ class CreateStokMasuk extends Page implements HasForms
             'catatan_selisih' => '',
             'harga_beli'    => $produk->harga_beli ?? 0,
             'tanggal_masuk' => $data['tanggal_masuk'],
+            'tanggal_kadaluarsa' => $data['tanggal_kadaluarsa'] ?? null,
             'keterangan'    => $data['keterangan'] ?? '',
             // Jika flash atau status langsung selesai, jumlah_diterima = jumlah
             'is_flash'      => $isFlash || $status === NotaPembelian::STATUS_SELESAI,
@@ -341,6 +335,7 @@ class CreateStokMasuk extends Page implements HasForms
             'produk_id'     => $item['produk_id'],
             'jumlah'        => $item['jumlah'],
             'tanggal_masuk' => $item['tanggal_masuk'],
+            'tanggal_kadaluarsa' => $item['tanggal_kadaluarsa'] ?? null,
             'keterangan'    => $item['keterangan'],
         ]);
     }
@@ -413,6 +408,7 @@ class CreateStokMasuk extends Page implements HasForms
                     'jumlah'            => $item['jumlah'],
                     'jumlah_order'      => $item['jumlah'],
                     'tanggal_masuk'     => $item['tanggal_masuk'],
+                    'tanggal_kadaluarsa' => $item['tanggal_kadaluarsa'] ?? null,
                     'keterangan'        => $item['keterangan'],
                     'user_id'           => auth()->id(),
                 ]);
@@ -449,10 +445,73 @@ class CreateStokMasuk extends Page implements HasForms
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
+    /**
+     * Tampilkan notifikasi peringatan jika tanggal kadaluarsa yang diisi sudah lewat
+     * (relatif terhadap tanggal masuk) atau mendekati kadaluarsa (≤ 30 hari).
+     */
+    private function notifyKadaluarsa(string $tanggalMasuk, ?string $tanggalKadaluarsa): void
+    {
+        if (!$tanggalKadaluarsa) {
+            return;
+        }
+
+        $hariSelisih = \Carbon\Carbon::parse($tanggalMasuk)->startOfDay()
+            ->diffInDays(\Carbon\Carbon::parse($tanggalKadaluarsa)->startOfDay(), false);
+
+        if ($hariSelisih <= 0) {
+            Notification::make()
+                ->title('⚠️ Produk Sudah Kadaluarsa')
+                ->body('Tanggal kadaluarsa yang diisi sama dengan atau sebelum tanggal masuk — produk ini sudah kadaluarsa.')
+                ->danger()
+                ->send();
+        } elseif ($hariSelisih <= 30) {
+            Notification::make()
+                ->title('⏰ Produk Akan Segera Kadaluarsa')
+                ->body("Produk ini akan kadaluarsa dalam {$hariSelisih} hari.")
+                ->warning()
+                ->send();
+        }
+    }
+
+    /**
+     * Daftar opsi produk untuk Select 'produk_id' — dipakai sebagai daftar default
+     * (saat dropdown dibuka, sebelum mengetik) maupun hasil pencarian live.
+     * Difilter oleh supplier_id jika filter supplier dipilih di notaForm.
+     */
+    private function queryProdukOptions(?string $search = null): array
+    {
+        $supplierId = $this->notaData['supplier_id'] ?? null;
+
+        return Produk::query()
+            ->with('supplier')
+            ->when($supplierId, fn ($q) => $q->where('supplier_id', $supplierId))
+            ->where('is_active', true)
+            ->when($search, function ($q) use ($search) {
+                $search = strtolower($search);
+                $q->where(function ($q) use ($search) {
+                    $q->whereRaw('LOWER(nama_produk) LIKE ?', ["%{$search}%"])
+                        ->orWhereRaw('LOWER(kode_produk) LIKE ?', ["%{$search}%"])
+                        ->orWhereRaw('LOWER(barcode) LIKE ?', ["%{$search}%"]);
+                });
+            })
+            ->orderBy('nama_produk')
+            ->limit(50)
+            ->get()
+            ->mapWithKeys(fn ($p) => [
+                $p->id => implode(' | ', array_filter([
+                    $p->supplier?->name,
+                    $p->kode_produk,
+                    $p->barcode,
+                    $p->nama_produk,
+                ])),
+            ])
+            ->toArray();
+    }
+
     private function buildProdukLabel(?Produk $produk): string
     {
         if (!$produk) return '—';
-        return implode(' - ', array_filter([
+        return implode(' | ', array_filter([
             $produk->supplier?->name,
             $produk->kode_produk,
             $produk->nama_produk,
@@ -481,6 +540,7 @@ class CreateStokMasuk extends Page implements HasForms
             'produk_id'     => null,
             'jumlah'        => null,
             'tanggal_masuk' => now()->format('Y-m-d'),
+            'tanggal_kadaluarsa' => null,
             'keterangan'    => '',
         ]);
     }
