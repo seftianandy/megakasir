@@ -122,16 +122,41 @@ class LaporanNeraca extends Page implements HasForms
         $totalPemasukan = \App\Models\Pemasukan::where('tanggal', '<=', $endDate)
             ->sum('jumlah');
 
-        $totalPenjualan = Transaksi::where('tanggal_transaksi', '<=', $endDate)
+        // Kas dari penjualan lunas (dibayar penuh saat transaksi).
+        // Exclude transaksi yang pernah lewat kasbon (lalu lunas karena dicicil penuh) —
+        // sudah terhitung lewat $totalKasbonDibayar di bawah berdasarkan PembayaranKasbon.
+        $totalPenjualanLunas = Transaksi::where('tanggal_transaksi', '<=', $endDate)
             ->where('status_transaksi', '!=', 'batal')
+            ->where('status_pembayaran', 'lunas')
+            ->whereDoesntHave('pembayaranKasbon')
             ->sum('total_bayar');
 
-        $totalPengeluaran = Pengeluaran::where('tanggal', '<=', $endDate)
-            ->sum('jumlah');
+        // Kas dari kasbon/cicilan: jumlahkan SEMUA pembayaran yang benar-benar masuk
+        // (DP awal + pelunasan susulan), bukan hanya total_bayar transaksi awal
+        $totalKasbonDibayar = \App\Models\PembayaranKasbon::where('tanggal_bayar', '<=', $endDate)
+            ->whereHas('transaksi', fn ($q) => $q->where('status_transaksi', '!=', 'batal'))
+            ->sum('jumlah_bayar');
 
-        // ❗ KURANGI NILAI PERSEDIAAN (stok yang belum jadi beban)
-        return ($totalPemasukan + $totalPenjualan - $totalPengeluaran)
-            - $this->persediaanBarang;
+        $totalPenjualan = $totalPenjualanLunas + $totalKasbonDibayar;
+
+        // Pengeluaran tunai riil (operasional + pembelian stok).
+        // stok_keluar_id (kerugian/write-off barang) dikecualikan karena bukan
+        // pengeluaran kas, melainkan penyusutan nilai persediaan yang sudah
+        // tercermin lewat berkurangnya sisa_terkecil di persediaanBarang.
+        // Filter tanggal cek kedua kolom (format baru & lama) -- kolom 'tanggal' mentah
+        // di DB sering NULL untuk baris yang dibuat lewat field legacy.
+        $totalPengeluaranTunai = Pengeluaran::where(function ($query) use ($endDate) {
+                $query->where('tanggal', '<=', $endDate)
+                    ->orWhere('tanggal_pengeluaran', '<=', $endDate);
+            })
+            ->whereNull('stok_keluar_id')
+            ->get()
+            ->sum(fn ($item) => $item->jumlah ?? $item->jumlah_pengeluaran ?? 0);
+
+        // Persediaan TIDAK dikurangkan lagi di sini: nilai pembelian stok
+        // sudah terhitung sebagai pengeluaran tunai di atas, jadi mengurangi
+        // persediaan sekali lagi akan menghitung biayanya dua kali.
+        return $totalPemasukan + $totalPenjualan - $totalPengeluaranTunai;
     }
 
     public function getPiutangProperty(): float
@@ -204,11 +229,24 @@ class LaporanNeraca extends Page implements HasForms
     }
 
     /**
-     * Modal Awal dari tabel pemasukan
+     * Modal Awal = saldo modal pada opening balance terakhir + modal tambahan
+     * (Pemasukan::saldoAwal) yang masuk setelah tanggal cutoff tersebut.
+     * Dihitung independen dari Aktiva agar validasi neraca bermakna.
      */
     public function getModalAwalProperty(): float
     {
-        return $this->totalAktiva - $this->labaDitahan;
+        $endDate = $this->getEndOfDate();
+        $cutoffDate = $this->getCutoffDate();
+        $ob = $this->getOpeningBalance();
+
+        $modalAwalSnapshot = $ob ? $ob->modal_awal : 0;
+
+        $modalTambahan = \App\Models\Pemasukan::saldoAwal()
+            ->where('tanggal', '>', $cutoffDate)
+            ->where('tanggal', '<=', $endDate)
+            ->sum('jumlah');
+
+        return $modalAwalSnapshot + $modalTambahan;
     }
 
     // public function getLabaDitahanProperty(): float
@@ -243,10 +281,17 @@ class LaporanNeraca extends Page implements HasForms
         });
 
         // ✅ HANYA PENGELUARAN OPERASIONAL
-        $bebanOperasional = Pengeluaran::where('tanggal', '<=', $endDate)
+        // Filter tanggal cek kedua kolom (format baru & lama), dan sum lewat accessor
+        // getJumlahAttribute() agar baris lama yang hanya punya jumlah_pengeluaran
+        // (kolom jumlah NULL di DB) tidak hilang dari perhitungan.
+        $bebanOperasional = Pengeluaran::where(function ($query) use ($endDate) {
+                $query->where('tanggal', '<=', $endDate)
+                    ->orWhere('tanggal_pengeluaran', '<=', $endDate);
+            })
             ->whereNull('stok_masuk_id')
             ->whereNull('stok_keluar_id')
-            ->sum('jumlah');
+            ->get()
+            ->sum(fn ($item) => $item->jumlah ?? $item->jumlah_pengeluaran ?? 0);
 
         return $labaKotor - $bebanOperasional;
     }
@@ -256,9 +301,14 @@ class LaporanNeraca extends Page implements HasForms
         return 0;
     }
 
+    /**
+     * Total Modal = Modal Awal + Laba Ditahan - Penarikan Modal.
+     * Dihitung dari komponennya sendiri (bukan dipaksa = totalAktiva - totalKewajiban)
+     * supaya getNeracaBalanceProperty() bisa benar-benar mendeteksi selisih.
+     */
     public function getTotalModalProperty(): float
     {
-        return $this->totalAktiva - $this->totalKewajiban;
+        return $this->modalAwal + $this->labaDitahan - $this->penarikanModal;
     }
 
     public function getTotalPassivaProperty(): float

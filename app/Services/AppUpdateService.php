@@ -180,6 +180,33 @@ class AppUpdateService
     }
 
     /**
+     * Ambil versi terbaru dari cache TANPA memicu network call baru ke GitHub.
+     * Dipakai oleh badge navigasi & notifikasi yang dievaluasi di setiap request --
+     * supaya cek ke GitHub hanya terjadi saat user klik tombol "Cek Update"
+     * (atau dari scheduler harian), bukan di setiap page load.
+     */
+    public function peekLatestVersion(): ?array
+    {
+        return Cache::get('app_latest_version');
+    }
+
+    /**
+     * Sama seperti hasUpdate(), tapi hanya berdasarkan data yang sudah ter-cache
+     * sebelumnya (dari klik "Cek Update" atau scheduler) -- tidak memicu
+     * pengecekan baru ke GitHub.
+     */
+    public function peekHasUpdate(): bool
+    {
+        $latest = $this->peekLatestVersion();
+
+        if (!$latest) {
+            return false;
+        }
+
+        return version_compare($latest['version'], $this->getCurrentVersion(), '>');
+    }
+
+    /**
      * Get local git commits
      */
     public function getLocalCommits(int $limit = 10): array

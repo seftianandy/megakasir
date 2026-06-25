@@ -62,8 +62,19 @@ class ProdukHargaHistoryResource extends Resource
             ->defaultSort('mulai_berlaku', 'desc')
             ->deferLoading()
             ->columns([
-                Tables\Columns\TextColumn::make('produk.kode_produk')
+                Tables\Columns\TextColumn::make('kode')
                     ->label('Kode')
+                    ->getStateUsing(function ($record) {
+                        $produk = $record->produk;
+                        return $produk->barcode ?: ($produk->kode_produk ?? '-');
+                    })
+                    ->badge()
+                    ->color(function ($record): string {
+                        return $record->produk->barcode ? 'info' : 'gray';
+                    })
+                    ->description(function ($record): string {
+                        return $record->produk->barcode ? 'Barcode' : 'SKU';
+                    })
                     ->searchable()
                     ->sortable()
                     ->toggleable()
@@ -240,7 +251,7 @@ class ProdukHargaHistoryResource extends Resource
             ->headerActions([
                 ExportAction::make('export_all')
                     ->label('Download Semua')
-                    ->color('success')
+                    ->color('gray')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->exports([
                         ExcelExport::make()
@@ -277,7 +288,7 @@ class ProdukHargaHistoryResource extends Resource
                 // Download dengan Range Tanggal
                 Action::make('export_range')
                     ->label('Download Per Periode')
-                    ->color('primary')
+                    ->color('gray')
                     ->icon('heroicon-o-calendar')
                     ->form([
                         Forms\Components\DatePicker::make('start_date')
