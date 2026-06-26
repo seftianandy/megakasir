@@ -35,6 +35,7 @@ class StokProdukExport implements FromCollection, WithHeadings, WithStyles, With
                 return [
                     $index + 1,
                     "'" . $produk->kode_produk,
+                    "'" . ($produk->barcode ?? '-'),
                     $produk->nama_produk,
                     $produk->kategoriProduk->nama_kategori ?? '-',
                     $produk->stok,
@@ -51,6 +52,7 @@ class StokProdukExport implements FromCollection, WithHeadings, WithStyles, With
                     \Carbon\Carbon::parse($mutasi['tanggal'])->format('d/m/Y H:i'),
                     $mutasi['jenis'],
                     $mutasi['kode_produk'],
+                    "'" . ($mutasi['barcode'] ?? '-'),
                     $mutasi['produk'],
                     $mutasi['jumlah'],
                     $mutasi['satuan'],
@@ -67,6 +69,7 @@ class StokProdukExport implements FromCollection, WithHeadings, WithStyles, With
             return [
                 '#',
                 'Kode',
+                'Barcode',
                 'Nama Produk',
                 'Kategori',
                 'Stok',
@@ -81,6 +84,7 @@ class StokProdukExport implements FromCollection, WithHeadings, WithStyles, With
                 'Tanggal',
                 'Jenis',
                 'Kode',
+                'Barcode',
                 'Produk',
                 'Jumlah',
                 'Satuan',
@@ -101,16 +105,16 @@ class StokProdukExport implements FromCollection, WithHeadings, WithStyles, With
         $kontak = trim("{$alamat} | Telp: {$telepon} | {$email}", ' |');
 
         // ===== KOP LAPORAN =====
-        $sheet->mergeCells('A1:I1');
+        $sheet->mergeCells('A1:J1');
         $sheet->setCellValue('A1', strtoupper($namaToko));
 
-        $sheet->mergeCells('A2:I2');
+        $sheet->mergeCells('A2:J2');
         $sheet->setCellValue('A2', $kontak);
 
-        $sheet->mergeCells('A3:I3');
+        $sheet->mergeCells('A3:J3');
         $sheet->setCellValue('A3', 'LAPORAN STOK PRODUK');
 
-        $sheet->mergeCells('A4:I4');
+        $sheet->mergeCells('A4:J4');
         $sheet->setCellValue(
             'A4',
             'Periode: ' . now()->translatedFormat('F Y')
@@ -125,11 +129,11 @@ class StokProdukExport implements FromCollection, WithHeadings, WithStyles, With
         $sheet->getStyle('A1:A4')->getAlignment()->setHorizontal('center');
 
         // Garis pemisah
-        $sheet->mergeCells('A5:I5');
+        $sheet->mergeCells('A5:J5');
         $sheet->getStyle('A5')->getBorders()->getBottom()->setBorderStyle('thin');
 
         // Style untuk header
-        $sheet->getStyle('A6:I6')->applyFromArray([
+        $sheet->getStyle('A6:J6')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'color' => ['rgb' => 'FFFFFF'],
@@ -141,7 +145,7 @@ class StokProdukExport implements FromCollection, WithHeadings, WithStyles, With
         ]);
 
         // Auto width untuk semua kolom
-        foreach (range('A', 'I') as $col) {
+        foreach (range('A', 'J') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
     }
@@ -155,10 +159,10 @@ class StokProdukExport implements FromCollection, WithHeadings, WithStyles, With
     {
         if ($this->data['tab'] === 'stok_tersedia') {
             return [
-                'E' => NumberFormat::FORMAT_NUMBER,
                 'F' => NumberFormat::FORMAT_NUMBER,
                 'G' => NumberFormat::FORMAT_NUMBER,
                 'H' => NumberFormat::FORMAT_NUMBER,
+                'I' => NumberFormat::FORMAT_NUMBER,
             ];
         }
 

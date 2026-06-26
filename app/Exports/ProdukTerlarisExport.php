@@ -30,6 +30,7 @@ class ProdukTerlarisExport implements FromCollection, WithHeadings, WithStyles, 
             return [
                 $index + 1,
                 "'" . $item->kode_produk,
+                "'" . ($item->barcode ?? '-'),
                 $item->nama_produk,
                 $item->jumlah_transaksi,
                 $item->total_qty,
@@ -44,6 +45,7 @@ class ProdukTerlarisExport implements FromCollection, WithHeadings, WithStyles, 
         return [
             'Rank',
             'Kode Produk',
+            'Barcode',
             'Nama Produk',
             'Jumlah Transaksi',
             'Total Qty Terjual',
@@ -63,16 +65,16 @@ class ProdukTerlarisExport implements FromCollection, WithHeadings, WithStyles, 
         $kontak = trim("{$alamat} | Telp: {$telepon} | {$email}", ' |');
 
         // ===== KOP LAPORAN =====
-        $sheet->mergeCells('A1:G1');
+        $sheet->mergeCells('A1:H1');
         $sheet->setCellValue('A1', strtoupper($namaToko));
 
-        $sheet->mergeCells('A2:G2');
+        $sheet->mergeCells('A2:H2');
         $sheet->setCellValue('A2', $kontak);
 
-        $sheet->mergeCells('A3:G3');
+        $sheet->mergeCells('A3:H3');
         $sheet->setCellValue('A3', 'LAPORAN PENJUALAN PRODUK TERLARIS');
 
-        $sheet->mergeCells('A4:G4');
+        $sheet->mergeCells('A4:H4');
         $sheet->setCellValue(
             'A4',
             'Periode: ' . now()->translatedFormat('F Y')
@@ -87,11 +89,11 @@ class ProdukTerlarisExport implements FromCollection, WithHeadings, WithStyles, 
         $sheet->getStyle('A1:A4')->getAlignment()->setHorizontal('center');
 
         // Garis pemisah
-        $sheet->mergeCells('A5:G5');
+        $sheet->mergeCells('A5:H5');
         $sheet->getStyle('A5')->getBorders()->getBottom()->setBorderStyle('thin');
 
         // Style untuk header
-        $sheet->getStyle('A6:G6')->applyFromArray([
+        $sheet->getStyle('A6:H6')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'color' => ['rgb' => 'FFFFFF'],
@@ -103,7 +105,7 @@ class ProdukTerlarisExport implements FromCollection, WithHeadings, WithStyles, 
         ]);
 
         // Auto width untuk semua kolom
-        foreach (range('A', 'G') as $col) {
+        foreach (range('A', 'H') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
     }
@@ -116,10 +118,10 @@ class ProdukTerlarisExport implements FromCollection, WithHeadings, WithStyles, 
     public function columnFormats(): array
     {
         return [
-            'D' => NumberFormat::FORMAT_NUMBER,
             'E' => NumberFormat::FORMAT_NUMBER,
             'F' => NumberFormat::FORMAT_NUMBER,
             'G' => NumberFormat::FORMAT_NUMBER,
+            'H' => NumberFormat::FORMAT_NUMBER,
         ];
     }
 }

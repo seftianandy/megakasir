@@ -49,6 +49,11 @@ class PembayaranKasbon extends Model
             }
         });
 
+        // Catat jurnal penerimaan kas & pengurangan piutang (sekali saat dibuat)
+        static::created(function ($pembayaran) {
+            app(\App\Services\JurnalService::class)->pembayaranKasbon($pembayaran);
+        });
+
         // Update sisa pembayaran transaksi setelah save
         static::saved(function ($pembayaran) {
             $pembayaran->updateSisaPembayaran();

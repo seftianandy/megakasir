@@ -171,9 +171,9 @@
                 @else
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm border border-gray-200 dark:border-gray-700" style="min-width: 900px">
-                            <thead class="bg-amber-600 text-white">
+                            <thead style="background-color: #d97706; color: #ffffff;">
                                 <tr>
-                                    <th class="p-3 text-center border-b border-amber-700" style="width:50px">No</th>
+                                    <th class="p-3 text-center" style="width:50px; border-bottom: 1px solid #b45309;">No</th>
                                     <th class="p-3 text-left border-b border-amber-700">Kode</th>
                                     <th class="p-3 text-left border-b border-amber-700">Nama Produk</th>
                                     <th class="p-3 text-left border-b border-amber-700">Supplier</th>
@@ -315,9 +315,9 @@
                 @else
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm border border-gray-200 dark:border-gray-700" style="min-width: 800px">
-                            <thead class="bg-red-600 text-white">
+                            <thead style="background-color: #dc2626; color: #ffffff;">
                                 <tr>
-                                    <th class="p-3 text-center border-b border-red-700" style="width:50px">No</th>
+                                    <th class="p-3 text-center" style="width:50px; border-bottom: 1px solid #b91c1c;">No</th>
                                     <th class="p-3 text-left border-b border-red-700">Kode</th>
                                     <th class="p-3 text-left border-b border-red-700">Nama Produk</th>
                                     <th class="p-3 text-left border-b border-red-700">Supplier</th>

@@ -12,6 +12,7 @@ class TutupBuku extends Model
 
     protected $fillable = [
         'periode',
+        'metode',
         'tanggal_awal',
         'tanggal_akhir',
         'total_penjualan',
@@ -69,6 +70,17 @@ class TutupBuku extends Model
 
         [$tahun, $bulanNum] = explode('-', $this->periode);
         return $bulan[$bulanNum] . ' ' . $tahun;
+    }
+
+    /**
+     * Accessor untuk label metode tutup buku
+     */
+    public function getNamaMetodeAttribute(): string
+    {
+        return match ($this->metode) {
+            'badan_usaha' => 'Badan Usaha (PT/CV) — tutup ke Laba Ditahan',
+            default => 'Perorangan (UMKM) — tutup ke Modal Pemilik',
+        };
     }
 
     /**

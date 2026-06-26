@@ -35,6 +35,7 @@ class TutupBukuPage extends Page implements HasTable, Forms\Contracts\HasForms
     protected static ?string $title = 'Tutup Buku Bulanan';
 
     public ?string $periode = null;
+    public ?string $metode = 'perorangan';
     public ?string $tanggal_awal = null;
     public ?string $tanggal_akhir = null;
     public ?string $catatan = null;
@@ -117,6 +118,18 @@ class TutupBukuPage extends Page implements HasTable, Forms\Contracts\HasForms
                         ->disabled(),
                 ]),
 
+            Forms\Components\Select::make('metode')
+                ->label('Metode Jurnal Penutup')
+                ->options([
+                    'perorangan' => 'Perorangan / UMKM — laba/rugi ditutup ke Modal Pemilik',
+                    'badan_usaha' => 'Badan Usaha (PT/CV) — laba/rugi diakumulasi ke Laba Ditahan',
+                ])
+                ->default('perorangan')
+                ->required()
+                ->native(false)
+                ->helperText('Tentukan ke mana saldo laba/rugi dipindahkan setelah akun pendapatan & beban ditutup melalui Ikhtisar Laba Rugi.')
+                ->columnSpanFull(),
+
             Forms\Components\Textarea::make('catatan')
                 ->label('Catatan (Opsional)')
                 ->rows(3)
@@ -186,7 +199,8 @@ class TutupBukuPage extends Page implements HasTable, Forms\Contracts\HasForms
                 $this->tanggal_awal,
                 $this->tanggal_akhir,
                 Auth::id(),
-                $this->catatan
+                $this->catatan,
+                $this->metode ?? 'perorangan'
             );
 
             Notification::make()
@@ -223,6 +237,7 @@ class TutupBukuPage extends Page implements HasTable, Forms\Contracts\HasForms
     {
         $lastMonth = now()->subMonth();
         $this->periode = $lastMonth->format('Y-m');
+        $this->metode = 'perorangan';
         $this->tanggal_awal = $lastMonth->startOfMonth()->toDateString();
         $this->tanggal_akhir = $lastMonth->endOfMonth()->toDateString();
         $this->catatan = null;

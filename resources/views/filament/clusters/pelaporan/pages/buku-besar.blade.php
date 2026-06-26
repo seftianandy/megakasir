@@ -149,6 +149,19 @@
                             </tr>
                         </thead>
                         <tbody>
+                            {{-- Saldo Awal (carry-over periode sebelumnya) --}}
+                            <tr class="border-b border-gray-200 dark:border-gray-700 bg-blue-50/50 dark:bg-blue-900/10">
+                                <td class="p-3 text-gray-500 dark:text-gray-400 italic" colspan="2">
+                                    Saldo Awal
+                                </td>
+                                <td class="p-3 text-right text-gray-400">-</td>
+                                <td class="p-3 text-right text-gray-400">-</td>
+                                <td class="p-3 text-right font-mono">
+                                    <span class="font-bold text-gray-900 dark:text-gray-100">
+                                        {{ number_format($summary['saldo_awal'], 0, ',', '.') }}
+                                    </span>
+                                </td>
+                            </tr>
                             @foreach ($rows as $index => $row)
                                 <tr class="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
                                     <td class="p-3 text-gray-700 dark:text-gray-300">

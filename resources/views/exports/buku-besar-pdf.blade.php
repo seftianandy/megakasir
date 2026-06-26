@@ -262,6 +262,14 @@
                 </tr>
             </thead>
             <tbody>
+                <tr>
+                    <td colspan="2" style="font-style: italic; color: #555;">Saldo Awal</td>
+                    <td class="text-right">-</td>
+                    <td class="text-right">-</td>
+                    <td class="text-right font-mono saldo-amount">
+                        {{ number_format($summary['saldo_awal'], 0, ',', '.') }}
+                    </td>
+                </tr>
                 @foreach ($rows as $row)
                     <tr>
                         <td>{{ \Carbon\Carbon::parse($row['tanggal'])->format('d/m/Y') }}</td>

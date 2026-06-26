@@ -22,28 +22,22 @@ class BukuBesarController extends Controller
         $akun = Akun::findOrFail($request->akun_id);
         $profil = PengaturanToko::first();
 
-        $rows = app(BukuBesarService::class)->bukuBesarAkun(
+        $result = app(BukuBesarService::class)->bukuBesarAkun(
             $akun,
             $request->tanggal_awal,
             $request->tanggal_akhir
         );
 
+        $rows = $result['rows'];
+        $saldoAwal = $result['saldo_awal'];
+
         // === SUMMARY (WAJIB DIHITUNG ULANG DI CONTROLLER) ===
         $summary = [
-            'saldo_awal' => 0,
-            'total_debit' => 0,
-            'total_kredit' => 0,
-            'saldo_akhir' => 0,
+            'saldo_awal' => $saldoAwal,
+            'total_debit' => array_sum(array_column($rows, 'debit')),
+            'total_kredit' => array_sum(array_column($rows, 'kredit')),
+            'saldo_akhir' => empty($rows) ? $saldoAwal : end($rows)['saldo'],
         ];
-
-        if (!empty($rows)) {
-            $summary['saldo_awal'] =
-                $rows[0]['saldo'] - $rows[0]['debit'] + $rows[0]['kredit'];
-
-            $summary['total_debit'] = array_sum(array_column($rows, 'debit'));
-            $summary['total_kredit'] = array_sum(array_column($rows, 'kredit'));
-            $summary['saldo_akhir'] = end($rows)['saldo'];
-        }
 
         $pdf = Pdf::loadView('exports.buku-besar-pdf', [
             'profil' => $profil,

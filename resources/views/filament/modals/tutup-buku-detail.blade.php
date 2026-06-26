@@ -26,6 +26,10 @@
             <div class="font-semibold">{{ $record->user->name ?? '-' }}</div>
             <div class="text-xs text-gray-500">{{ $record->created_at->format('d/m/Y H:i') }}</div>
         </div>
+        <div class="col-span-2">
+            <div class="text-sm text-gray-600 dark:text-gray-400">Metode Jurnal Penutup</div>
+            <div class="font-semibold">{{ $record->nama_metode }}</div>
+        </div>
     </div>
 
     {{-- Summary Cards --}}

@@ -41,6 +41,7 @@ class ProdukJarangTerjualExport implements FromCollection, WithHeadings, WithSty
             return [
                 $index + 1,
                 "'" . ($item->kode_produk ?? ''),
+                "'" . ($item->barcode ?? '-'),
                 $item->nama_produk,
                 $item->supplier_name ?? '-',
                 (int) $item->total_qty,
@@ -62,6 +63,7 @@ class ProdukJarangTerjualExport implements FromCollection, WithHeadings, WithSty
         return [
             'No',
             'Kode Produk',
+            'Barcode',
             'Nama Produk',
             'Supplier',
             'Terjual (Periode)',
@@ -89,7 +91,7 @@ class ProdukJarangTerjualExport implements FromCollection, WithHeadings, WithSty
         $telepon  = $this->toko->telepon ?? '';
         $email    = $this->toko->email ?? '';
         $kontak   = trim("{$alamat} | Telp: {$telepon} | {$email}", ' |');
-        $lastCol  = 'N';
+        $lastCol  = 'O';
         $range    = "A1:{$lastCol}";
 
         // KOP
@@ -137,7 +139,7 @@ class ProdukJarangTerjualExport implements FromCollection, WithHeadings, WithSty
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $bg]],
             ]);
             // Wrap text untuk kolom analisa & rekomendasi
-            $sheet->getStyle("M{$row}:N{$row}")->getAlignment()->setWrapText(true);
+            $sheet->getStyle("N{$row}:O{$row}")->getAlignment()->setWrapText(true);
         }
 
         // Border seluruh tabel
@@ -149,8 +151,8 @@ class ProdukJarangTerjualExport implements FromCollection, WithHeadings, WithSty
         }
 
         // Kolom analisa & rekomendasi: lebar fixed agar tidak terlalu lebar
-        $sheet->getColumnDimension('M')->setAutoSize(false)->setWidth(50);
         $sheet->getColumnDimension('N')->setAutoSize(false)->setWidth(50);
+        $sheet->getColumnDimension('O')->setAutoSize(false)->setWidth(50);
 
         // Freeze header
         $sheet->freezePane('A7');
@@ -159,11 +161,11 @@ class ProdukJarangTerjualExport implements FromCollection, WithHeadings, WithSty
     public function columnFormats(): array
     {
         return [
-            'E' => NumberFormat::FORMAT_NUMBER,
             'F' => NumberFormat::FORMAT_NUMBER,
-            'G' => NumberFormat::FORMAT_NUMBER_00,
-            'H' => NumberFormat::FORMAT_NUMBER,
+            'G' => NumberFormat::FORMAT_NUMBER,
+            'H' => NumberFormat::FORMAT_NUMBER_00,
             'I' => NumberFormat::FORMAT_NUMBER,
+            'J' => NumberFormat::FORMAT_NUMBER,
         ];
     }
 }

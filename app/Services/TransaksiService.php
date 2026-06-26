@@ -33,12 +33,17 @@ class TransaksiService
                 throw new \Exception('HPP belum terhitung, transaksi dibatalkan');
             }
 
-            // 4️⃣ Buat jurnal JIKA LUNAS
-            if (
-                $transaksi->status_transaksi !== 'batal' &&
-                $transaksi->status_pembayaran === 'lunas'
-            ) {
-                $this->jurnalService->penjualanTunai($transaksi);
+            // 4️⃣ Buat jurnal otomatis (kecuali transaksi batal)
+            if ($transaksi->status_transaksi !== 'batal') {
+                if ($transaksi->status_pembayaran === 'lunas') {
+                    // Penjualan tunai: Kas bertambah
+                    $this->jurnalService->penjualanTunai($transaksi);
+                } elseif (in_array($transaksi->status_pembayaran, ['kasbon', 'cicilan'], true)) {
+                    // Penjualan kredit: diakui sebagai Piutang Dagang.
+                    // Penerimaan kas (DP & angsuran) dijurnal terpisah lewat
+                    // event pembayaran kasbon.
+                    $this->jurnalService->penjualanKredit($transaksi);
+                }
             }
 
             return $transaksi;

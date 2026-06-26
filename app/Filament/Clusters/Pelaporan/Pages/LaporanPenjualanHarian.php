@@ -119,6 +119,7 @@ class LaporanPenjualanHarian extends Page implements HasForms
                     'kasir'             => $trx->user->name ?? '-',
                     'pelanggan'         => $trx->pelanggan->nama_pelanggan ?? 'Umum',
                     'item'              => $item->nama_produk ?? '-',
+                    'barcode'           => $item->barcode ?? $item->produk?->barcode ?? '-',
                     'satuan'            => $item->nama_satuan ?? '-',
                     'harga'             => $item->harga_satuan,
                     'jumlah'            => $item->jumlah,

@@ -12,6 +12,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use App\Models\PengaturanToko;
 
 class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, WithTitle, ShouldAutoSize, WithColumnFormatting
 {
@@ -21,7 +22,7 @@ class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, With
     public function __construct($data, $toko = null)
     {
         $this->data = $data;
-        $this->toko = $toko;
+        $this->toko = $toko ?? PengaturanToko::query()->first();
     }
 
     public function collection()
@@ -30,21 +31,22 @@ class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, With
 
         // Kosongkan 6 baris untuk KOP
         for ($i = 0; $i < 6; $i++) {
-            $rows->push(['', '', '', '', '', '', '']);
+            $rows->push(['', '', '', '', '', '', '', '']);
         }
 
         // Ringkasan
-        $rows->push(['RINGKASAN', '', '', '', '', '', '']);
-        $rows->push(['Total Transaksi', $this->data['ringkasan']['total_transaksi'], '', '', '', '', '']);
-        $rows->push(['Total Penjualan', (float) $this->data['ringkasan']['total_penjualan'], '', '', '', '', '']);
-        $rows->push(['Total HPP', (float) $this->data['ringkasan']['total_hpp'], '', '', '', '', '']);
-        $rows->push(['Total Laba Kotor', (float) $this->data['ringkasan']['total_laba_kotor'], '', '', '', '', '']);
-        $rows->push(['Margin Rata-rata', (float) $this->data['ringkasan']['margin_rata_rata'], '', '', '', '', '']);
+        $rows->push(['RINGKASAN', '', '', '', '', '', '', '']);
+        $rows->push(['Total Transaksi', $this->data['ringkasan']['total_transaksi'], '', '', '', '', '', '']);
+        $rows->push(['Total Penjualan', (float) $this->data['ringkasan']['total_penjualan'], '', '', '', '', '', '']);
+        $rows->push(['Total HPP', (float) $this->data['ringkasan']['total_hpp'], '', '', '', '', '', '']);
+        $rows->push(['Total Laba Kotor', (float) $this->data['ringkasan']['total_laba_kotor'], '', '', '', '', '', '']);
+        $rows->push(['Margin Rata-rata', (float) $this->data['ringkasan']['margin_rata_rata'], '', '', '', '', '', '']);
         $rows->push(['']); // Empty row
 
         // Header detail per produk
         $rows->push([
             'Kode Produk',
+            'Barcode',
             'Nama Produk',
             'Qty Terjual',
             'Total Penjualan',
@@ -57,6 +59,7 @@ class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, With
         foreach ($this->data['keuntungan_per_produk'] as $item) {
             $rows->push([
                 "'" . $item['kode_produk'],
+                "'" . ($item['barcode'] ?? '-'),
                 $item['nama_produk'],
                 $item['total_qty'],
                 (float) $item['total_penjualan'],
@@ -84,16 +87,16 @@ class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, With
         $kontak = trim("{$alamat} | Telp: {$telepon} | {$email}", ' |');
 
         // ===== KOP LAPORAN =====
-        $sheet->mergeCells('A1:G1');
+        $sheet->mergeCells('A1:H1');
         $sheet->setCellValue('A1', strtoupper($namaToko));
 
-        $sheet->mergeCells('A2:G2');
+        $sheet->mergeCells('A2:H2');
         $sheet->setCellValue('A2', $kontak);
 
-        $sheet->mergeCells('A3:G3');
+        $sheet->mergeCells('A3:H3');
         $sheet->setCellValue('A3', 'LAPORAN KEUNTUNGAN');
 
-        $sheet->mergeCells('A4:G4');
+        $sheet->mergeCells('A4:H4');
         $sheet->setCellValue(
             'A4',
             'Periode: ' . $this->data['tanggal_mulai'] . ' s/d ' . $this->data['tanggal_akhir']
@@ -108,13 +111,13 @@ class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, With
         $sheet->getStyle('A1:A4')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         // Garis pemisah
-        $sheet->mergeCells('A5:G5');
+        $sheet->mergeCells('A5:H5');
         $sheet->getStyle('A5')->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN);
 
         $sheet->getRowDimension(6)->setRowHeight(10);
 
         // Ringkasan Header (row 7)
-        $sheet->mergeCells('A7:G7');
+        $sheet->mergeCells('A7:H7');
         $sheet->getStyle('A7')->applyFromArray([
             'font' => ['bold' => true, 'size' => 13, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '4472C4']],
@@ -136,7 +139,7 @@ class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, With
         ]);
 
         // Header table detail (row 14)
-        $sheet->getStyle('A14:G14')->applyFromArray([
+        $sheet->getStyle('A14:H14')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '70AD47']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
@@ -144,7 +147,7 @@ class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, With
 
         // Border untuk data table
         $lastRow = 14 + count($this->data['keuntungan_per_produk']);
-        $sheet->getStyle("A14:G{$lastRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle("A14:H{$lastRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
         return [];
     }
@@ -152,12 +155,12 @@ class KeuntunganExport implements FromCollection, WithHeadings, WithStyles, With
     public function columnFormats(): array
     {
         return [
-            'B' => NumberFormat::FORMAT_NUMBER,
-            'C' => NumberFormat::FORMAT_NUMBER,
+            'B' => NumberFormat::FORMAT_NUMBER, // nilai ringkasan (kolom B)
             'D' => NumberFormat::FORMAT_NUMBER,
             'E' => NumberFormat::FORMAT_NUMBER,
             'F' => NumberFormat::FORMAT_NUMBER,
-            'G' => '0.00"%"',
+            'G' => NumberFormat::FORMAT_NUMBER,
+            'H' => '0.00"%"',
         ];
     }
 

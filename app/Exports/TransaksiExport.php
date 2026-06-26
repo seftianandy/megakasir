@@ -15,6 +15,9 @@ class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithC
 {
     protected $toko;
 
+    /** Kolom terakhir (data 22 kolom: A..V) */
+    protected string $lastCol = 'V';
+
     public function __construct(public $data)
     {
         $this->toko = PengaturanToko::query()->first();
@@ -29,6 +32,7 @@ class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithC
                 $item['kasir'] ?? '-',
                 $item['pelanggan'] ?? 'Umum',
                 $item['item'] ?? '-',
+                "'" . ($item['barcode'] ?? '-'),
                 $item['satuan'] ?? '-',
                 (float) ($item['harga'] ?? 0),
                 $item['jumlah'] ?? 0,
@@ -57,6 +61,7 @@ class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithC
             'Kasir',
             'Pelanggan',
             'Item',
+            'Barcode',
             'Satuan',
             'Harga',
             'Jumlah',
@@ -82,21 +87,21 @@ class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithC
         $alamat   = $this->toko->alamat ?? '';
         $telepon  = $this->toko->telepon ?? '';
         $email    = $this->toko->email ?? '';
-        $keterangan = $this->toko->keterangan ?? '';
 
         $kontak = trim("{$alamat} | Telp: {$telepon} | {$email}", ' |');
+        $lastCol = $this->lastCol;
 
         // ===== KOP LAPORAN =====
-        $sheet->mergeCells('A1:U1');
+        $sheet->mergeCells("A1:{$lastCol}1");
         $sheet->setCellValue('A1', strtoupper($namaToko));
 
-        $sheet->mergeCells('A2:U2');
+        $sheet->mergeCells("A2:{$lastCol}2");
         $sheet->setCellValue('A2', $kontak);
 
-        $sheet->mergeCells('A3:U3');
+        $sheet->mergeCells("A3:{$lastCol}3");
         $sheet->setCellValue('A3', 'LAPORAN PENJUALAN HARIAN');
 
-        $sheet->mergeCells('A4:U4');
+        $sheet->mergeCells("A4:{$lastCol}4");
         $sheet->setCellValue(
             'A4',
             'Periode: ' . now()->translatedFormat('F Y')
@@ -111,11 +116,11 @@ class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithC
         $sheet->getStyle('A1:A4')->getAlignment()->setHorizontal('center');
 
         // Garis pemisah
-        $sheet->mergeCells('A5:U5');
+        $sheet->mergeCells("A5:{$lastCol}5");
         $sheet->getStyle('A5')->getBorders()->getBottom()->setBorderStyle('thin');
 
         // Style untuk header
-        $sheet->getStyle('A6:U6')->applyFromArray([
+        $sheet->getStyle("A6:{$lastCol}6")->applyFromArray([
             'font' => [
                 'bold' => true,
                 'color' => ['rgb' => 'FFFFFF'],
@@ -127,7 +132,7 @@ class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithC
         ]);
 
         // Auto width untuk semua kolom
-        foreach (range('A', 'K') as $col) {
+        foreach (range('A', $lastCol) as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
     }
@@ -140,7 +145,8 @@ class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithC
     public function columnFormats(): array
     {
         return [
-            'G' => NumberFormat::FORMAT_NUMBER,
+            'A' => NumberFormat::FORMAT_TEXT,   // Nota
+            'F' => NumberFormat::FORMAT_TEXT,   // Barcode
             'H' => NumberFormat::FORMAT_NUMBER,
             'I' => NumberFormat::FORMAT_NUMBER,
             'J' => NumberFormat::FORMAT_NUMBER,
@@ -152,6 +158,7 @@ class TransaksiExport implements FromCollection, WithHeadings, WithStyles, WithC
             'P' => NumberFormat::FORMAT_NUMBER,
             'Q' => NumberFormat::FORMAT_NUMBER,
             'R' => NumberFormat::FORMAT_NUMBER,
+            'S' => NumberFormat::FORMAT_NUMBER,
         ];
     }
 }
