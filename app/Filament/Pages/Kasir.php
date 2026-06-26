@@ -1296,6 +1296,7 @@ class Kasir extends Page
         $this->selectedProduk = null;
         $this->selectedSatuan = 'standar';
         $this->opsiSatuan = [];
+        $this->barcodeProduk = '';
         $this->uangDibayar = 0;
         $this->diskon = 0;
         $this->kodeDiskon = '';
@@ -1304,6 +1305,9 @@ class Kasir extends Page
         $this->statusPembayaran = 'lunas';
         $this->metodePembayaranId = $this->metodePembayarans->firstWhere('is_cash', true)?->id
             ?? $this->metodePembayarans->first()?->id;
+
+        // Recalculate all computed totals so UI shows zeros
+        $this->hitungUlangTotal();
 
         $this->dispatch('resetForm');
         $this->dispatch('fokus-produk');
@@ -1321,7 +1325,15 @@ class Kasir extends Page
             'opsiSatuan',
             'kodeDiskon',
             'kodeDiskonValid',
+            'barcodeProduk',
+            'uangDibayar',
         ]);
+
+        // Recalculate all computed totals so UI shows zeros
+        $this->hitungUlangTotal();
+
+        $this->dispatch('resetForm');
+        $this->dispatch('fokus-produk');
 
         Notification::make()
             ->title('Keranjang dikosongkan.')
