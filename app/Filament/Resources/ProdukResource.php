@@ -900,6 +900,20 @@ class ProdukResource extends Resource
     }
 
     /**
+     * Simpan PDF ke storage sementara dan kembalikan URL download.
+     * Diperlukan karena Livewire/Filament bulk action tidak bisa
+     * langsung mengembalikan StreamedResponse — response-nya diabaikan.
+     */
+    protected static function pdfToTempDownload(\Barryvdh\DomPDF\PDF $pdf, string $filename): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $pdfContent = $pdf->output();
+
+        return response()->streamDownload(function () use ($pdfContent) {
+            echo $pdfContent;
+        }, $filename, ['Content-Type' => 'application/pdf']);
+    }
+
+    /**
      * Print label produk untuk etalase
      */
     public static function printLabels(Collection $products, int $copies = 1)
@@ -935,9 +949,7 @@ class ProdukResource extends Resource
 
         $pdf->setPaper('a4', 'portrait');
 
-        return response()->streamDownload(function () use ($pdf) {
-            echo $pdf->output();
-        }, 'label-produk-' . now()->format('YmdHis') . '.pdf');
+        return self::pdfToTempDownload($pdf, 'label-produk-' . now()->format('YmdHis') . '.pdf');
     }
 
     /**
@@ -971,9 +983,7 @@ class ProdukResource extends Resource
 
         $pdf->setPaper('a4', 'portrait');
 
-        return response()->streamDownload(function () use ($pdf) {
-            echo $pdf->output();
-        }, 'barcode-' . now()->format('YmdHis') . '.pdf');
+        return self::pdfToTempDownload($pdf, 'barcode-' . now()->format('YmdHis') . '.pdf');
     }
 
     /**

@@ -29,10 +29,11 @@ class Pemasukan extends Model
 
     protected static function booted()
     {
+        // Catat jurnal untuk SEMUA tipe pemasukan (Kas masuk). JurnalService
+        // yang menentukan akun lawannya berdasarkan tipe (Modal / Utang /
+        // Pendapatan Lain-lain) dan menjaga idempotensi.
         static::created(function ($pemasukan) {
-            if ($pemasukan->tipe_pemasukan === 'saldo_awal') {
-                app(JurnalService::class)->modalMasuk($pemasukan);
-            }
+            app(JurnalService::class)->pemasukan($pemasukan);
         });
     }
 

@@ -14,7 +14,12 @@ class KasbonSummaryWidget extends BaseWidget
     {
         $totalPiutang = Pelanggan::sum('saldo_kasbon');
         $pelangganKasbon = Pelanggan::where('saldo_kasbon', '>', 0)->count();
-        $transaksiKasbon = Transaksi::kasbon()->count();
+        $transaksiKasbon = Transaksi::kasbon()
+            ->where(fn ($q) => $q
+                ->whereNull('status_transaksi')
+                ->orWhere('status_transaksi', '!=', 'batal')
+            )
+            ->count();
         $penerimaanBulanIni = PembayaranKasbon::whereBetween('tanggal_bayar', [
             now()->startOfMonth(),
             now()->endOfMonth(),

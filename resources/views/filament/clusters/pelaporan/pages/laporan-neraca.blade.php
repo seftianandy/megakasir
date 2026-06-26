@@ -10,7 +10,7 @@
 
                 {{-- Keterangan --}}
                 <div class="text-xs text-gray-500">
-                    Neraca akan menampilkan posisi keuangan per tanggal yang dipilih
+                    Neraca Komparatif menampilkan posisi keuangan pada <strong>tanggal mulai</strong> dan <strong>tanggal akhir</strong> periode yang dipilih
                 </div>
 
                 {{-- Tombol Export --}}
@@ -18,9 +18,9 @@
                     <x-filament::button
                         wire:click="exportExcel"
                         icon="heroicon-o-arrow-down-tray"
-                        color="success"
+                        color="gray"
                     >
-                        Export Excel
+                        Download Laporan
                     </x-filament::button>
                     {{-- <x-filament::button wire:click="exportPDF">
                         Export PDF
@@ -55,120 +55,133 @@
             </x-filament::card>
         @endif
 
-        {{-- Laporan Neraca --}}
+        {{-- Laporan Neraca Komparatif --}}
+        @php
+            $awal = $this->awal;
+            $akhir = $this->akhir;
+            $rp = fn ($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
+            // Laba ditahan murni (tanpa laba berjalan, agar tidak dobel)
+            $ldMurniAwal = $awal['laba_ditahan'] - $awal['laba_berjalan'];
+            $ldMurniAkhir = $akhir['laba_ditahan'] - $akhir['laba_berjalan'];
+            $lblMulai = \Carbon\Carbon::parse($this->tanggalMulai)->format('d M Y');
+            $lblAkhir = \Carbon\Carbon::parse($this->tanggalAkhir)->format('d M Y');
+        @endphp
+
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {{-- AKTIVA (ASET) --}}
+            {{-- ASET --}}
             <x-filament::card>
                 <div class="mb-4 pb-3 border-b">
-                    <h3 class="text-xl font-bold text-blue-800">📊 AKTIVA (ASET)</h3>
-                    <p class="text-xs text-gray-600 mt-1">Per tanggal: {{ \Carbon\Carbon::parse($this->tanggal)->format('d F Y') }}</p>
+                    <h3 class="text-xl font-bold text-blue-800">📊 ASET</h3>
+                    <p class="text-xs text-gray-600 mt-1">Posisi per {{ $lblMulai }} dan {{ $lblAkhir }}</p>
                 </div>
 
-                <div class="space-y-4">
-                    {{-- Aktiva Lancar --}}
-                    <div class="bg-blue-50 rounded-lg p-4">
-                        <h4 class="font-semibold text-blue-800 mb-3">Aktiva Lancar</h4>
-                        <div class="space-y-2 text-sm">
-                            <div class="flex justify-between">
-                                <span class="text-gray-700">• Kas</span>
-                                <span class="font-semibold">Rp {{ number_format($this->kas, 0, ',', '.') }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-gray-700">• Piutang Dagang</span>
-                                <span class="font-semibold">Rp {{ number_format($this->piutang, 0, ',', '.') }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-gray-700">• Persediaan Barang</span>
-                                <span class="font-semibold">Rp {{ number_format($this->persediaanBarang, 0, ',', '.') }}</span>
-                            </div>
-                            <div class="flex justify-between pt-2 border-t border-blue-200">
-                                <span class="font-bold text-blue-800">Total Aktiva Lancar</span>
-                                <span class="font-bold text-blue-800">Rp {{ number_format($this->totalAktivaLancar, 0, ',', '.') }}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Aktiva Tetap --}}
-                    <div class="bg-blue-50 rounded-lg p-4">
-                        <h4 class="font-semibold text-blue-800 mb-3">Aktiva Tetap</h4>
-                        <div class="space-y-2 text-sm">
-                            <div class="flex justify-between">
-                                <span class="text-gray-700">• Peralatan & Aset Tetap</span>
-                                <span class="font-semibold">Rp {{ number_format($this->aktivaTetap, 0, ',', '.') }}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Total Aktiva --}}
-                    <div class="bg-gradient-to-r from-blue-100 to-blue-200 rounded-lg p-4 border-2 border-blue-500">
-                        <div class="flex justify-between items-center">
-                            <span class="text-lg font-bold text-blue-900">TOTAL AKTIVA</span>
-                            <span class="text-xl font-bold text-blue-900">
-                                Rp {{ number_format($this->totalAktiva, 0, ',', '.') }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b text-gray-500">
+                            <th class="text-left font-medium py-1">Uraian</th>
+                            <th class="text-right font-medium py-1">Per {{ $lblMulai }}</th>
+                            <th class="text-right font-medium py-1">Per {{ $lblAkhir }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td class="pt-3 pb-1 font-semibold text-blue-800" colspan="3">Aset Lancar</td></tr>
+                        <tr>
+                            <td class="py-1 pl-3 text-gray-700">Kas</td>
+                            <td class="py-1 text-right">{{ $rp($awal['kas']) }}</td>
+                            <td class="py-1 text-right font-medium">{{ $rp($akhir['kas']) }}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pl-3 text-gray-700">Piutang Dagang</td>
+                            <td class="py-1 text-right">{{ $rp($awal['piutang']) }}</td>
+                            <td class="py-1 text-right font-medium">{{ $rp($akhir['piutang']) }}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pl-3 text-gray-700">Persediaan Barang</td>
+                            <td class="py-1 text-right">{{ $rp($awal['persediaan_barang']) }}</td>
+                            <td class="py-1 text-right font-medium">{{ $rp($akhir['persediaan_barang']) }}</td>
+                        </tr>
+                        <tr class="border-t border-blue-200 font-bold text-blue-800">
+                            <td class="py-1">Total Aset Lancar</td>
+                            <td class="py-1 text-right">{{ $rp($awal['total_aktiva_lancar']) }}</td>
+                            <td class="py-1 text-right">{{ $rp($akhir['total_aktiva_lancar']) }}</td>
+                        </tr>
+                        <tr><td class="pt-3 pb-1 font-semibold text-blue-800" colspan="3">Aset Tetap</td></tr>
+                        <tr>
+                            <td class="py-1 pl-3 text-gray-700">Peralatan & Aset Tetap</td>
+                            <td class="py-1 text-right">{{ $rp($awal['aktiva_tetap']) }}</td>
+                            <td class="py-1 text-right font-medium">{{ $rp($akhir['aktiva_tetap']) }}</td>
+                        </tr>
+                        <tr class="border-t-2 border-blue-500 bg-blue-50 font-bold text-blue-900">
+                            <td class="py-2">TOTAL ASET</td>
+                            <td class="py-2 text-right">{{ $rp($awal['total_aktiva']) }}</td>
+                            <td class="py-2 text-right text-base">{{ $rp($akhir['total_aktiva']) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
             </x-filament::card>
 
-            {{-- PASSIVA (KEWAJIBAN + EKUITAS) --}}
+            {{-- LIABILITAS & EKUITAS --}}
             <x-filament::card>
                 <div class="mb-4 pb-3 border-b">
-                    <h3 class="text-xl font-bold text-green-800">📊 PASSIVA (KEWAJIBAN & EKUITAS)</h3>
-                    <p class="text-xs text-gray-600 mt-1">Per tanggal: {{ \Carbon\Carbon::parse($this->tanggal)->format('d F Y') }}</p>
+                    <h3 class="text-xl font-bold text-green-800">📊 LIABILITAS & EKUITAS</h3>
+                    <p class="text-xs text-gray-600 mt-1">Posisi per {{ $lblMulai }} dan {{ $lblAkhir }}</p>
                 </div>
 
-                <div class="space-y-4">
-                    {{-- Kewajiban --}}
-                    <div class="bg-red-50 rounded-lg p-4">
-                        <h4 class="font-semibold text-red-800 mb-3">Kewajiban (Liabilities)</h4>
-                        <div class="space-y-2 text-sm">
-                            <div class="flex justify-between">
-                                <span class="text-gray-700">• Utang Dagang</span>
-                                <span class="font-semibold">Rp {{ number_format($this->utang, 0, ',', '.') }}</span>
-                            </div>
-                            <div class="flex justify-between pt-2 border-t border-red-200">
-                                <span class="font-bold text-red-800">Total Kewajiban</span>
-                                <span class="font-bold text-red-800">Rp {{ number_format($this->totalKewajiban, 0, ',', '.') }}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Modal/Ekuitas --}}
-                    <div class="bg-green-50 rounded-lg p-4">
-                        <h4 class="font-semibold text-green-800 mb-3">Modal/Ekuitas (Equity)</h4>
-                        <div class="space-y-2 text-sm">
-                            <div class="flex justify-between">
-                                <span class="text-gray-700">• Modal Awal</span>
-                                <span class="font-semibold">Rp {{ number_format($this->modalAwal, 0, ',', '.') }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-gray-700">• Laba Ditahan</span>
-                                <span class="font-semibold text-green-600">Rp {{ number_format($this->labaDitahan, 0, ',', '.') }}</span>
-                            </div>
-                            @if($this->penarikanModal > 0)
-                                <div class="flex justify-between">
-                                    <span class="text-gray-700">• Penarikan Modal</span>
-                                    <span class="font-semibold text-red-600">-Rp {{ number_format($this->penarikanModal, 0, ',', '.') }}</span>
-                                </div>
-                            @endif
-                            <div class="flex justify-between pt-2 border-t border-green-200">
-                                <span class="font-bold text-green-800">Total Modal</span>
-                                <span class="font-bold text-green-800">Rp {{ number_format($this->totalModal, 0, ',', '.') }}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Total Passiva --}}
-                    <div class="bg-gradient-to-r from-green-100 to-green-200 rounded-lg p-4 border-2 border-green-500">
-                        <div class="flex justify-between items-center">
-                            <span class="text-lg font-bold text-green-900">TOTAL PASSIVA</span>
-                            <span class="text-xl font-bold text-green-900">
-                                Rp {{ number_format($this->totalPassiva, 0, ',', '.') }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b text-gray-500">
+                            <th class="text-left font-medium py-1">Uraian</th>
+                            <th class="text-right font-medium py-1">Per {{ $lblMulai }}</th>
+                            <th class="text-right font-medium py-1">Per {{ $lblAkhir }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td class="pt-3 pb-1 font-semibold text-red-800" colspan="3">Liabilitas</td></tr>
+                        <tr>
+                            <td class="py-1 pl-3 text-gray-700">Utang Dagang</td>
+                            <td class="py-1 text-right">{{ $rp($awal['utang']) }}</td>
+                            <td class="py-1 text-right font-medium">{{ $rp($akhir['utang']) }}</td>
+                        </tr>
+                        <tr class="border-t border-red-200 font-bold text-red-800">
+                            <td class="py-1">Total Liabilitas</td>
+                            <td class="py-1 text-right">{{ $rp($awal['total_kewajiban']) }}</td>
+                            <td class="py-1 text-right">{{ $rp($akhir['total_kewajiban']) }}</td>
+                        </tr>
+                        <tr><td class="pt-3 pb-1 font-semibold text-green-800" colspan="3">Ekuitas</td></tr>
+                        <tr>
+                            <td class="py-1 pl-3 text-gray-700">Modal Pemilik</td>
+                            <td class="py-1 text-right">{{ $rp($awal['modal_awal']) }}</td>
+                            <td class="py-1 text-right font-medium">{{ $rp($akhir['modal_awal']) }}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pl-3 text-gray-700">Laba Ditahan</td>
+                            <td class="py-1 text-right">{{ $rp($ldMurniAwal) }}</td>
+                            <td class="py-1 text-right font-medium">{{ $rp($ldMurniAkhir) }}</td>
+                        </tr>
+                        <tr>
+                            <td class="py-1 pl-3 text-gray-700">Laba Tahun Berjalan</td>
+                            <td class="py-1 text-right text-green-600">{{ $rp($awal['laba_berjalan']) }}</td>
+                            <td class="py-1 text-right font-medium text-green-600">{{ $rp($akhir['laba_berjalan']) }}</td>
+                        </tr>
+                        @if($awal['penarikan_modal'] > 0 || $akhir['penarikan_modal'] > 0)
+                            <tr>
+                                <td class="py-1 pl-3 text-gray-700">Penarikan Modal</td>
+                                <td class="py-1 text-right text-red-600">-{{ $rp($awal['penarikan_modal']) }}</td>
+                                <td class="py-1 text-right text-red-600">-{{ $rp($akhir['penarikan_modal']) }}</td>
+                            </tr>
+                        @endif
+                        <tr class="border-t border-green-200 font-bold text-green-800">
+                            <td class="py-1">Total Ekuitas</td>
+                            <td class="py-1 text-right">{{ $rp($awal['total_modal']) }}</td>
+                            <td class="py-1 text-right">{{ $rp($akhir['total_modal']) }}</td>
+                        </tr>
+                        <tr class="border-t-2 border-green-500 bg-green-50 font-bold text-green-900">
+                            <td class="py-2">TOTAL LIABILITAS & EKUITAS</td>
+                            <td class="py-2 text-right">{{ $rp($awal['total_passiva']) }}</td>
+                            <td class="py-2 text-right text-base">{{ $rp($akhir['total_passiva']) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
             </x-filament::card>
         </div>
 
@@ -256,7 +269,7 @@
             <div class="text-sm p-3 text-gray-600 space-y-2">
                 <p><strong>📝 Catatan Laporan Neraca:</strong></p>
                 <ul class="list-disc ml-5 space-y-1">
-                    <li>Neraca menggambarkan posisi keuangan pada <strong>tanggal tertentu</strong> (snapshot)</li>
+                    <li>Neraca Komparatif menampilkan posisi keuangan pada <strong>dua tanggal</strong> (awal & akhir periode) untuk perbandingan</li>
                     <li>Prinsip dasar: <strong>AKTIVA = PASSIVA</strong> (Total Aset = Total Kewajiban + Modal)</li>
                     <li>Current Ratio yang baik adalah ≥ 1, menunjukkan kemampuan membayar kewajiban jangka pendek</li>
                     <li>Debt to Equity Ratio ≤ 100% menunjukkan leverage yang sehat</li>

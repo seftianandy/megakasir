@@ -14,8 +14,31 @@ class StokKeluar extends Model
 
     protected $table = 'stok_keluars';
 
+    /** Predefined kategori_keluar options */
+    public const KATEGORI_OPTIONS = [
+        'Rusak'           => 'Rusak',
+        'Hilang'          => 'Hilang',
+        'Kedaluwarsa'     => 'Kedaluwarsa',
+        'Retur Supplier'  => 'Retur Supplier',
+        'Mutasi'          => 'Mutasi',
+        'Penyesuaian'     => 'Penyesuaian',
+        'Lainnya'         => 'Lainnya',
+    ];
+
+    /** Color mapping for kategori badges */
+    public const KATEGORI_COLORS = [
+        'Rusak'           => ['#fee2e2', '#dc2626'],
+        'Hilang'          => ['#fef3c7', '#d97706'],
+        'Kedaluwarsa'     => ['#ffedd5', '#ea580c'],
+        'Retur Supplier'  => ['#dbeafe', '#2563eb'],
+        'Mutasi'          => ['#e0e7ff', '#4f46e5'],
+        'Penyesuaian'     => ['#f3e8ff', '#9333ea'],
+        'Lainnya'         => ['#f3f4f6', '#374151'],
+    ];
+
     protected $fillable = [
         'produk_id',
+        'kategori_keluar',
         'jumlah',
         'keterangan',
         'tanggal_keluar',
@@ -43,39 +66,23 @@ class StokKeluar extends Model
             $stokMasukId = $stokKeluar->stok_masuk_id;
 
             DB::transaction(function () use ($stokKeluar, $produk, $jumlahKeluar, $stokMasukId) {
+                // Semua qty di sini dalam satuan terkecil (konsisten dengan DetailTransaksi & UI stok keluar)
                 $stokMasuks = $produk->stokMasuk()
-                    ->where('sisa_jumlah', '>', 0)
+                    ->where('sisa_terkecil', '>', 0)
                     ->when($stokMasukId, fn ($q) => $q->where('id', $stokMasukId))
-                    ->when(!$stokMasukId, fn ($q) =>
-                        $q->whereNotIn('id', $stokKeluar->fifoDetails()->pluck('stok_masuk_id'))
-                        ->orderBy('tanggal_masuk')
-                    )
+                    ->when(!$stokMasukId, fn ($q) => $q->orderBy('tanggal_masuk'))
                     ->lockForUpdate()
                     ->get();
-
-                // Log::info("Stok keluar dari stok masuk ID: " . ($stokMasukId ?? 'FIFO'));
-                // Log::info("Daftar stokMasuks: " . $stokMasuks->pluck('id')->join(', '));
 
                 foreach ($stokMasuks as $stok) {
                     if ($jumlahKeluar <= 0) break;
 
-                    $pakai = min($stok->sisa_jumlah, $jumlahKeluar);
+                    $pakai = min($stok->sisa_terkecil, $jumlahKeluar);
 
                     // Hindari nilai negatif atau nol
                     if ($pakai <= 0) continue;
 
-                    // Log::info("Mengurangi stok masuk #{$stok->id} sebanyak {$pakai}");
-
-                    DB::table('stok_masuks')->where('id', $stok->id)->decrement('sisa_jumlah', $pakai);
-
-                    // Ambil ulang nilai terbaru
-                    $stok = $produk->stokMasuk()->find($stok->id);
-
-                    // Cek apakah terjadi anomali
-                    if ($stok->sisa_jumlah < 0) {
-                        // Log::warning("Sisa jumlah negatif terdeteksi pada stok masuk ID {$stok->id} setelah decrement! Menyetel ke 0.");
-                        $stok->update(['sisa_jumlah' => 0]);
-                    }
+                    $stok->kurangiStokTerkecil($pakai);
 
                     $jumlahKeluar -= $pakai;
 
@@ -120,8 +127,7 @@ class StokKeluar extends Model
 
                 // 1. Revert stok_masuk dan produk
                 foreach ($stokKeluar->fifoDetails as $detail) {
-                    DB::table('stok_masuks')->where('id', $detail->stok_masuk_id)
-                        ->increment('sisa_jumlah', $detail->jumlah);
+                    static::restoreFifoBatch($detail);
                 }
 
                 $produk->increment('stok', $stokKeluar->getOriginal('jumlah'));
@@ -133,7 +139,7 @@ class StokKeluar extends Model
                 $jumlahKeluar = $jumlahBaru;
 
                 $stokMasuks = $produk->stokMasuk()
-                    ->where('sisa_jumlah', '>', 0)
+                    ->where('sisa_terkecil', '>', 0)
                     ->when($stokMasukId, fn ($q) => $q->where('id', $stokMasukId))
                     ->when(!$stokMasukId, fn ($q) => $q->orderBy('tanggal_masuk'))
                     ->lockForUpdate()
@@ -142,10 +148,10 @@ class StokKeluar extends Model
                 foreach ($stokMasuks as $stok) {
                     if ($jumlahKeluar <= 0) break;
 
-                    $pakai = min($stok->sisa_jumlah, $jumlahKeluar);
+                    $pakai = min($stok->sisa_terkecil, $jumlahKeluar);
                     if ($pakai <= 0) continue;
 
-                    DB::table('stok_masuks')->where('id', $stok->id)->decrement('sisa_jumlah', $pakai);
+                    $stok->kurangiStokTerkecil($pakai);
 
                     $stokKeluar->fifoDetails()->create([
                         'stok_masuk_id' => $stok->id,
@@ -182,8 +188,7 @@ class StokKeluar extends Model
 
                 // 1. Kembalikan jumlah ke stok_masuks
                 foreach ($stokKeluar->fifoDetails as $detail) {
-                    DB::table('stok_masuks')->where('id', $detail->stok_masuk_id)
-                        ->increment('sisa_jumlah', $detail->jumlah);
+                    static::restoreFifoBatch($detail);
                 }
 
                 // 2. Kembalikan stok total produk
@@ -199,6 +204,26 @@ class StokKeluar extends Model
             });
         });
 
+    }
+
+    /**
+     * Kembalikan qty FIFO detail (satuan terkecil) ke batch stok_masuk asalnya.
+     */
+    protected static function restoreFifoBatch(StokKeluarDetail $detail): void
+    {
+        $batch = $detail->stokMasuk;
+        if (!$batch) return;
+
+        $batch->sisa_terkecil += $detail->jumlah;
+
+        if ($batch->produk && $batch->produk->has_harga_eceran) {
+            $converted = $batch->produk->konversiDariSatuanTerkecil($batch->sisa_terkecil, $batch->satuan_id);
+            $batch->sisa_jumlah = $converted['qty_paket'] ?? $converted['qty'];
+        } else {
+            $batch->sisa_jumlah = $batch->sisa_terkecil;
+        }
+
+        $batch->save();
     }
 
     public function produk()

@@ -115,7 +115,12 @@ class PelangganResource extends Resource
                 Tables\Columns\TextColumn::make('transaksis_kasbon_count')
                     ->label('Kasbon Belum Lunas')
                     ->counts([
-                        'transaksis as transaksis_kasbon_count' => fn (Builder $q) => $q->kasbon(),
+                        'transaksis as transaksis_kasbon_count' => fn (Builder $q) => $q
+                            ->kasbon()
+                            ->where(fn ($q) => $q
+                                ->whereNull('status_transaksi')
+                                ->orWhere('status_transaksi', '!=', 'batal')
+                            ),
                     ])
                     ->badge()
                     ->color(fn ($state) => $state > 0 ? 'danger' : 'gray')

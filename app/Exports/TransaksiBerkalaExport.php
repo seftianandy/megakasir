@@ -48,6 +48,7 @@ class TransaksiBerkalaExport implements
                     'kasir' => $i === 0 ? $trx->user->name ?? '-' : null,
                     'pelanggan' => $i === 0 ? $trx->pelanggan->nama_pelanggan ?? 'Umum' : null,
                     'produk' => $item->nama_produk_display,
+                    'barcode' => $item->barcode ?? $item->produk?->barcode ?? '-',
                     'qty' => $item->qty_real . ' ' . $item->nama_satuan,
                     'harga' => $item->harga_satuan,
                     'subtotal' => $i === 0 ? $trx->subtotal : null,
@@ -78,6 +79,7 @@ class TransaksiBerkalaExport implements
             $row['kasir'] ?? '',
             $row['pelanggan'] ?? '',
             $row['produk'],
+            "'" . ($row['barcode'] ?? '-'),
             $row['qty'],
             (float) ($row['harga'] ?? 0),
             (float) ($row['subtotal'] ?? 0),
@@ -97,6 +99,7 @@ class TransaksiBerkalaExport implements
             'Kasir',
             'Pelanggan',
             'Produk',
+            'Barcode',
             'Qty',
             'Harga',
             'Subtotal',
@@ -118,13 +121,13 @@ class TransaksiBerkalaExport implements
         $namaToko = strtoupper($this->toko->nama_toko ?? 'NAMA TOKO');
 
         // ===== KOP =====
-        $sheet->mergeCells('A1:M1');
+        $sheet->mergeCells('A1:N1');
         $sheet->setCellValue('A1', $namaToko);
 
-        $sheet->mergeCells('A2:M2');
+        $sheet->mergeCells('A2:N2');
         $sheet->setCellValue('A2', 'LAPORAN PENJUALAN BERKALA');
 
-        $sheet->mergeCells('A3:M3');
+        $sheet->mergeCells('A3:N3');
         $sheet->setCellValue(
             'A3',
             'Periode: ' . $this->data['tanggal_mulai'] . ' s/d ' . $this->data['tanggal_akhir']
@@ -136,16 +139,16 @@ class TransaksiBerkalaExport implements
         $sheet->getStyle('A1:A3')->getAlignment()->setHorizontal('center');
 
         // Garis
-        $sheet->mergeCells('A4:M4');
+        $sheet->mergeCells('A4:N4');
         $sheet->getStyle('A4')->getBorders()->getBottom()->setBorderStyle('thin');
 
         // Header table
-        $sheet->getStyle('A6:M6')->applyFromArray([
+        $sheet->getStyle('A6:N6')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '4472C4']],
         ]);
 
-        foreach (range('A', 'M') as $col) {
+        foreach (range('A', 'N') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
@@ -156,11 +159,12 @@ class TransaksiBerkalaExport implements
     {
         return [
             'B' => NumberFormat::FORMAT_TEXT, // Nota
-            'G' => NumberFormat::FORMAT_NUMBER,
+            'F' => NumberFormat::FORMAT_TEXT, // Barcode
             'H' => NumberFormat::FORMAT_NUMBER,
             'I' => NumberFormat::FORMAT_NUMBER,
             'J' => NumberFormat::FORMAT_NUMBER,
             'K' => NumberFormat::FORMAT_NUMBER,
+            'L' => NumberFormat::FORMAT_NUMBER,
         ];
     }
 

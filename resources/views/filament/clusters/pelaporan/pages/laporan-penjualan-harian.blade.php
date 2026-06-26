@@ -22,9 +22,9 @@
                     <x-filament::button
                         wire:click="exportExcel"
                         icon="heroicon-o-arrow-down-tray"
-                        color="success"
+                        color="gray"
                     >
-                        Export Excel
+                        Download Laporan
                     </x-filament::button>
                     {{-- <x-filament::button wire:click="exportPDF">
                         Export PDF

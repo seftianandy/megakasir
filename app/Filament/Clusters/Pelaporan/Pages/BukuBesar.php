@@ -31,6 +31,7 @@ class BukuBesar extends Page implements Forms\Contracts\HasForms
     public ?string $tanggal_akhir = null;
 
     public array $rows = [];
+    public float $saldoAwal = 0;
     public ?Akun $selectedAkun = null;
     public array $summary = [
         'saldo_awal' => 0,
@@ -93,11 +94,14 @@ class BukuBesar extends Page implements Forms\Contracts\HasForms
 
         $bukuBesarService = app(BukuBesarService::class);
 
-        $this->rows = $bukuBesarService->bukuBesarAkun(
+        $result = $bukuBesarService->bukuBesarAkun(
             $this->selectedAkun,
             $this->tanggal_awal,
             $this->tanggal_akhir
         );
+
+        $this->rows = $result['rows'];
+        $this->saldoAwal = $result['saldo_awal'];
 
         // Hitung summary
         $this->calculateSummary();
@@ -118,25 +122,14 @@ class BukuBesar extends Page implements Forms\Contracts\HasForms
 
     protected function calculateSummary(): void
     {
-        if (empty($this->rows)) {
-            $this->summary = [
-                'saldo_awal' => 0,
-                'total_debit' => 0,
-                'total_kredit' => 0,
-                'saldo_akhir' => 0,
-            ];
-            return;
-        }
-
-        // Ambil saldo awal dari baris pertama (sebelum transaksi)
-        $this->summary['saldo_awal'] = $this->rows[0]['saldo'] - $this->rows[0]['debit'] + $this->rows[0]['kredit'];
-
-        // Hitung total debit dan kredit
+        $this->summary['saldo_awal'] = $this->saldoAwal;
         $this->summary['total_debit'] = array_sum(array_column($this->rows, 'debit'));
         $this->summary['total_kredit'] = array_sum(array_column($this->rows, 'kredit'));
 
-        // Saldo akhir dari baris terakhir
-        $this->summary['saldo_akhir'] = end($this->rows)['saldo'];
+        // Saldo akhir = baris terakhir, atau saldo awal jika tidak ada mutasi
+        $this->summary['saldo_akhir'] = empty($this->rows)
+            ? $this->saldoAwal
+            : end($this->rows)['saldo'];
     }
 
     public function downloadExcel()
@@ -239,6 +232,21 @@ class BukuBesar extends Page implements Forms\Contracts\HasForms
         ]);
         $row++;
 
+        // === SALDO AWAL ROW ===
+        $sheet->setCellValue("A{$row}", '');
+        $sheet->setCellValue("B{$row}", 'Saldo Awal');
+        $sheet->setCellValue("E{$row}", $this->summary['saldo_awal']);
+        $sheet->getStyle("B{$row}")->getFont()->setItalic(true);
+        $sheet->getStyle("E{$row}")->getFont()->setBold(true);
+        $sheet->getStyle("E{$row}")->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle("E{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet->getStyle("A{$row}:E{$row}")->applyFromArray([
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN]
+            ]
+        ]);
+        $row++;
+
         // === DATA ROWS ===
         $startDataRow = $row;
         foreach ($this->rows as $data) {
@@ -324,7 +332,7 @@ class BukuBesar extends Page implements Forms\Contracts\HasForms
 
     public function resetForm()
     {
-        $this->reset(['akun_id', 'rows', 'selectedAkun', 'summary']);
+        $this->reset(['akun_id', 'rows', 'saldoAwal', 'selectedAkun', 'summary']);
         $this->tanggal_awal = now()->startOfMonth()->toDateString();
         $this->tanggal_akhir = now()->toDateString();
     }

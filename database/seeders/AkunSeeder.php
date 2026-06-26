@@ -22,9 +22,11 @@ class AkunSeeder extends Seeder
             // ===== MODAL =====
             ['kode' => '301', 'nama' => 'Modal Pemilik', 'tipe' => 'modal'],
             ['kode' => '302', 'nama' => 'Laba Ditahan', 'tipe' => 'modal'],
+            ['kode' => '303', 'nama' => 'Ikhtisar Laba Rugi', 'tipe' => 'modal'],
 
             // ===== PENDAPATAN =====
             ['kode' => '401', 'nama' => 'Penjualan', 'tipe' => 'pendapatan'],
+            ['kode' => '402', 'nama' => 'Pendapatan Lain-lain', 'tipe' => 'pendapatan'],
 
             // ===== BEBAN =====
             ['kode' => '501', 'nama' => 'Beban Operasional', 'tipe' => 'beban'],

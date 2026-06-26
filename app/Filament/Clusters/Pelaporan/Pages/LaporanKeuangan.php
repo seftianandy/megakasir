@@ -92,6 +92,10 @@ class LaporanKeuangan extends Page implements HasForms
         return Transaksi::whereBetween('tanggal_transaksi', [$this->getStartDate(), $this->getEndDate()])
             ->where('status_pembayaran', 'lunas')
             ->where('status_transaksi', '!=', 'batal')
+            // Transaksi yang pernah lewat kasbon (lalu lunas karena dicicil penuh) sudah
+            // terhitung lewat getPemasukanKasbonProperty() berdasarkan PembayaranKasbon;
+            // exclude di sini agar tidak dihitung dua kali.
+            ->whereDoesntHave('pembayaranKasbon')
             ->sum('total_bayar');
     }
 
@@ -100,11 +104,14 @@ class LaporanKeuangan extends Page implements HasForms
      */
     public function getPemasukanKasbonProperty(): float
     {
-        // Pembayaran kasbon/cicilan yang sudah masuk kas
-        return Transaksi::whereBetween('tanggal_transaksi', [$this->getStartDate(), $this->getEndDate()])
-            ->whereIn('status_pembayaran', ['kasbon', 'cicilan'])
-            ->where('status_transaksi', '!=', 'batal')
-            ->sum('total_bayar'); // Yang sudah dibayar
+        // Uang kasbon/cicilan yang benar-benar diterima pada periode ini
+        // (mencakup DP awal & pelunasan susulan, berdasarkan tanggal_bayar masing-masing,
+        // bukan hanya total_bayar transaksi yang terikat ke tanggal_transaksi awal)
+        return \App\Models\PembayaranKasbon::whereBetween('tanggal_bayar', [$this->getStartDate(), $this->getEndDate()])
+            ->whereHas('transaksi', function ($query) {
+                $query->where('status_transaksi', '!=', 'batal');
+            })
+            ->sum('jumlah_bayar');
     }
 
     /**

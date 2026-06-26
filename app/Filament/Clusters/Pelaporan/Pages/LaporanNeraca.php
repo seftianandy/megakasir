@@ -30,283 +30,171 @@ class LaporanNeraca extends Page implements HasForms
     protected static ?int $navigationSort = 7;
     protected static ?string $navigationLabel = 'Laporan Neraca';
 
-    public ?string $tanggal = null;
+    public ?string $tanggalMulai = null;
+    public ?string $tanggalAkhir = null;
 
     public function mount(): void
     {
-        $this->tanggal = now()->toDateString();
+        $this->tanggalMulai = now()->startOfMonth()->toDateString();
+        $this->tanggalAkhir = now()->toDateString();
+    }
+
+    protected function endOf(?string $tanggal): Carbon
+    {
+        return Carbon::parse($tanggal)->endOfDay();
     }
 
     protected function getEndOfDate(): Carbon
     {
-        return Carbon::parse($this->tanggal)->endOfDay();
+        return $this->endOf($this->tanggalAkhir);
     }
 
     protected function getFormSchema(): array
     {
         return [
-            DatePicker::make('tanggal')
-                ->label('Per Tanggal')
-                ->native(false)
-                ->required()
-                ->maxDate(now())
-                ->reactive()
-                ->debounce(500),
+            \Filament\Forms\Components\Grid::make(2)->schema([
+                DatePicker::make('tanggalMulai')
+                    ->label('Tanggal Mulai')
+                    ->native(false)
+                    ->required()
+                    ->maxDate(now())
+                    ->reactive()
+                    ->debounce(500),
+                DatePicker::make('tanggalAkhir')
+                    ->label('Tanggal Akhir')
+                    ->native(false)
+                    ->required()
+                    ->minDate(fn (\Filament\Forms\Get $get) => $get('tanggalMulai'))
+                    ->maxDate(now())
+                    ->reactive()
+                    ->debounce(500),
+            ]),
         ];
     }
 
-    // ========== HELPER: GET OPENING BALANCE ==========
-    protected function getOpeningBalance()
-    {
-        return OpeningBalance::getByDate($this->tanggal);
-    }
-
-    protected function getCutoffDate(): string
-    {
-        $ob = $this->getOpeningBalance();
-        return $ob ? $ob->tanggal_cutoff : '1970-01-01';
-    }
-
-    // ========== AKTIVA (ASET) ==========
-
+    // ========== HELPER: SALDO AKUN DARI JURNAL (BUKU BESAR) ==========
     /**
-     * Kas dengan include pemasukan operasional
+     * Saldo sebuah akun s/d tanggal tertentu, dihitung dari jurnal_details.
+     * $debitNormal = true untuk akun bersaldo normal debit (aset, beban);
+     * false untuk akun bersaldo normal kredit (kewajiban, modal, pendapatan).
      */
-    // public function getKasProperty(): float
-    // {
-    //     $endDate = $this->getEndOfDate();
-    //     $cutoffDate = $this->getCutoffDate();
-    //     $ob = $this->getOpeningBalance();
-
-    //     // Kas awal dari opening balance
-    //     $kasAwal = $ob ? $ob->kas_awal : 0;
-
-    //     // Pemasukan dari transaksi penjualan
-    //     $pemasukanPenjualan = Transaksi::where('tanggal_transaksi', '>', $cutoffDate)
-    //         ->where('tanggal_transaksi', '<=', $endDate)
-    //         ->where('status_transaksi', '!=', 'batal')
-    //         ->sum('total_bayar');
-
-    //     // Pemasukan operasional dari tabel pemasukan
-    //     $pemasukanOperasional = \App\Models\Pemasukan::operasional()
-    //         ->where('tanggal', '>', $cutoffDate)
-    //         ->where('tanggal', '<=', $endDate)
-    //         ->sum('jumlah');
-
-    //     // Pengeluaran untuk pembelian
-    //     $pengeluaranPembelian = StokMasuk::where('tanggal_masuk', '>', $cutoffDate)
-    //         ->where('tanggal_masuk', '<=', $endDate)
-    //         ->sum(DB::raw('jumlah * harga_beli'));
-
-    //     // Pengeluaran operasional
-    //     $pengeluaranOperasional = 0;
-    //     if (Schema::hasTable('pengeluarans')) {
-    //         $pengeluaranOperasional = Pengeluaran::where(function ($query) use ($cutoffDate, $endDate) {
-    //                 $query->whereBetween('tanggal', [$cutoffDate, $endDate])
-    //                     ->orWhereBetween('tanggal_pengeluaran', [$cutoffDate, $endDate]);
-    //             })
-    //             ->whereNull('stok_masuk_id') // Hanya pengeluaran operasional, bukan pembelian
-    //             ->get()
-    //             ->sum(function ($item) {
-    //                 return $item->jumlah ?? $item->jumlah_pengeluaran ?? 0;
-    //             });
-    //     }
-
-    //     return $kasAwal + $pemasukanPenjualan + $pemasukanOperasional - $pengeluaranPembelian - $pengeluaranOperasional;
-    // }
-
-    public function getKasProperty(): float
+    protected function saldoAkun(string $kode, bool $debitNormal, Carbon $sampai): float
     {
-        $endDate = $this->getEndOfDate();
+        $akun = \App\Models\Akun::where('kode', $kode)->first();
+        if (! $akun) {
+            return 0.0;
+        }
 
-        $totalPemasukan = \App\Models\Pemasukan::where('tanggal', '<=', $endDate)
-            ->sum('jumlah');
+        $row = DB::table('jurnal_details')
+            ->join('jurnal_umums', 'jurnal_details.jurnal_umum_id', '=', 'jurnal_umums.id')
+            ->where('jurnal_details.akun_id', $akun->id)
+            ->where('jurnal_umums.tanggal', '<=', $sampai)
+            ->selectRaw('COALESCE(SUM(jurnal_details.debit),0) AS d, COALESCE(SUM(jurnal_details.kredit),0) AS k')
+            ->first();
 
-        $totalPenjualan = Transaksi::where('tanggal_transaksi', '<=', $endDate)
-            ->where('status_transaksi', '!=', 'batal')
-            ->sum('total_bayar');
+        $debit = (float) ($row->d ?? 0);
+        $kredit = (float) ($row->k ?? 0);
 
-        $totalPengeluaran = Pengeluaran::where('tanggal', '<=', $endDate)
-            ->sum('jumlah');
-
-        // ❗ KURANGI NILAI PERSEDIAAN (stok yang belum jadi beban)
-        return ($totalPemasukan + $totalPenjualan - $totalPengeluaran)
-            - $this->persediaanBarang;
-    }
-
-    public function getPiutangProperty(): float
-    {
-        $endDate = $this->getEndOfDate();
-
-        // Total piutang yang masih outstanding sampai tanggal laporan
-        $totalPiutang = Transaksi::where('tanggal_transaksi', '<=', $endDate)
-            ->whereIn('status_pembayaran', ['kasbon', 'cicilan'])
-            ->where('status_transaksi', '!=', 'batal')
-            ->sum('sisa_pembayaran');
-
-        return $totalPiutang;
+        return $debitNormal ? ($debit - $kredit) : ($kredit - $debit);
     }
 
     /**
-     * ✅ DIPERBAIKI: Nilai persediaan berdasarkan FIFO (sisa_jumlah × harga_beli per batch)
+     * Hitung seluruh pos Neraca s/d satu tanggal (snapshot point-in-time).
+     * Laba Tahun Berjalan = Pendapatan (401,402) − Beban (501,502); setelah
+     * Tutup Buku akun nominal bersaldo 0 sehingga hanya menyisakan laba berjalan.
      */
-    public function getPersediaanBarangProperty(): float
+    protected function hitungNeraca(Carbon $sampai): array
     {
-        $nilaiPersediaan = StokMasuk::where('sisa_terkecil', '>', 0)
-            ->get()
-            ->sum(function ($batch) {
-                // gunakan helper konversi harga beli per unit
-                $produk = $batch->produk;
-                $hargaEceran = $produk?->hargaEceran()->first();
+        $kas        = $this->saldoAkun('101', true, $sampai);
+        $piutang    = $this->saldoAkun('102', true, $sampai);
+        $persediaan = $this->saldoAkun('103', true, $sampai);
+        $totalAktivaLancar = $kas + $piutang + $persediaan;
+        $aktivaTetap = 0.0;
+        $totalAktiva = $totalAktivaLancar + $aktivaTetap;
 
-                $hargaPerUnit = $batch->harga_beli;
-                if ($hargaEceran && $batch->satuan_id == $hargaEceran->satuan_paket_id) {
-                    $isiPerPack = $hargaEceran->jumlah_per_paket ?? 1;
-                    if ($isiPerPack > 0) {
-                        $hargaPerUnit = $batch->harga_beli / $isiPerPack;
-                    }
-                }
+        $utang = $this->saldoAkun('201', false, $sampai);
+        $totalKewajiban = $utang;
 
-                return $batch->sisa_terkecil * $hargaPerUnit;
-            });
+        $modalAwal = $this->saldoAkun('301', false, $sampai);
+        $labaBerjalan = ($this->saldoAkun('401', false, $sampai) + $this->saldoAkun('402', false, $sampai))
+            - ($this->saldoAkun('501', true, $sampai) + $this->saldoAkun('502', true, $sampai));
+        $labaDitahan = $this->saldoAkun('302', false, $sampai) + $labaBerjalan;
+        $penarikanModal = 0.0;
+        $totalModal = $modalAwal + $labaDitahan - $penarikanModal;
+        $totalPassiva = $totalKewajiban + $totalModal;
 
-        return $nilaiPersediaan;
+        return [
+            'kas' => $kas,
+            'piutang' => $piutang,
+            'persediaan_barang' => $persediaan,
+            'total_aktiva_lancar' => $totalAktivaLancar,
+            'aktiva_tetap' => $aktivaTetap,
+            'total_aktiva' => $totalAktiva,
+            'utang' => $utang,
+            'total_kewajiban' => $totalKewajiban,
+            'modal_awal' => $modalAwal,
+            'laba_berjalan' => $labaBerjalan,
+            'laba_ditahan' => $labaDitahan,
+            'penarikan_modal' => $penarikanModal,
+            'total_modal' => $totalModal,
+            'total_passiva' => $totalPassiva,
+            'selisih' => $totalAktiva - $totalPassiva,
+            'balance' => abs($totalAktiva - $totalPassiva) < 0.01,
+        ];
     }
 
-    public function getTotalAktivaLancarProperty(): float
+    // ===== Snapshot posisi awal & akhir periode (Neraca Komparatif) =====
+    public function getAwalProperty(): array
     {
-        return $this->kas + $this->piutang + $this->persediaanBarang;
+        return $this->hitungNeraca($this->endOf($this->tanggalMulai));
     }
 
-    // Aktiva Tetap
-    public function getAktivaTetapProperty(): float
+    public function getAkhirProperty(): array
     {
-        return 0;
+        return $this->hitungNeraca($this->endOf($this->tanggalAkhir));
     }
 
-    public function getTotalAktivaProperty(): float
-    {
-        return $this->totalAktivaLancar + $this->aktivaTetap;
-    }
+    // ===== Konvenien: nilai per tanggal akhir (status & analisis rasio) =====
+    public function getKasProperty(): float { return $this->akhir['kas']; }
+    public function getPiutangProperty(): float { return $this->akhir['piutang']; }
+    public function getPersediaanBarangProperty(): float { return $this->akhir['persediaan_barang']; }
+    public function getTotalAktivaLancarProperty(): float { return $this->akhir['total_aktiva_lancar']; }
+    public function getAktivaTetapProperty(): float { return $this->akhir['aktiva_tetap']; }
+    public function getTotalAktivaProperty(): float { return $this->akhir['total_aktiva']; }
+    public function getUtangProperty(): float { return $this->akhir['utang']; }
+    public function getTotalKewajibanProperty(): float { return $this->akhir['total_kewajiban']; }
+    public function getModalAwalProperty(): float { return $this->akhir['modal_awal']; }
+    public function getLabaBerjalanProperty(): float { return $this->akhir['laba_berjalan']; }
+    public function getLabaDitahanProperty(): float { return $this->akhir['laba_ditahan']; }
+    public function getPenarikanModalProperty(): float { return $this->akhir['penarikan_modal']; }
+    public function getTotalModalProperty(): float { return $this->akhir['total_modal']; }
+    public function getTotalPassivaProperty(): float { return $this->akhir['total_passiva']; }
 
-    // ========== PASSIVA (KEWAJIBAN + EKUITAS) ==========
-
-    // Kewajiban Lancar
-    public function getUtangProperty(): float
-    {
-        $ob = $this->getOpeningBalance();
-        return $ob ? $ob->utang_awal : 0;
-    }
-
-    public function getTotalKewajibanProperty(): float
-    {
-        return $this->utang;
-    }
+    public function getNeracaBalanceProperty(): bool { return $this->akhir['balance']; }
+    public function getSelisihProperty(): float { return $this->akhir['selisih']; }
 
     /**
-     * Modal Awal dari tabel pemasukan
+     * Paket data untuk export (Neraca Komparatif: posisi awal vs akhir).
      */
-    public function getModalAwalProperty(): float
+    protected function exportData(): array
     {
-        return $this->totalAktiva - $this->labaDitahan;
-    }
-
-    // public function getLabaDitahanProperty(): float
-    // {
-    //     $endDate = $this->getEndOfDate();
-    //     $cutoffDate = $this->getCutoffDate();
-    //     $ob = $this->getOpeningBalance();
-
-    //     // Laba ditahan awal
-    //     $labaDitahanAwal = $ob ? $ob->laba_ditahan_awal : 0;
-
-    //     // Laba berjalan setelah cutoff (sudah FIFO karena laba_kotor dihitung saat transaksi)
-    //     $labaBerjalan = \App\Models\DetailTransaksi::whereHas('transaksi', function ($q) use ($endDate, $cutoffDate) {
-    //         $q->where('tanggal_transaksi', '>', $cutoffDate)
-    //             ->where('tanggal_transaksi', '<=', $endDate)
-    //             ->where('status_transaksi', '!=', 'batal');
-    //     })->sum('laba_kotor');
-
-    //     return $labaDitahanAwal + $labaBerjalan;
-    // }
-
-    public function getLabaDitahanProperty(): float
-    {
-        $endDate = $this->getEndOfDate();
-
-        $penjualan = Transaksi::where('tanggal_transaksi', '<=', $endDate)
-            ->where('status_transaksi', '!=', 'batal')
-            ->get();
-
-        $labaKotor = $penjualan->sum(function ($trx) {
-            return $trx->grand_total - $trx->detailTransaksi->sum('total_hpp');
-        });
-
-        // ✅ HANYA PENGELUARAN OPERASIONAL
-        $bebanOperasional = Pengeluaran::where('tanggal', '<=', $endDate)
-            ->whereNull('stok_masuk_id')
-            ->whereNull('stok_keluar_id')
-            ->sum('jumlah');
-
-        return $labaKotor - $bebanOperasional;
-    }
-
-    public function getPenarikanModalProperty(): float
-    {
-        return 0;
-    }
-
-    public function getTotalModalProperty(): float
-    {
-        return $this->totalAktiva - $this->totalKewajiban;
-    }
-
-    public function getTotalPassivaProperty(): float
-    {
-        return $this->totalKewajiban + $this->totalModal;
-    }
-
-    // Validasi Neraca
-    public function getNeracaBalanceProperty(): bool
-    {
-        return abs($this->totalAktiva - $this->totalPassiva) < 0.01;
-    }
-
-    public function getSelisihProperty(): float
-    {
-        return $this->totalAktiva - $this->totalPassiva;
+        return [
+            'tanggal_mulai' => $this->tanggalMulai,
+            'tanggal_akhir' => $this->tanggalAkhir,
+            'awal' => $this->awal,
+            'akhir' => $this->akhir,
+            'neraca_balance' => $this->akhir['balance'],
+            'selisih' => $this->akhir['selisih'],
+        ];
     }
 
     public function exportExcel()
     {
         $toko = \App\Models\PengaturanToko::first();
 
-        $data = [
-            'tanggal' => $this->tanggal,
-            'aktiva' => [
-                'kas' => $this->kas,
-                'piutang' => $this->piutang,
-                'persediaan_barang' => $this->persediaanBarang,
-                'total_aktiva_lancar' => $this->totalAktivaLancar,
-                'aktiva_tetap' => $this->aktivaTetap,
-                'total_aktiva' => $this->totalAktiva,
-            ],
-            'passiva' => [
-                'utang' => $this->utang,
-                'total_kewajiban' => $this->totalKewajiban,
-                'modal_awal' => $this->modalAwal,
-                'laba_ditahan' => $this->labaDitahan,
-                'penarikan_modal' => $this->penarikanModal,
-                'total_modal' => $this->totalModal,
-                'total_passiva' => $this->totalPassiva,
-            ],
-            'neraca_balance' => $this->neracaBalance,
-            'selisih' => $this->selisih,
-        ];
-
         return Excel::download(
-            new NeracaExport($data, $toko),
-            'laporan-neraca-' . $this->tanggal . '.xlsx'
+            new NeracaExport($this->exportData(), $toko),
+            'laporan-neraca-' . $this->tanggalMulai . '-sd-' . $this->tanggalAkhir . '.xlsx'
         );
     }
 
@@ -314,32 +202,12 @@ class LaporanNeraca extends Page implements HasForms
     {
         $toko = \App\Models\PengaturanToko::first();
 
-        $data = [
-            'tanggal' => \Carbon\Carbon::parse($this->tanggal)->format('d F Y'),
-            'toko' => $toko,
-            'aktiva' => [
-                'kas' => $this->kas,
-                'piutang' => $this->piutang,
-                'persediaan_barang' => $this->persediaanBarang,
-                'total_aktiva_lancar' => $this->totalAktivaLancar,
-                'aktiva_tetap' => $this->aktivaTetap,
-                'total_aktiva' => $this->totalAktiva,
-            ],
-            'passiva' => [
-                'utang' => $this->utang,
-                'total_kewajiban' => $this->totalKewajiban,
-                'modal_awal' => $this->modalAwal,
-                'laba_ditahan' => $this->labaDitahan,
-                'penarikan_modal' => $this->penarikanModal,
-                'total_modal' => $this->totalModal,
-                'total_passiva' => $this->totalPassiva,
-            ],
-            'neraca_balance' => $this->neracaBalance,
-        ];
+        $data = $this->exportData();
+        $data['toko'] = $toko;
 
         $pdf = Pdf::loadView('exports.laporan-neraca', $data)
             ->setPaper('a4', 'portrait');
 
-        return $pdf->download('laporan-neraca-' . $this->tanggal . '.pdf');
+        return $pdf->download('laporan-neraca-' . $this->tanggalMulai . '-sd-' . $this->tanggalAkhir . '.pdf');
     }
 }

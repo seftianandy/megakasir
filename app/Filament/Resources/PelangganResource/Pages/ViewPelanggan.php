@@ -54,9 +54,21 @@ class ViewPelanggan extends ViewRecord
 
                         Infolists\Components\TextEntry::make('transaksis_kasbon_count')
                             ->label('Transaksi Kasbon Belum Lunas')
-                            ->state(fn ($record) => $record->transaksis()->kasbon()->count() . ' transaksi')
+                            ->state(fn ($record) => $record->transaksis()
+                                ->kasbon()
+                                ->where(fn ($q) => $q
+                                    ->whereNull('status_transaksi')
+                                    ->orWhere('status_transaksi', '!=', 'batal')
+                                )
+                                ->count() . ' transaksi')
                             ->badge()
-                            ->color(fn ($record) => $record->transaksis()->kasbon()->count() > 0 ? 'danger' : 'success'),
+                            ->color(fn ($record) => $record->transaksis()
+                                ->kasbon()
+                                ->where(fn ($q) => $q
+                                    ->whereNull('status_transaksi')
+                                    ->orWhere('status_transaksi', '!=', 'batal')
+                                )
+                                ->count() > 0 ? 'danger' : 'success'),
 
                         Infolists\Components\TextEntry::make('total_transaksi')
                             ->label('Total Semua Transaksi')

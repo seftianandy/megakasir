@@ -182,6 +182,7 @@ class RestoreService
         $config = config('database.connections.' . $connection);
 
         if ($config['driver'] === 'pgsql') {
+            $this->rearrangePdoSqlFile($sqlPath);
             $this->restorePostgres($config, $sqlPath, $log);
         } elseif ($config['driver'] === 'mysql') {
             $this->restoreMysql($config, $sqlPath);
@@ -248,6 +249,8 @@ class RestoreService
                 $this->updateProgress($log, 45, 'psql gagal, merestore via PDO...');
             }
             $this->restorePostgresWithPdo($sqlPath);
+        } else {
+            $this->resetPostgresSequences();
         }
     }
 
@@ -287,6 +290,8 @@ class RestoreService
             // Tidak kritis, abaikan
         }
 
+        $this->resetPostgresSequences();
+
         Log::info('RestoreService: PDO restore selesai.');
     }
 
@@ -324,6 +329,38 @@ class RestoreService
             'views'     => count($views),
             'sequences' => count($seqs),
         ]);
+    }
+
+    /**
+     * Sinkronisasikan semua sequence auto-increment PostgreSQL ke nilai ID maksimum di tabel masing-masing.
+     * Mencegah error duplicate key / unique violation pada insert berikutnya.
+     */
+    private function resetPostgresSequences(): void
+    {
+        Log::info('RestoreService: Menyelaraskan sequence PostgreSQL...');
+        try {
+            $sequences = DB::select("
+                SELECT 
+                    s.relname AS sequence_name,
+                    t.relname AS table_name,
+                    a.attname AS column_name
+                FROM pg_class s
+                JOIN pg_depend d ON d.objid = s.oid AND d.classid = 'pg_class'::regclass AND d.refclassid = 'pg_class'::regclass
+                JOIN pg_class t ON t.oid = d.refobjid
+                JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
+                WHERE s.relkind = 'S' AND t.relnamespace = 'public'::regnamespace
+            ");
+
+            $resetCount = 0;
+            foreach ($sequences as $seq) {
+                $maxId = DB::table($seq->table_name)->max($seq->column_name) ?? 1;
+                DB::statement("SELECT setval(?, ?)", [$seq->sequence_name, $maxId]);
+                $resetCount++;
+            }
+            Log::info("RestoreService: Berhasil menyelaraskan {$resetCount} sequence PostgreSQL.");
+        } catch (\Throwable $e) {
+            Log::error('RestoreService: Gagal menyelaraskan sequence PostgreSQL: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -395,6 +432,66 @@ class RestoreService
         }
 
         return 'pgdump';
+    }
+
+    /**
+     * Rearrange a PDO fallback SQL file so that all TRUNCATE statements
+     * are executed at the beginning, preventing CASCADE from wiping out
+     * previously inserted data due to alphabetical table order.
+     */
+    private function rearrangePdoSqlFile(string $sqlPath): void
+    {
+        $sqlContent = file_get_contents($sqlPath);
+        if ($sqlContent === false) {
+            return;
+        }
+
+        if (str_contains($sqlContent, 'Rearranged by RestoreService')) {
+            return;
+        }
+
+        if ($this->detectSqlFormat($sqlContent) !== 'pdo') {
+            return;
+        }
+
+        Log::info('RestoreService: Menata ulang berkas SQL format PDO...');
+
+        $lines = explode("\n", $sqlContent);
+        $truncates = [];
+        $others = [];
+        $hasReplicaSet = false;
+
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if (stripos($trimmed, 'TRUNCATE TABLE') === 0) {
+                $truncates[] = $line;
+            } else {
+                if (str_contains($trimmed, 'session_replication_role = replica')) {
+                    $hasReplicaSet = true;
+                    continue;
+                }
+                $others[] = $line;
+            }
+        }
+
+        // We include the word "MegaKasir" at the very beginning so subsequent calls to detectSqlFormat
+        // will still correctly identify this as a 'pdo' format file.
+        $newSql = "-- MegaKasir PostgreSQL Backup (Rearranged by RestoreService to prevent cascade truncation bugs)\n";
+        if ($hasReplicaSet) {
+            $newSql .= "SET session_replication_role = replica;\n\n";
+        }
+
+        if (! empty($truncates)) {
+            $newSql .= "-- -----------------------------------------------------\n";
+            $newSql .= "-- TRUNCATE ALL TABLES FIRST\n";
+            $newSql .= "-- -----------------------------------------------------\n";
+            $newSql .= implode("\n", $truncates) . "\n\n";
+        }
+
+        $newSql .= implode("\n", $others);
+
+        file_put_contents($sqlPath, $newSql);
+        Log::info('RestoreService: Berkas SQL format PDO berhasil ditata ulang.');
     }
 
     /**

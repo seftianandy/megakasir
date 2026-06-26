@@ -93,6 +93,7 @@ class LaporanKeuntungan extends Page implements HasForms
                     'produk_id' => $first->produk_id,
                     'nama_produk' => $first->nama_produk,
                     'kode_produk' => $first->kode_produk,
+                    'barcode' => $first->barcode ?? $first->produk?->barcode ?? '-',
                     'total_qty' => $items->sum('qty_real'),
                     'total_penjualan' => $items->sum('total_akhir'),
                     'total_hpp' => $items->sum('total_hpp'),

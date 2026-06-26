@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
@@ -22,12 +23,14 @@ class PengaturanToko extends Model
         'logo',
         'logo_print_ready',
         'gunakan_opsi_pilihan_produk',
+        'kasir_theme_id',
         'keterangan',
         'modal_awal'
     ];
 
     protected $casts = [
         'gunakan_opsi_pilihan_produk' => 'boolean',
+        'kasir_theme_id' => 'integer',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
@@ -83,6 +86,11 @@ class PengaturanToko extends Model
         }
 
         return $path;
+    }
+
+    public function kasirTheme(): BelongsTo
+    {
+        return $this->belongsTo(KasirTheme::class);
     }
 
     protected function preparePrintReadyLogo(): ?string

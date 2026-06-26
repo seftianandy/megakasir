@@ -157,6 +157,7 @@ class LaporanProdukTerlaris extends Page implements HasForms
                 produk_id,
                 nama_produk,
                 kode_produk,
+                MAX(barcode) as barcode,
                 COUNT(DISTINCT transaksi_id) as jumlah_transaksi,
                 SUM(qty_real) as total_qty,
                 SUM(total_akhir) as total_omzet,
@@ -201,6 +202,7 @@ class LaporanProdukTerlaris extends Page implements HasForms
                 produk_id,
                 nama_produk,
                 kode_produk,
+                MAX(barcode) as barcode,
                 COUNT(DISTINCT transaksi_id) as jumlah_transaksi,
                 SUM(qty_real) as total_qty,
                 SUM(total_akhir) as total_omzet,
@@ -283,6 +285,7 @@ class LaporanProdukTerlaris extends Page implements HasForms
                 'produk_id'        => $produk->id,
                 'nama_produk'      => $produk->nama_produk,
                 'kode_produk'      => $produk->kode_produk,
+                'barcode'          => $produk->barcode,
                 'jumlah_transaksi' => 0,
                 'total_qty'        => 0,
                 'total_omzet'      => 0,
@@ -352,7 +355,16 @@ class LaporanProdukTerlaris extends Page implements HasForms
             $produkModel
         );
 
-        return (object) array_merge((array)$item, [
+        // $item bisa berupa model Eloquent (mode terlaris/jarang) atau stdClass
+        // (mode tidak laku). Cast (array) pada model Eloquent menghasilkan key
+        // ter-mangle (\0*\0attributes), bukan atribut flat — gunakan
+        // getAttributes() agar nama_produk/total_qty dll tetap terbawa.
+        $itemArray = $item instanceof \Illuminate\Database\Eloquent\Model
+            ? $item->getAttributes()
+            : (array) $item;
+
+        return (object) array_merge($itemArray, [
+            'barcode'               => $produkModel?->barcode ?? ($item->barcode ?? '-'),
             'rata_jual_per_hari'    => $rataJualPerHari,
             'proyeksi_jual_30_hari' => $proyeksiJual30Hari,
             'stok_saat_ini'         => $stokSaatIni,

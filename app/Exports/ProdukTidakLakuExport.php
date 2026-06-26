@@ -40,6 +40,7 @@ class ProdukTidakLakuExport implements FromCollection, WithHeadings, WithStyles,
             return [
                 $index + 1,
                 "'" . ($item->kode_produk ?? ''),
+                "'" . ($item->barcode ?? '-'),
                 $item->nama_produk,
                 $item->supplier_name ?? '-',
                 (int) $item->stok_saat_ini,
@@ -58,6 +59,7 @@ class ProdukTidakLakuExport implements FromCollection, WithHeadings, WithStyles,
         return [
             'No',
             'Kode Produk',
+            'Barcode',
             'Nama Produk',
             'Supplier',
             'Stok Saat Ini',
@@ -82,7 +84,7 @@ class ProdukTidakLakuExport implements FromCollection, WithHeadings, WithStyles,
         $telepon  = $this->toko->telepon ?? '';
         $email    = $this->toko->email ?? '';
         $kontak   = trim("{$alamat} | Telp: {$telepon} | {$email}", ' |');
-        $lastCol  = 'K';
+        $lastCol  = 'L';
 
         // KOP
         $sheet->mergeCells("A1:{$lastCol}1");
@@ -128,24 +130,24 @@ class ProdukTidakLakuExport implements FromCollection, WithHeadings, WithStyles,
             $sheet->getStyle("A{$row}:{$lastCol}{$row}")->applyFromArray([
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $bg]],
             ]);
-            // Kolom anjuran restok (I) — bold merah
-            $sheet->getStyle("I{$row}")->applyFromArray([
+            // Kolom anjuran restok (J) — bold merah
+            $sheet->getStyle("J{$row}")->applyFromArray([
                 'font' => ['bold' => true, 'color' => ['rgb' => 'DC2626']],
                 'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
             ]);
             // Wrap text analisa & rekomendasi
-            $sheet->getStyle("J{$row}:K{$row}")->getAlignment()->setWrapText(true);
+            $sheet->getStyle("K{$row}:L{$row}")->getAlignment()->setWrapText(true);
         }
 
         // Border seluruh tabel
         $sheet->getStyle("A6:{$lastCol}{$lastRow}")->getBorders()->getAllBorders()->setBorderStyle('thin');
 
         // Auto width
-        foreach (range('A', 'I') as $col) {
+        foreach (range('A', 'J') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
-        $sheet->getColumnDimension('J')->setAutoSize(false)->setWidth(50);
         $sheet->getColumnDimension('K')->setAutoSize(false)->setWidth(50);
+        $sheet->getColumnDimension('L')->setAutoSize(false)->setWidth(50);
 
         // Freeze header
         $sheet->freezePane('A7');
@@ -154,10 +156,10 @@ class ProdukTidakLakuExport implements FromCollection, WithHeadings, WithStyles,
     public function columnFormats(): array
     {
         return [
-            'E' => NumberFormat::FORMAT_NUMBER,
             'F' => NumberFormat::FORMAT_NUMBER,
             'G' => NumberFormat::FORMAT_NUMBER,
             'H' => NumberFormat::FORMAT_NUMBER,
+            'I' => NumberFormat::FORMAT_NUMBER,
         ];
     }
 }

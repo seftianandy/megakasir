@@ -25,6 +25,18 @@ class RolePermissionSeeder extends Seeder
             'view_dashboard',
             'view_kasir_page',
             'create_orders',
+            'view_any_kasir::theme',
+            'view_kasir::theme',
+            'create_kasir::theme',
+            'update_kasir::theme',
+            'delete_kasir::theme',
+            'delete_any_kasir::theme',
+            'force_delete_kasir::theme',
+            'force_delete_any_kasir::theme',
+            'restore_kasir::theme',
+            'restore_any_kasir::theme',
+            'replicate_kasir::theme',
+            'reorder_kasir::theme',
         ];
 
         foreach ($permissions as $permission) {
@@ -32,7 +44,24 @@ class RolePermissionSeeder extends Seeder
         }
 
         // Berikan permissions ke role yang sesuai
-        $admin->givePermissionTo(['manage_users', 'manage_orders', 'manage_products', 'view_dashboard']);
+        $admin->givePermissionTo([
+            'manage_users',
+            'manage_orders',
+            'manage_products',
+            'view_dashboard',
+            'view_any_kasir::theme',
+            'view_kasir::theme',
+            'create_kasir::theme',
+            'update_kasir::theme',
+            'delete_kasir::theme',
+            'delete_any_kasir::theme',
+            'force_delete_kasir::theme',
+            'force_delete_any_kasir::theme',
+            'restore_kasir::theme',
+            'restore_any_kasir::theme',
+            'replicate_kasir::theme',
+            'reorder_kasir::theme',
+        ]);
         $kasir->givePermissionTo(['view_kasir_page', 'create_orders']);
     }
 }

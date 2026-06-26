@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -77,8 +78,20 @@ class InstallPosApplication extends Command
 
         // 6. Optimize
         if ($this->option('optimize')) {
-            $this->call('optimize:clear');
-            $this->call('optimize');
+            // PENTING: setiap cache command dipanggil satu-satu lewat Artisan::call()
+            // (bukan $this->call()/$this->callSilently(), dan bukan lewat command
+            // gabungan `optimize`). `config:cache` secara internal boot ulang
+            // Application baru untuk snapshot konfigurasi -- efek sampingnya menukar
+            // root Facade global. $this->call() (dipakai juga di dalam command
+            // `optimize` bawaan Laravel) tidak pernah mengembalikannya, sehingga
+            // command setelahnya (view:cache) gagal resolve komponen Blade icon
+            // (mis. <x-heroicon-o-shopping-cart>). Artisan::call() aman karena
+            // re-bootstrap kernel (mengembalikan root Facade) di setiap pemanggilan --
+            // makanya tiap command di sini dipanggil terpisah, bukan via 'optimize' saja.
+            Artisan::call('optimize:clear');
+            foreach (['config:cache', 'event:cache', 'route:cache', 'view:cache', 'icons:cache', 'filament:optimize'] as $command) {
+                Artisan::call($command);
+            }
             $this->info('⚡ Aplikasi di-optimize');
         }
 
