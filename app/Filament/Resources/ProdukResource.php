@@ -906,15 +906,10 @@ class ProdukResource extends Resource
      */
     protected static function pdfToTempDownload(\Barryvdh\DomPDF\PDF $pdf, string $filename): \Symfony\Component\HttpFoundation\StreamedResponse
     {
-        $tmpPath = 'temp-pdf/' . $filename;
-        \Illuminate\Support\Facades\Storage::disk('local')->put($tmpPath, $pdf->output());
+        $pdfContent = $pdf->output();
 
-        $fullPath = storage_path('app/' . $tmpPath);
-
-        return response()->streamDownload(function () use ($fullPath, $tmpPath) {
-            readfile($fullPath);
-            // Hapus file sementara setelah dikirim
-            \Illuminate\Support\Facades\Storage::disk('local')->delete($tmpPath);
+        return response()->streamDownload(function () use ($pdfContent) {
+            echo $pdfContent;
         }, $filename, ['Content-Type' => 'application/pdf']);
     }
 

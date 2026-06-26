@@ -199,7 +199,121 @@
         <div class="p-6 bg-white rounded-xl shadow-sm border dark:bg-gray-900 dark:border-gray-800">
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Riwayat Rilis</h3>
             <div class="space-y-6">
-                 {{-- Version 2.5.8 --}}
+                {{-- Version 3.0.0 --}}
+                <div
+                    class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
+
+                    <div class="mb-2">
+                        <span
+                            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
+                            v3.0.0
+                        </span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">26 Juni 2026</span>
+                    </div>
+
+                    <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-2">
+                        Update Aplikasi 3.0.0
+                    </h4>
+
+                    <ul class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+
+                        {{-- Mutasi Stok --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Mutasi Stok Masuk:</strong> Penambahan input nomor nota, tanggal kadaluarsa produk, status progres order stok, analisa stok & penjualan, serta mendukung banyak produk dalam satu nota pembelian.
+                            </span>
+                        </li>
+
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Mutasi Stok Keluar:</strong> Disesuaikan dengan sistem batch stok masuk dan terintegrasi dengan laporan produk kadaluarsa.
+                            </span>
+                        </li>
+
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Mutasi Stok Opname:</strong> Penyesuaian proses stok opname agar mengikuti data batch pada mutasi stok masuk.
+                            </span>
+                        </li>
+
+                        {{-- Pelaporan --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Analisa Produk:</strong> Penambahan laporan produk <u>terlaris</u>, <u>jarang terjual</u>, dan <u>tidak laku</u> sebagai referensi pemetaan order stok.
+                            </span>
+                        </li>
+
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Laporan Produk Kadaluarsa:</strong> Penambahan laporan produk yang mendekati maupun telah kadaluarsa dan terhubung dengan mutasi stok keluar.
+                            </span>
+                        </li>
+
+                        {{-- Produk --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Cetak Label Produk:</strong> Penambahan fitur cetak label harga untuk pemasangan pada etalase toko.
+                            </span>
+                        </li>
+
+                        {{-- Pengaturan --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Pengaturan:</strong> Penambahan tema kasir, manajemen user, serta halaman kasir tema V2 yang dilengkapi shortcut keyboard.
+                            </span>
+                        </li>
+
+                        {{-- Bug Fix --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-amber-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M18 10A8 8 0 112 10a8 8 0 0116 0zm-7-4a1 1 0 10-2 0v4a1 1 0 102 0V6zm-1 8a1.25 1.25 0 100-2.5A1.25 1.25 0 0010 14z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Perbaikan Sistem:</strong> Penyesuaian pembayaran kasbon, perbaikan saldo kasbon pelanggan, laporan keuangan, laporan neraca, buku besar, fitur backup & restore, serta proses update aplikasi.
+                            </span>
+                        </li>
+
+                    </ul>
+                </div>
+
+                {{-- Version 2.5.8 --}}
                 <div
                     class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
                     <div class="mb-2">

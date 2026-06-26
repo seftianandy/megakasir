@@ -81,6 +81,7 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 // 1️⃣ Peringatan produk kadaluarsa (prioritas tinggi)
                 \App\Filament\Widgets\ProdukKadaluarsaDashboardWidget::class,
+                \App\Filament\Widgets\ProdukKadaluarsaWidget::class,
 
                 // 2️⃣ Ringkasan inti bisnis
                 \App\Filament\Widgets\RingkasanBisnisWidget::class,
