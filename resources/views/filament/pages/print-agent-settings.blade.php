@@ -449,12 +449,17 @@
                         Jika aplikasi kasir Anda berjalan di VPS menggunakan protokol HTTP biasa (misal: <code>http://103.170.97.192:8000</code>), browser modern akan memblokir request ke <code>localhost</code> demi alasan keamanan (Private Network Access).
                     </p>
                     <div class="mt-2 p-3 rounded-lg border border-orange-200 dark:border-orange-850 text-xs" style="background-color:#fffbeb;color:#c2410c;">
-                        <p class="font-semibold">Cara Mengatasinya (Solusi Tercepat):</p>
+                        <p class="font-semibold"><u>Cara Mengatasinya (Solusi Tercepat):</u></p>
                         <ol class="list-decimal pl-4 mt-1.5 space-y-1">
                             <li>Buka tab baru di browser komputer kasir tersebut, akses alamat url: <code class="bg-white dark:bg-gray-800 px-1 rounded font-mono">chrome://flags/#block-insecure-private-network-requests</code> (atau <code>edge://flags/...</code> jika menggunakan Microsoft Edge).</li>
                             <li>Cari flag <strong>"Block insecure private network requests"</strong> (atau <em>Respect the result of Private Network Access preflights</em>).</li>
                             <li>Ubah pilihannya dari Default/Enabled menjadi <strong>Disabled</strong>.</li>
+                            <li><strong><u>Untuk browser chrome terbaru :</u></strong></li>
+                            <li>Cari flag <strong>"Insecure origins treated as secure"</strong>.</li>
+                            <li>Ubah pilihannya menjadi <strong>Enabled</strong> atau <strong>Diaktifkan</strong>.</li>
+                            <li>Pada form inputya masukkan alamat url aplikasi kasir <code class="bg-white dark:bg-gray-800 px-1 rounded font-mono">http://ip:8000</code>. Misal: <code class="bg-white dark:bg-gray-800 px-1 rounded font-mono">http://103.170.97.192:8000</code>.</li>
                             <li>Klik tombol <strong>Relaunch</strong> di bagian bawah browser untuk me-restart browser kasir.</li>
+                            <li>Abaikan jika terdapat notifikasi atau peringatan pada halaman kasir di browser (biasanya ada diatas halaman aplikasi).</li>
                         </ol>
                         <p class="mt-2 text-gray-600 dark:text-gray-500">
                             <em>Catatan:</em> Solusi permanen dan lebih aman adalah menggunakan <strong>HTTPS</strong> pada domain VPS Anda, lalu mengunduh ulang Print Agent dari halaman ini (Print Agent terbaru sudah memiliki handler PNA CORS).
