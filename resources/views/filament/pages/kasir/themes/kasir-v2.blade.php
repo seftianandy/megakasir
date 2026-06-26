@@ -410,7 +410,7 @@
                 {{-- Pelanggan --}}
                 <div class="flex items-center gap-3">
                     <span class="mk-top-info-label px-2">
-                        | &nbsp; Pelanggan / Member
+                        | &nbsp; <strong>[Alt+P]</strong> Pelanggan / Member
                     </span>
 
                     <div class="mk-sidebar-select flex-1" wire:ignore>
@@ -427,9 +427,13 @@
 
                 {{-- Data Member --}}
                 <x-filament::button size="xs" style="border-radius: 4px;" color="primary" wire:click="tambahPelanggan">
-                    Data Member
+                    [F4] Data Member
                 </x-filament::button>
-                <x-filament::button size="xs" style="border-radius: 4px;" color="primary" icon="carbon-renew" x-on:click="location.reload()" />
+                <x-filament::button size="xs" style="border-radius: 4px;" color="primary" icon="carbon-renew" x-on:click="location.reload()">[F5]</x-filament::button>
+                <x-filament::button size="xs" style="border-radius: 4px;" color="gray" icon="heroicon-o-question-mark-circle"
+                    x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: { id: 'modalShortcutHelp' } }))">
+                    [F1] Shortcut
+                </x-filament::button>
             </div>
 
             <div class="flex-1"></div>
@@ -490,7 +494,7 @@
 
                     <div class="mk-product-field flex items-center h-9 rounded border overflow-visible"
                         style="border-color: var(--mk-outline-variant); background: var(--mk-surface-container-low);">
-                        <div class="mk-product-prefix">Produk</div>
+                        <div class="mk-product-prefix">[F2] Produk</div>
 
                         <div class="mk-product-control">
                             @if ($gunakanOpsiPilihanProduk)
@@ -596,7 +600,7 @@
                         @if (!empty($cart))
                             <x-filament::button color="danger" size="xs" outlined
                                 x-on:click="$dispatch('open-modal', { id: 'confirmResetKeranjang' })">
-                                Kosongkan
+                                [Alt + R] Kosongkan
                             </x-filament::button>
                         @endif
                     </div>
@@ -868,7 +872,7 @@
                     {{-- METODE PEMBAYARAN --}}
                     <div class="flex flex-col gap-1.5 mk-metode-select" wire:ignore>
                         <label class="font-semibold uppercase" style="font-size: 9px; color: var(--mk-on-surface-variant);">
-                            Metode Pembayaran <span style="color: var(--mk-error);">*</span>
+                            <strong>[Alt + M]</strong> Metode Pembayaran <span style="color: var(--mk-error);">*</span>
                         </label>
                         <select id="metodePembayaranId"
                             class="metode-pembayaran w-full"
@@ -888,7 +892,7 @@
 
                         <div class="flex flex-col gap-1">
                             <label class="font-semibold uppercase" style="font-size: 9px; color: var(--mk-on-surface-variant);">
-                                @if ($statusPembayaran === 'lunas') Uang Diterima (Rp) @else Uang Muka / Cicilan (Rp) @endif
+                                <strong>[F8]</strong> @if ($statusPembayaran === 'lunas') Uang Diterima (Rp) @else Uang Muka / Cicilan (Rp) @endif
                             </label>
                             <input type="text" placeholder="0" id="input-uang"
                                 x-on:input="
@@ -938,8 +942,7 @@
                     <button wire:click="$dispatch('open-modal', { id: 'previewPembayaran' })" wire:loading.attr="disabled"
                         class="w-full rounded flex items-center justify-center gap-2 font-bold shadow-lg hover:brightness-110 transition-all mk-btn-pay"
                         style="height: 48px; font-size: 14px; background: var(--mk-secondary); color: white;">
-                        <span class="material-symbols-outlined" style="font-size: 20px; font-variation-settings: 'FILL' 1;">check_circle</span>
-                        BAYAR &amp; CETAK
+                        [F9] BAYAR &amp; CETAK
                     </button>
                 </div>
             </aside>
@@ -1195,20 +1198,74 @@
             <div class="pt-4">
                 <div class="flex gap-3">
                     <x-filament::button class="w-full font-semibold font-lg" color="primary" wire:click="prosesBayarDanSimpan">
-                        Simpan & Kembali
+                        Simpan & Kembali <br> <span class="text-xs">[Alt + S]</span>
                     </x-filament::button>
-                    <x-filament::button class="w-full font-semibold font-lg" color="primary" icon="heroicon-o-printer" wire:click="prosesBayarDanCetak">
-                        Simpan & Cetak Struk
+                    <x-filament::button class="w-full font-semibold font-lg" color="primary" wire:click="prosesBayarDanCetak">
+                        Simpan & Cetak Struk <br> <span class="text-xs">[Enter]</span>
                     </x-filament::button>
                 </div>
                 <div class="mt-3">
                     <x-filament::button color="gray" class="w-full"
                         x-on:click="window.dispatchEvent(new CustomEvent('close-modal', { detail: { id: 'previewPembayaran' } }))">
-                        Kembali
+                        [Esc] Kembali
                     </x-filament::button>
                 </div>
             </div>
         </div>
+    </x-filament::modal>
+
+    {{-- MODAL: SHORTCUT KEY DOCUMENTATION --}}
+    <x-filament::modal id="modalShortcutHelp" width="lg">
+        <x-slot name="heading">Dokumentasi Shortcut Key</x-slot>
+
+        <div class="space-y-3 text-sm">
+            <p class="text-gray-500 dark:text-gray-400 text-xs">Gunakan shortcut berikut untuk mempercepat operasi kasir.</p>
+
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b" style="border-color: var(--mk-outline-variant);">
+                        <th class="py-2 pr-4 font-semibold text-xs uppercase text-gray-500" style="width: 140px;">Key</th>
+                        <th class="py-2 font-semibold text-xs uppercase text-gray-500">Fungsi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y" style="border-color: var(--mk-outline-variant);">
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">F1</kbd></td><td class="py-2">Buka dokumentasi shortcut ini</td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">F2</kbd></td><td class="py-2">Fokus pada input Produk (barcode / pilih produk)</td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">F4</kbd></td><td class="py-2">Buka modal Data Member</td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">F5</kbd></td><td class="py-2">Refresh / muat ulang halaman</td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">F8</kbd></td><td class="py-2">Fokus pada input Uang Diterima</td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">F9</kbd></td><td class="py-2">Buka RINGKASAN PEMBAYARAN (Bayar & Cetak)</td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">F11</kbd></td><td class="py-2">Layar Penuh</td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">Enter</kbd></td><td class="py-2">Konfirmasi Simpan & Cetak Struk <em>(pada modal Ringkasan)</em><br>Konfirmasi Kosongkan Keranjang <em>(pada modal konfirmasi)</em></td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">Esc</kbd></td><td class="py-2">Tutup modal yang sedang terbuka</td></tr>
+                </tbody>
+            </table>
+
+            <p class="font-semibold text-xs uppercase text-gray-500 pt-1">Kombinasi Alt</p>
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b" style="border-color: var(--mk-outline-variant);">
+                        <th class="py-2 pr-4 font-semibold text-xs uppercase text-gray-500" style="width: 140px;">Key</th>
+                        <th class="py-2 font-semibold text-xs uppercase text-gray-500">Fungsi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y" style="border-color: var(--mk-outline-variant);">
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">Alt + S</kbd></td><td class="py-2">Simpan & Kembali <em>(pada Ringkasan Pembayaran)</em></td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">Alt + P</kbd></td><td class="py-2">Fokus pada select Pelanggan / Member</td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">Alt + M</kbd></td><td class="py-2">Fokus pada select Metode Pembayaran</td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">Alt + L</kbd></td><td class="py-2">Pilih Lunas pada Status Tagihan</td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">Alt + K</kbd></td><td class="py-2">Pilih Kasbon pada Status Tagihan</td></tr>
+                    <tr><td class="py-2 pr-4"><kbd class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-gray-100 dark:bg-gray-800 border">Alt + R</kbd></td><td class="py-2">Kosongkan keranjang belanja <em>(menampilkan konfirmasi)</em></td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <x-slot name="footer">
+            <x-filament::button color="gray" class="w-full"
+                x-on:click="window.dispatchEvent(new CustomEvent('close-modal', { detail: { id: 'modalShortcutHelp' } }))">
+                Tutup
+            </x-filament::button>
+        </x-slot>
     </x-filament::modal>
 
     {{-- MODAL: KONFIRMASI RESET KERANJANG --}}
@@ -1679,6 +1736,41 @@
                 }
             });
 
+            // === Event: Reset Form (after transaction save or cart clear) ===
+            Livewire.on('resetForm', () => {
+                // Clear Uang Diterima input
+                const inputUang = document.getElementById('input-uang');
+                if (inputUang) {
+                    inputUang.value = '';
+                    inputUang.readOnly = false;
+                }
+
+                // Reset Metode Pembayaran TomSelect to default (cash)
+                if (window.metodePembayaranTomSelect) {
+                    const select = document.getElementById('metodePembayaranId');
+                    if (select) {
+                        // Find the first cash option
+                        let cashValue = '';
+                        for (const opt of select.options) {
+                            if (opt.getAttribute('isCash') === 'true') {
+                                cashValue = opt.value;
+                                break;
+                            }
+                        }
+                        if (cashValue) {
+                            window.metodePembayaranTomSelect.setValue(cashValue, true);
+                        }
+                    }
+                    // Show cash buttons since default is cash
+                    window.dispatchEvent(new CustomEvent('toggle-cash-buttons', { detail: { show: true } }));
+                }
+
+                // Clear Produk TomSelect
+                if (window.produkTomSelect) {
+                    window.produkTomSelect.clear();
+                }
+            });
+
             // === Event: Cetak Struk (Local) ===
             window.addEventListener('cetak-struk', event => {
                 const transaksiId = event.detail.transaksiId;
@@ -1733,6 +1825,112 @@
                     console.error('Error test print Bluetooth:', error);
                     alert('Gagal test print Bluetooth: ' + error.message +
                         '\n\nPastikan:\n- Printer Bluetooth sudah menyala\n- Browser mendukung Web Bluetooth (gunakan Chrome)\n- Koneksi HTTPS atau localhost');
+                }
+            });
+
+            // ============================================
+            // KEYBOARD SHORTCUTS
+            // ============================================
+
+            // Track which modals are open via Filament events + DOM fallback
+            const openModals = new Set();
+            window.addEventListener('open-modal', (e) => openModals.add(e.detail.id));
+            window.addEventListener('close-modal', (e) => openModals.delete(e.detail.id));
+            // Livewire server-side $dispatch may bypass DOM events, so sync via MutationObserver
+            const syncModal = (id) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const dialog = el.querySelector('[role="dialog"]');
+                const isOpen = dialog && window.getComputedStyle(dialog).display !== 'none';
+                isOpen ? openModals.add(id) : openModals.delete(id);
+            };
+            const modalObserver = new MutationObserver((mutations) => {
+                const targets = new Set(mutations.map(m => m.target));
+                ['previewPembayaran', 'confirmResetKeranjang'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && (targets.has(el) || el.contains([...targets][0]))) syncModal(id);
+                });
+            });
+            ['previewPembayaran', 'confirmResetKeranjang'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) modalObserver.observe(el, { attributes: true, attributeFilter: ['style', 'class'], subtree: true });
+            });
+
+            document.addEventListener('keydown', function(e) {
+                // --- Plain Enter: context-aware (preview pembayaran or reset keranjang) ---
+                if (e.key === 'Enter' && !e.altKey && !e.ctrlKey && !e.shiftKey) {
+                    if (openModals.has('previewPembayaran')) {
+                        e.preventDefault();
+                        @this.call('prosesBayarDanCetak');
+                        return;
+                    }
+                    if (openModals.has('confirmResetKeranjang')) {
+                        e.preventDefault();
+                        @this.call('resetKeranjang');
+                        window.dispatchEvent(new CustomEvent('close-modal', { detail: { id: 'confirmResetKeranjang' } }));
+                        return;
+                    }
+                    return;
+                }
+
+                // --- Alt combinations ---
+                if (e.altKey) {
+                    const key = (e.key || '').toLowerCase();
+                    switch (key) {
+                        case 's':
+                            e.preventDefault();
+                            @this.call('prosesBayarDanSimpan');
+                            break;
+                        case 'p':
+                            e.preventDefault();
+                            if (window.pelangganTomSelect) {
+                                window.pelangganTomSelect.focus();
+                            }
+                            break;
+                        case 'm':
+                            e.preventDefault();
+                            if (window.metodePembayaranTomSelect) {
+                                window.metodePembayaranTomSelect.focus();
+                            }
+                            break;
+                        case 'l':
+                            e.preventDefault();
+                            @this.set('statusPembayaran', 'lunas');
+                            break;
+                        case 'k':
+                            e.preventDefault();
+                            @this.set('statusPembayaran', 'kasbon');
+                            break;
+                        case 'r':
+                            e.preventDefault();
+                            window.dispatchEvent(new CustomEvent('open-modal', { detail: { id: 'confirmResetKeranjang' } }));
+                            break;
+                    }
+                    return;
+                }
+
+                // --- Function keys ---
+                switch (e.key) {
+                    case 'F1':
+                        e.preventDefault();
+                        window.dispatchEvent(new CustomEvent('open-modal', { detail: { id: 'modalShortcutHelp' } }));
+                        break;
+                    case 'F2':
+                        e.preventDefault();
+                        focusProdukInput();
+                        break;
+                    case 'F4':
+                        e.preventDefault();
+                        window.dispatchEvent(new CustomEvent('open-modal', { detail: { id: 'showModalTambahPelanggan' } }));
+                        break;
+                    case 'F8':
+                        e.preventDefault();
+                        document.getElementById('input-uang')?.focus();
+                        break;
+                    case 'F9':
+                        e.preventDefault();
+                        window.dispatchEvent(new CustomEvent('open-modal', { detail: { id: 'previewPembayaran' } }));
+                        break;
                 }
             });
         });

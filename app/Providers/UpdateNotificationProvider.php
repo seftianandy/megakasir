@@ -38,11 +38,13 @@ class UpdateNotificationProvider extends ServiceProvider
                 return;
             }
 
-            // Check update availability (dari cache)
+            // Check update availability -- peek dari cache saja (tanpa memicu GitHub
+            // API call baru). Cek baru ke GitHub hanya terjadi lewat tombol "Cek Update"
+            // (atau scheduler harian app:check-update), bukan di setiap request login.
             $updateService = app(AppUpdateService::class);
 
-            if ($updateService->hasUpdate()) {
-                $latestVersion = $updateService->getLatestVersion();
+            if ($updateService->peekHasUpdate()) {
+                $latestVersion = $updateService->peekLatestVersion();
 
                 // Kirim notification sekali saja (gunakan session)
                 if (!session()->has('update_notification_shown')) {

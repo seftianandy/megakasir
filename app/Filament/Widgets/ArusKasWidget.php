@@ -6,6 +6,7 @@ use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use App\Models\Transaksi;
 use App\Models\Pengeluaran;
+use App\Models\PembayaranKasbon;
 use Illuminate\Support\Carbon;
 
 class ArusKasWidget extends StatsOverviewWidget
@@ -21,21 +22,35 @@ class ArusKasWidget extends StatsOverviewWidget
         // KAS MASUK
         // ========================
 
-        $kasMasuk = Transaksi::whereBetween('tanggal_transaksi', [$mulai, $akhir])
+        // Exclude transaksi yang pernah lewat kasbon (lalu lunas karena dicicil penuh) —
+        // sudah terhitung di $kasMasukKasbon di bawah berdasarkan PembayaranKasbon.
+        $kasMasukLunas = Transaksi::whereBetween('tanggal_transaksi', [$mulai, $akhir])
             ->where('status_transaksi', '!=', 'batal')
-            ->sum('total_bayar'); // yang benar-benar dibayar
+            ->where('status_pembayaran', 'lunas')
+            ->whereDoesntHave('pembayaranKasbon')
+            ->sum('total_bayar');
+
+        // Pembayaran kasbon/cicilan (DP awal + pelunasan susulan) berdasarkan tanggal_bayar aktual
+        $kasMasukKasbon = PembayaranKasbon::whereBetween('tanggal_bayar', [$mulai, $akhir])
+            ->whereHas('transaksi', fn ($q) => $q->where('status_transaksi', '!=', 'batal'))
+            ->sum('jumlah_bayar');
+
+        $kasMasuk = $kasMasukLunas + $kasMasukKasbon;
 
         // ========================
         // KAS KELUAR (OPERASIONAL)
         // ========================
 
+        // NB: 'jumlah' & 'jumlah_pengeluaran' adalah kolom format baru/lama untuk NILAI YANG SAMA
+        // (disinkron lewat accessor/hook di model Pengeluaran), jadi tidak boleh dijumlah bersamaan
+        // di SQL (akan menghitung dua kali). Pakai accessor getJumlahAttribute() lewat collection sum.
         $kasKeluar = Pengeluaran::where(function ($q) use ($mulai, $akhir) {
                 $q->whereBetween('tanggal', [$mulai, $akhir])
                   ->orWhereBetween('tanggal_pengeluaran', [$mulai, $akhir]);
             })
             ->whereNull('stok_masuk_id') // PENTING: exclude pembelian stok
-            ->selectRaw('COALESCE(SUM(jumlah), 0) + COALESCE(SUM(jumlah_pengeluaran), 0) as total')
-            ->value('total') ?? 0;
+            ->get()
+            ->sum(fn ($item) => $item->jumlah ?? $item->jumlah_pengeluaran ?? 0);
 
         $arusKasBersih = $kasMasuk - $kasKeluar;
 

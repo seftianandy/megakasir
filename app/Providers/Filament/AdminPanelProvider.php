@@ -20,7 +20,6 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
-use Filament\Facades\Filament;
 use Swis\Filament\Backgrounds\FilamentBackgroundsPlugin;
 use Swis\Filament\Backgrounds\ImageProviders\MyImages;
 
@@ -80,23 +79,23 @@ class AdminPanelProvider extends PanelProvider
             ])
             // ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
-                // 1️⃣ Ringkasan inti bisnis (WAJIB)
+                // 1️⃣ Peringatan produk kadaluarsa (prioritas tinggi)
+                \App\Filament\Widgets\ProdukKadaluarsaDashboardWidget::class,
+
+                // 2️⃣ Ringkasan inti bisnis
                 \App\Filament\Widgets\RingkasanBisnisWidget::class,
 
-                // 2️⃣ Arus kas bersih
+                // 3️⃣ Arus kas bersih
                 \App\Filament\Widgets\ArusKasWidget::class,
 
-                // 3️⃣ Persediaan FIFO (aset / neraca)
+                // 4️⃣ Persediaan FIFO (aset / neraca)
                 \App\Filament\Widgets\PersediaanWidget::class,
 
-                // 4️⃣ Grafik penjualan vs HPP FIFO
+                // 5️⃣ Grafik penjualan vs HPP FIFO
                 \App\Filament\Widgets\GrafikPenjualanVsHppWidget::class,
 
-                // 5️⃣ Grafik laba kotor harian
+                // 6️⃣ Grafik laba kotor harian
                 \App\Filament\Widgets\GrafikLabaHarianWidget::class,
-
-                // 6️⃣ Peringatan produk kadaluarsa
-                \App\Filament\Widgets\ProdukKadaluarsaWidget::class,
             ])
             ->middleware([
                 EncryptCookies::class,

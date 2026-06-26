@@ -45,20 +45,32 @@ class UpdateAplikasi extends Page
     public function mount(): void
     {
         $this->osName = PHP_OS_FAMILY;
-        $this->loadVersionInfo();
+        // Saat halaman dibuka, JANGAN langsung hit GitHub API -- cukup tampilkan
+        // info lokal + status dari cache (hasil cek terakhir/scheduler). Cek baru
+        // ke GitHub hanya dipicu lewat tombol "Cek Update" (lihat checkForUpdates()).
+        $this->loadVersionInfo(checkRemote: false);
     }
 
     /**
-     * Load version information
+     * Load version information.
+     *
+     * @param bool $checkRemote  true = hit GitHub API (dipanggil dari tombol "Cek Update").
+     *                           false = hanya peek dari cache, tanpa network call.
      */
-    public function loadVersionInfo(): void
+    public function loadVersionInfo(bool $checkRemote = false): void
     {
         $this->currentVersion = $this->updateService->getCurrentVersion();
         $this->currentCommit = $this->updateService->getCurrentCommit();
         $this->currentBranch = $this->updateService->getCurrentBranch();
-        $this->latestVersion = $this->updateService->getLatestVersion();
-        $this->hasUpdate = $this->updateService->hasUpdate();
         $this->localCommits = $this->updateService->getLocalCommits(10);
+
+        if ($checkRemote) {
+            $this->latestVersion = $this->updateService->getLatestVersion();
+            $this->hasUpdate = $this->updateService->hasUpdate();
+        } else {
+            $this->latestVersion = $this->updateService->peekLatestVersion();
+            $this->hasUpdate = $this->updateService->peekHasUpdate();
+        }
     }
 
     /**
@@ -70,7 +82,7 @@ class UpdateAplikasi extends Page
         Cache::forget('app_latest_version');
         Cache::forget('app_current_version');
 
-        $this->loadVersionInfo();
+        $this->loadVersionInfo(checkRemote: true);
 
         if ($this->hasUpdate) {
             Notification::make()
@@ -142,8 +154,10 @@ class UpdateAplikasi extends Page
      */
     public static function getNavigationBadge(): ?string
     {
+        // Badge dievaluasi di setiap render sidebar -- pakai peek (cache only)
+        // supaya tidak ada GitHub API call otomatis selain dari tombol "Cek Update".
         $updateService = app(AppUpdateService::class);
-        return $updateService->hasUpdate() ? '1' : null;
+        return $updateService->peekHasUpdate() ? '1' : null;
     }
 
     /**
