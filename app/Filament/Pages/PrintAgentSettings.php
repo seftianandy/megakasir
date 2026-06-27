@@ -274,6 +274,27 @@ class PrintAgentSettings extends Page implements HasForms
             ->send();
     }
 
+    #[On('print-cors-warning')]
+    public function onPrintCorsWarning(string $agent_url = ''): void
+    {
+        $url = $agent_url ?: 'http://localhost:6789';
+
+        Notification::make()
+            ->title('Koneksi Diblokir oleh Browser (CORS / Private Network Access)')
+            ->body(
+                "Aplikasi Anda terdeteksi berjalan pada HTTP (bukan HTTPS). "
+                . "Browser modern memblokir request dari halaman HTTP ke {$url} demi keamanan (Private Network Access). "
+                . "Buka menu \u{1f527} Troubleshooting di bawah untuk melihat langkah-langkah solusinya, "
+                . "atau gunakan HTTPS pada domain VPS Anda."
+            )
+            ->warning()
+            ->persistent()
+            ->send();
+
+        // Tetap tandai sebagai offline
+        $this->agentStatus = false;
+    }
+
     #[On('print-agent-status')]
     public function onAgentStatus(bool $online): void
     {
