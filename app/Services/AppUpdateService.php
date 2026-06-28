@@ -41,10 +41,12 @@ class AppUpdateService
 
     /**
      * Get the highest semantic version tag from git.
+     * Mengumpulkan SEMUA tag, lalu mencari versi stabil tertinggi.
+     * Pre-release (beta, alpha, rc) hanya dipakai jika tidak ada versi stabil.
      */
     protected function getLatestGitTag(string $git): ?string
     {
-        $command = $git . ' tag --sort=-version:refname';
+        $command = $git . ' tag';
 
         $process = proc_open($command, [
             1 => ['pipe', 'w'],
@@ -55,15 +57,22 @@ class AppUpdateService
             return null;
         }
 
-        $tag = null;
+        $stable = [];
+        $prerelease = [];
 
         while (! feof($pipes[1])) {
             $line = trim(fgets($pipes[1]));
             if ($line !== '') {
-                $version = ltrim($line, 'v');
-                if (preg_match('/^\d+\.\d+\.\d+/', $version)) {
-                    $tag = $version;
-                    break;
+                // Strip v atau v. prefix (tangani v2.5.8 maupun v.2.5.9)
+                $version = preg_replace('/^v\.?/', '', $line);
+
+                // Versi stabil: hanya X.Y.Z tanpa suffix
+                if (preg_match('/^\d+\.\d+\.\d+$/', $version)) {
+                    $stable[] = $version;
+                }
+                // Pre-release: X.Y.Z-beta, X.Y.Z-rc1, dll.
+                elseif (preg_match('/^\d+\.\d+\.\d+-.+$/', $version)) {
+                    $prerelease[] = $version;
                 }
             }
         }
@@ -72,7 +81,19 @@ class AppUpdateService
         fclose($pipes[2]);
         proc_close($process);
 
-        return $tag;
+        // Prioritaskan versi stabil tertinggi
+        if (! empty($stable)) {
+            usort($stable, 'version_compare');
+            return end($stable);
+        }
+
+        // Fallback ke pre-release tertinggi jika tidak ada stabil
+        if (! empty($prerelease)) {
+            usort($prerelease, 'version_compare');
+            return end($prerelease);
+        }
+
+        return null;
     }
 
     /**
@@ -111,7 +132,7 @@ class AppUpdateService
                     // Log::info('GitHub API success', ['version' => $data['tag_name'] ?? 'unknown']);
 
                     return [
-                        'version' => ltrim($data['tag_name'] ?? 'unknown', 'v'),
+                        'version' => preg_replace('/^v\\.?/', '', $data['tag_name'] ?? 'unknown'),
                         'name' => $data['name'] ?? 'Unknown',
                         'published_at' => $data['published_at'] ?? null,
                         'body' => $data['body'] ?? '',
@@ -393,8 +414,13 @@ class AppUpdateService
             fclose($pipes[1]);
             proc_close($process);
 
-            $version = ltrim($tag, 'v');
-            if (preg_match('/^\d+\.\d+\.\d+/', $version)) {
+            // Strip v atau v. prefix (tangani v2.5.8 maupun v.2.5.9)
+            $version = preg_replace('/^v\\.?/', '', $tag);
+            if (preg_match('/^(\d+\.\d+\.\d+)$/', $version)) {
+                return $version;
+            }
+            // Izinkan pre-release (beta, rc) jika itu yang tersedia
+            if (preg_match('/^(\d+\.\d+\.\d+-.+)$/', $version)) {
                 return $version;
             }
         }
