@@ -38,6 +38,11 @@ class CreateStokKeluar extends Page implements HasForms
     public string  $filterKadaluarsa  = '';
     public int     $notaPerPage    = 15;
 
+    // Tanpa nota
+    public bool   $showTanpaNota              = false;
+    public string $filterTanpaNotaProduk      = '';
+    public int    $tanpaNotaPerPage           = 15;
+
     // Per-row input state (indexed by stok_masuk_id)
     public array $rowInput = [];
     public array $manualKeterangan = [];
@@ -55,11 +60,13 @@ class CreateStokKeluar extends Page implements HasForms
         $stokMasukId = request()->query('stok_masuk_id');
         if ($stokMasukId) {
             $sm = StokMasuk::find((int) $stokMasukId);
-            if ($sm && $sm->nota_pembelian_id) {
-                $this->selectedNotaId = $sm->nota_pembelian_id;
+            if ($sm) {
+                if ($sm->nota_pembelian_id) {
+                    $this->selectedNotaId = $sm->nota_pembelian_id;
+                } else {
+                    $this->showTanpaNota = true;
+                }
                 $this->rowInput[$sm->id]['kategori_keluar'] = 'Kedaluwarsa';
-                // updated() hanya bereaksi terhadap perubahan state dari frontend,
-                // jadi keterangan harus digenerate manual di sini juga.
                 $this->autoFillKeterangan($sm->id);
                 $this->dispatch('scroll-to-detail-keluar');
             }
@@ -148,6 +155,27 @@ class CreateStokKeluar extends Page implements HasForms
         return NotaPembelian::with(['supplier'])->find($this->selectedNotaId);
     }
 
+    public function getDetailItemsTanpaNotaProperty()
+    {
+        if (!$this->showTanpaNota) return null;
+
+        $query = StokMasuk::query()
+            ->whereNull('nota_pembelian_id')
+            ->where('sisa_terkecil', '>', 0)
+            ->with(['produk.satuanProduk', 'produk.hargaEceranAktif.satuanEceran', 'produk.hargaEceranAktif.satuanPaket', 'satuan']);
+
+        if ($this->filterTanpaNotaProduk) {
+            $keyword = strtolower($this->filterTanpaNotaProduk);
+            $query->whereHas('produk', fn ($q) => $q
+                ->whereRaw('LOWER(nama_produk) LIKE ?', ["%{$keyword}%"])
+                ->orWhereRaw('LOWER(kode_produk) LIKE ?', ["%{$keyword}%"])
+                ->orWhereRaw('LOWER(barcode) LIKE ?', ["%{$keyword}%"])
+            );
+        }
+
+        return $query->orderBy('tanggal_masuk')->paginate($this->tanpaNotaPerPage, ['*'], 'tanpa_nota_page');
+    }
+
     // ─── Actions ──────────────────────────────────────────────────────────────
 
     public function selectNota(int $notaId): void
@@ -155,6 +183,15 @@ class CreateStokKeluar extends Page implements HasForms
         $this->selectedNotaId = ($this->selectedNotaId === $notaId) ? null : $notaId;
 
         if ($this->selectedNotaId) {
+            $this->dispatch('scroll-to-detail-keluar');
+        }
+    }
+
+    public function toggleTanpaNota(): void
+    {
+        $this->showTanpaNota = !$this->showTanpaNota;
+
+        if ($this->showTanpaNota) {
             $this->dispatch('scroll-to-detail-keluar');
         }
     }
@@ -189,8 +226,15 @@ class CreateStokKeluar extends Page implements HasForms
             return;
         }
         if ($jumlah > $maxQty) {
-            Notification::make()->title("Jumlah melebihi sisa stok ({$info['display']})")->warning()->send();
-            return;
+            // Auto-clamp ke sisa stok maksimal (sudah di-clamp di updated() hook,
+            // ini sebagai safety net jika somehow masih lolos)
+            $jumlah = $maxQty;
+            if ($info['has_konversi']) {
+                $jumlahPaket  = (int) floor($maxQty / $info['jumlah_per_paket']);
+                $jumlahEceran = $maxQty - ($jumlahPaket * $info['jumlah_per_paket']);
+                $input['jumlah_paket']  = $jumlahPaket;
+                $input['jumlah_eceran'] = $jumlahEceran;
+            }
         }
         if (!$kategori) {
             Notification::make()->title('Pilih kategori stok keluar')->warning()->send();
@@ -327,11 +371,73 @@ class CreateStokKeluar extends Page implements HasForms
                         unset($this->manualKeterangan[$stokMasukId]);
                     }
 
+                    // Auto-clamp jumlah jika melebihi sisa stok
+                    if (in_array($field, ['jumlah', 'jumlah_paket', 'jumlah_eceran'])) {
+                        $this->clampRowInput($stokMasukId, $field);
+                    }
+
                     $currentKategori = $this->rowInput[$stokMasukId]['kategori_keluar'] ?? '';
                     if ($currentKategori && empty($this->manualKeterangan[$stokMasukId])) {
                         $this->autoFillKeterangan($stokMasukId);
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Dipanggil via wire:change dari input jumlah.
+     * Lebih reliable daripada updated() hook untuk nested array key
+     * yang baru pertama kali dibuat (Livewire tidak selalu fire updated()
+     * pada first-change ke key yang belum ada).
+     */
+    public function clampJumlah(int $stokMasukId, string $field): void
+    {
+        $this->clampRowInput($stokMasukId, $field);
+    }
+
+    /**
+     * Clamp input jumlah agar tidak melebihi sisa stok.
+     * Jika melebihi, set ke nilai maksimum dan tampilkan notifikasi.
+     */
+    protected function clampRowInput(int $stokMasukId, string $field): void
+    {
+        $sm = StokMasuk::find($stokMasukId);
+        if (!$sm) return;
+
+        $info = $this->getSisaInfo($sm);
+        $maxQty = $info['max_qty'];
+
+        if ($info['has_konversi']) {
+            $jumlahPaket  = (int) ($this->rowInput[$stokMasukId]['jumlah_paket'] ?? 0);
+            $jumlahEceran = (int) ($this->rowInput[$stokMasukId]['jumlah_eceran'] ?? 0);
+            $total = ($jumlahPaket * $info['jumlah_per_paket']) + $jumlahEceran;
+
+            if ($total > $maxQty) {
+                if ($field === 'jumlah_paket') {
+                    // Clamp paket, biarkan eceran tetap
+                    $maxPaket = (int) floor(($maxQty - $jumlahEceran) / $info['jumlah_per_paket']);
+                    $this->rowInput[$stokMasukId]['jumlah_paket'] = max(0, $maxPaket);
+                } else {
+                    // Clamp eceran, biarkan paket tetap
+                    $maxEceran = $maxQty - ($jumlahPaket * $info['jumlah_per_paket']);
+                    $this->rowInput[$stokMasukId]['jumlah_eceran'] = max(0, min($jumlahEceran, $maxEceran));
+                }
+
+                Notification::make()
+                    ->title('Jumlah disesuaikan ke sisa stok maksimal (' . $info['display'] . ')')
+                    ->warning()
+                    ->send();
+            }
+        } else {
+            $jumlah = (int) ($this->rowInput[$stokMasukId]['jumlah'] ?? 0);
+            if ($jumlah > $maxQty) {
+                $this->rowInput[$stokMasukId]['jumlah'] = $maxQty;
+
+                Notification::make()
+                    ->title('Jumlah disesuaikan ke sisa stok maksimal (' . $info['display'] . ')')
+                    ->warning()
+                    ->send();
             }
         }
     }

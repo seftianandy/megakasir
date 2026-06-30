@@ -29,11 +29,27 @@
                 void checkAgentStatus();
             }
 
+            // Deteksi CORS / Private Network Access:
+            // halaman HTTP (non-localhost) mengakses agent di localhost → browser blokir.
+            function isCorsBlocked(agentUrl) {
+                const pageIsHttp  = window.location.protocol !== 'https:';
+                const pageIsLocal = /^(localhost|127\.0\.0\.1|::1|\[::1\])/i.test(window.location.hostname);
+                const agentIsLocal = /^(https?:\/\/)?(localhost|127\.0\.0\.1|::1)(:\d+)?(\/|$)/i.test(agentUrl || '');
+                return pageIsHttp && !pageIsLocal && agentIsLocal;
+            }
+
             async function checkAgentStatus() {
                 if (!window.PrintClient) return;
                 // isOnline() sudah memiliki timeout 3 detik — tidak akan hang
                 const online = await window.PrintClient.isOnline();
                 @this.dispatch('print-agent-status', { online: !!online });
+
+                if (!online) {
+                    const configUrl = window.PrintClient?.getConfig?.()?.agentUrl || 'http://localhost:6789';
+                    if (isCorsBlocked(configUrl)) {
+                        @this.dispatch('print-cors-warning', { agent_url: configUrl });
+                    }
+                }
             }
 
             function normalizeEventDetail(detail) {
@@ -73,7 +89,12 @@
                 } else if (online) {
                     @this.dispatch('print-failed', { message: 'Print Agent online, tetapi API Key tidak valid atau tidak cocok dengan service.' });
                 } else {
-                    @this.dispatch('print-failed', { message: 'Print Agent tidak merespons di ' + targetAgentUrl });
+                    // Cek apakah kegagalan disebabkan oleh CORS / Private Network Access
+                    if (isCorsBlocked(targetAgentUrl)) {
+                        @this.dispatch('print-cors-warning', { agent_url: targetAgentUrl });
+                    } else {
+                        @this.dispatch('print-failed', { message: 'Print Agent tidak merespons di ' + targetAgentUrl });
+                    }
                 }
             });
 

@@ -164,6 +164,215 @@
         </div>
     </x-filament::section>
 
+    {{-- ── SECTION 1.5: Produk Tanpa Nota (Data Lama) ── --}}
+    <x-filament::section class="mt-4">
+        <x-slot name="heading">
+            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                <span style="font-size:14px; font-weight:600; color:#111827;">📦 Produk Tanpa Nota (Data Lama)</span>
+                <span style="padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:600; background:#fef9c3; color:#854d0e;">Stok masuk tanpa nota pembelian</span>
+            </div>
+        </x-slot>
+        <x-slot name="description">
+            Produk yang stok masuknya tidak memiliki nota pembelian. Klik tombol di bawah untuk menampilkan / menyembunyikan daftar.
+        </x-slot>
+
+        <div class="mb-3">
+            <button wire:click="toggleTanpaNota"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors
+                    {{ $showTanpaNota ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' }}">
+                @if($showTanpaNota)
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/>
+                    </svg>
+                    Sembunyikan
+                @else
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                    Tampilkan Produk Tanpa Nota
+                @endif
+            </button>
+        </div>
+
+        @if($showTanpaNota)
+            @php $tanpaNotas = $this->detailItemsTanpaNota; @endphp
+
+            {{-- Search Filter --}}
+            <div class="flex flex-wrap gap-3 mb-4 items-end">
+                <div class="flex flex-col gap-1 flex-1 min-w-[200px]">
+                    <label class="text-xs font-medium text-gray-600 dark:text-gray-400">Cari Produk</label>
+                    <input type="text" wire:model.live.debounce.400ms="filterTanpaNotaProduk"
+                        placeholder="Nama, kode, atau barcode..."
+                        class="text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-primary-500" />
+                </div>
+                @if($filterTanpaNotaProduk)
+                    <button wire:click="$set('filterTanpaNotaProduk', '')"
+                        class="self-end text-xs text-red-500 hover:text-red-700 flex items-center gap-1 pb-2">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                        Reset
+                    </button>
+                @endif
+            </div>
+
+            @if($tanpaNotas && $tanpaNotas->isNotEmpty())
+                <div class="relative overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700" id="detail-keluar-tanpa-nota-section">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="bg-yellow-50 dark:bg-yellow-900/20 border-b border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wider">
+                                <th class="px-3 py-3 text-left">Produk</th>
+                                <th class="px-3 py-3 text-left">Tgl Masuk</th>
+                                <th class="px-3 py-3 text-center">Sisa Stok</th>
+                                <th class="px-3 py-3 text-right">Harga Beli</th>
+                                <th class="px-3 py-3 text-center" style="min-width:100px;">Jumlah Keluar</th>
+                                <th class="px-3 py-3 text-left" style="min-width:140px;">Kategori</th>
+                                <th class="px-3 py-3 text-left" style="min-width:120px;">Keterangan</th>
+                                <th class="px-3 py-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                            @foreach($tanpaNotas as $sm)
+                                @php
+                                    $info = $this->getSisaInfo($sm);
+                                    $produk = $sm->produk;
+                                    $smId = $sm->id;
+                                    $ri = $rowInput[$smId] ?? [];
+                                    $alreadyInCart = collect($keranjang)->contains('stok_masuk_id', $smId);
+                                @endphp
+                                <tr class="{{ $alreadyInCart ? 'bg-green-50 dark:bg-green-900/10' : 'bg-white dark:bg-gray-900' }} hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                                    <td class="px-3 py-3 align-top">
+                                        <div class="font-semibold text-gray-900 dark:text-gray-100 text-xs">{{ $produk?->nama_produk ?? '—' }}</div>
+                                        @if($produk?->kode_produk)
+                                            <div class="text-xs text-gray-400 mt-0.5">{{ $produk->kode_produk }}</div>
+                                        @endif
+                                        @if($produk?->barcode)
+                                            <div class="text-xs text-blue-500 dark:text-blue-400 mt-0.5 font-mono">{{ $produk->barcode }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="px-3 py-3 align-top text-xs text-gray-500 dark:text-gray-400">
+                                        {{ $sm->tanggal_masuk ? $sm->tanggal_masuk->format('d M Y') : '—' }}
+                                    </td>
+                                    <td class="px-3 py-3 text-center align-top">
+                                        <span class="font-bold text-gray-900 dark:text-gray-100 text-xs">{{ $info['display'] }}</span>
+                                    </td>
+                                    <td class="px-3 py-3 text-right align-top text-gray-600 dark:text-gray-400 font-mono text-xs">
+                                        Rp {{ number_format($sm->harga_beli ?? 0, 0, ',', '.') }}
+                                    </td>
+                                    <td class="px-3 py-3 align-top">
+                                        @if($info['has_konversi'])
+                                            <div class="flex flex-col gap-1">
+                                                <div class="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-primary-500 overflow-hidden">
+                                                    <input type="number" wire:model.live="rowInput.{{ $smId }}.jumlah_paket"
+                                                        wire:change="clampJumlah({{ $smId }}, 'jumlah_paket')"
+                                                        min="0" placeholder="0"
+                                                        class="w-full text-center text-sm border-0 bg-transparent px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-0 focus:outline-none" />
+                                                    <span class="flex-shrink-0 px-2 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 border-l border-gray-300 dark:border-gray-600">{{ $info['satuan_paket_label'] }}</span>
+                                                </div>
+                                                <div class="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-primary-500 overflow-hidden">
+                                                    <input type="number" wire:model.live="rowInput.{{ $smId }}.jumlah_eceran"
+                                                        wire:change="clampJumlah({{ $smId }}, 'jumlah_eceran')"
+                                                        min="0" placeholder="0"
+                                                        class="w-full text-center text-sm border-0 bg-transparent px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-0 focus:outline-none" />
+                                                    <span class="flex-shrink-0 px-2 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 border-l border-gray-300 dark:border-gray-600">{{ $info['satuan_label'] }}</span>
+                                                </div>
+                                                <span class="text-[10px] text-gray-400 dark:text-gray-500">maks {{ $info['display'] }}</span>
+                                            </div>
+                                        @else
+                                            <div class="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-primary-500 overflow-hidden">
+                                                <input type="number" wire:model.live="rowInput.{{ $smId }}.jumlah"
+                                                    wire:change="clampJumlah({{ $smId }}, 'jumlah')"
+                                                    min="1" max="{{ $info['max_qty'] }}" placeholder="max {{ $info['max_qty'] }}"
+                                                    class="w-full text-center text-sm border-0 bg-transparent px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-0 focus:outline-none" />
+                                                <span class="flex-shrink-0 px-2 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 border-r border-gray-300 dark:border-gray-600">{{ $info['satuan_label'] }}</span>
+                                            </div>
+                                        @endif
+                                    </td>
+                                    <td class="px-3 py-3 align-top">
+                                        <select wire:model.live="rowInput.{{ $smId }}.kategori_keluar"
+                                            class="w-full text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-primary-500">
+                                            <option value="">— Pilih —</option>
+                                            @foreach(\App\Models\StokKeluar::KATEGORI_OPTIONS as $val => $label)
+                                                <option value="{{ $val }}">{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </td>
+                                    <td class="px-3 py-3 align-top">
+                                        <textarea
+                                            wire:model.live.debounce.500ms="rowInput.{{ $smId }}.keterangan"
+                                            placeholder="Opsional"
+                                            rows="6"
+                                            class="w-full text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-primary-500"
+                                        ></textarea>
+                                    </td>
+                                    <td class="px-3 py-3 text-center align-top">
+                                        <button wire:click="addToKeranjang({{ $smId }})"
+                                            class="p-2 rounded-lg {{ $alreadyInCart ? 'text-green-600 hover:bg-green-50' : 'text-primary-600 hover:bg-primary-50' }} dark:hover:bg-primary-900/30 transition-colors"
+                                            title="{{ $alreadyInCart ? 'Perbarui di keranjang' : 'Tambah ke keranjang' }}">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                @if($alreadyInCart)
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                                                @else
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                                                @endif
+                                            </svg>
+                                        </button>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                {{-- Pagination --}}
+                <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e5e7eb; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+                    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                        <div style="display:flex; align-items:center; gap:8px; font-size:13px; color:#4b5563;">
+                            <span>Per halaman:</span>
+                            <select wire:model.live="tanpaNotaPerPage"
+                                style="height:36px; min-width:68px; padding:0 12px; border-radius:10px; border:1px solid #d1d5db; background-color:#fff; color:#111827; font-size:13px; font-weight:500; cursor:pointer;">
+                                <option value="10">10</option><option value="15">15</option><option value="25">25</option><option value="50">50</option>
+                            </select>
+                        </div>
+                        <div style="font-size:13px; color:#6b7280;">
+                            Menampilkan <strong>{{ $tanpaNotas->firstItem() ?? 0 }}</strong> - <strong>{{ $tanpaNotas->lastItem() ?? 0 }}</strong> dari <strong>{{ $tanpaNotas->total() }}</strong> data
+                        </div>
+                    </div>
+                    @if($tanpaNotas->hasPages())
+                        <div style="display:flex; align-items:center; gap:8px; user-select:none;">
+                            @if($tanpaNotas->onFirstPage())
+                                <button disabled style="width:36px; height:36px; border-radius:10px; border:1px solid #e5e7eb; background:#f9fafb; color:#9ca3af; cursor:not-allowed;">‹</button>
+                            @else
+                                <button wire:click="previousPage('tanpa_nota_page')" style="width:36px; height:36px; border-radius:10px; border:1px solid #e5e7eb; background:#fff; color:#374151; cursor:pointer;">‹</button>
+                            @endif
+                            @php $cp=$tanpaNotas->currentPage(); $lp=$tanpaNotas->lastPage(); $s=max(1,$cp-2); $e=min($lp,$cp+2); @endphp
+                            @for($p=$s; $p<=$e; $p++)
+                                @if($p==$cp)
+                                    <button disabled style="min-width:36px; height:36px; border-radius:10px; border:1px solid #018390; background:#018390; color:#fff; font-size:13px; font-weight:600;">{{ $p }}</button>
+                                @else
+                                    <button wire:click="gotoPage({{ $p }}, 'tanpa_nota_page')" style="min-width:36px; height:36px; border-radius:10px; border:1px solid #e5e7eb; background:#fff; color:#374151; font-size:13px; cursor:pointer;">{{ $p }}</button>
+                                @endif
+                            @endfor
+                            @if($tanpaNotas->hasMorePages())
+                                <button wire:click="nextPage('tanpa_nota_page')" style="width:36px; height:36px; border-radius:10px; border:1px solid #e5e7eb; background:#fff; color:#374151; cursor:pointer;">›</button>
+                            @else
+                                <button disabled style="width:36px; height:36px; border-radius:10px; border:1px solid #e5e7eb; background:#f9fafb; color:#9ca3af; cursor:not-allowed;">›</button>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+            @else
+                <div class="py-8 text-center text-gray-500 dark:text-gray-400">
+                    <div class="text-3xl mb-2">📦</div>
+                    <p class="text-sm">Tidak ada produk tanpa nota dengan sisa stok</p>
+                    @if($filterTanpaNotaProduk)
+                        <p class="text-xs mt-1">Coba ubah kata kunci pencarian.</p>
+                    @endif
+                </div>
+            @endif
+        @endif
+    </x-filament::section>
+
     {{-- ── SECTION 2: Detail Produk ── --}}
     @if($selectedNotaId && $this->selectedNota)
         @php $nota = $this->selectedNota; $details = $this->detailItems; @endphp
@@ -224,12 +433,14 @@
                                             <div class="flex flex-col gap-1">
                                                 <div class="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-primary-500 overflow-hidden">
                                                     <input type="number" wire:model.live="rowInput.{{ $smId }}.jumlah_paket"
+                                                        wire:change="clampJumlah({{ $smId }}, 'jumlah_paket')"
                                                         min="0" placeholder="0"
                                                         class="w-full text-center text-sm border-0 bg-transparent px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-0 focus:outline-none" />
                                                     <span class="flex-shrink-0 px-2 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 border-l border-gray-300 dark:border-gray-600">{{ $info['satuan_paket_label'] }}</span>
                                                 </div>
                                                 <div class="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-primary-500 overflow-hidden">
                                                     <input type="number" wire:model.live="rowInput.{{ $smId }}.jumlah_eceran"
+                                                        wire:change="clampJumlah({{ $smId }}, 'jumlah_eceran')"
                                                         min="0" placeholder="0"
                                                         class="w-full text-center text-sm border-0 bg-transparent px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-0 focus:outline-none" />
                                                     <span class="flex-shrink-0 px-2 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-700 border-l border-gray-300 dark:border-gray-600">{{ $info['satuan_label'] }}</span>
@@ -239,6 +450,7 @@
                                         @else
                                             <div class="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-primary-500 overflow-hidden">
                                                 <input type="number" wire:model.live="rowInput.{{ $smId }}.jumlah"
+                                                    wire:change="clampJumlah({{ $smId }}, 'jumlah')"
                                                     min="1" max="{{ $info['max_qty'] }}" placeholder="max {{ $info['max_qty'] }}"
                                                     class="w-full text-center text-sm border-0 bg-transparent px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-0 focus:outline-none" />
 
@@ -435,21 +647,26 @@
             }
             function hideNotif() { notif.style.opacity = '0'; }
 
+            function findDetailSection() {
+                return document.getElementById('detail-keluar-section')
+                    || document.getElementById('detail-keluar-tanpa-nota-section');
+            }
+
             /* Watch for detail section to appear in DOM — component-specific,
                not affected by other Livewire components' commits. */
             function watchForDetail() {
                 if (observer) observer.disconnect();
 
                 // Already present? (edge case) — finish immediately
-                if (document.getElementById('detail-keluar-section')) {
+                const existing = findDetailSection();
+                if (existing) {
                     showSuccess();
-                    document.getElementById('detail-keluar-section')
-                        .scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    existing.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     return;
                 }
 
                 observer = new MutationObserver(() => {
-                    const el = document.getElementById('detail-keluar-section');
+                    const el = findDetailSection();
                     if (el) {
                         observer.disconnect();
                         observer = null;

@@ -199,6 +199,63 @@
         <div class="p-6 bg-white rounded-xl shadow-sm border dark:bg-gray-900 dark:border-gray-800">
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Riwayat Rilis</h3>
             <div class="space-y-6">
+
+                {{-- Version 3.0.2 --}}
+                <div
+                    class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
+
+                    <div class="mb-2">
+                        <span
+                            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
+                            v3.0.2
+                        </span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">30 Juni 2026</span>
+                    </div>
+
+                    <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-2">
+                        Update Aplikasi 3.0.2
+                    </h4>
+
+                    <ul class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+
+                        {{-- Produk --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Update Harga Produk:</strong> Penambahan fitur untuk memperbarui harga jual produk langsung dari halaman <strong>Tambah Stok Masuk</strong> tanpa perlu membuka menu <strong>Edit Produk</strong>.
+                            </span>
+                        </li>
+
+                        {{-- Bug Fix --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-amber-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M18 10A8 8 0 112 10a8 8 0 0116 0zm-7-4a1 1 0 10-2 0v4a1 1 0 102 0V6zm-1 8a1.25 1.25 0 100-2.5A1.25 1.25 0 0010 14z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Bug Fix Stok Keluar:</strong> Perbaikan proses pengurangan stok agar lebih akurat dan sesuai dengan data batch stok masuk.
+                            </span>
+                        </li>
+
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-amber-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M18 10A8 8 0 112 10a8 8 0 0116 0zm-7-4a1 1 0 10-2 0v4a1 1 0 102 0V6zm-1 8a1.25 1.25 0 100-2.5A1.25 1.25 0 0010 14z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Bug Fix Format Rupiah:</strong> Perbaikan input nominal berformat Rupiah pada halaman produk agar proses input dan penyimpanan data menjadi lebih stabil.
+                            </span>
+                        </li>
+
+                    </ul>
+                </div>
+
                 {{-- Version 3.0.0 --}}
                 <div
                     class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
