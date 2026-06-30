@@ -170,6 +170,7 @@ class CreateStokMasuk extends Page implements HasForms
                             ->live()
                             ->afterStateUpdated(function ($state, Set $set, Get $get) {
                                 $this->updateItemKeterangan($set, $get);
+                                $this->updateHargaDisplay($set, $state);
                             }),
 
                         \Filament\Forms\Components\Grid::make(2)->schema([
@@ -209,6 +210,126 @@ class CreateStokMasuk extends Page implements HasForms
                                     $this->notifyKadaluarsa($get('tanggal_masuk') ?: now()->format('Y-m-d'), $state);
                                 }
                             }),
+
+                        \Filament\Forms\Components\Grid::make(2)->schema([
+                            TextInput::make('harga_beli_display')
+                                ->label('Harga Beli Berlaku')
+                                ->prefix('Rp ')
+                                ->readOnly()
+                                ->dehydrated(false)
+                                ->placeholder('—'),
+
+                            TextInput::make('harga_jual_display')
+                                ->label('Harga Jual Berlaku')
+                                ->prefix('Rp ')
+                                ->readOnly()
+                                ->dehydrated(false)
+                                ->placeholder('—'),
+                        ]),
+
+                        \Filament\Forms\Components\Group::make()
+                            ->columns(2)
+                            ->schema([
+                                \Filament\Forms\Components\Placeholder::make('harga_hint')
+                                    ->label('')
+                                    ->content(new HtmlString('<p class="text-xs text-gray-500 leading-relaxed">Harga di atas adalah harga yang berlaku saat ini. Jika ingin menyesuaikan harga terbaru, silahkan klik tombol <strong>Perbarui Harga</strong> di samping.</p>')),
+
+                                \Filament\Forms\Components\Actions::make([
+                                    \Filament\Forms\Components\Actions\Action::make('perbarui_harga')
+                                        ->label('Perbarui Harga')
+                                        ->icon('heroicon-o-pencil-square')
+                                        ->color('warning')
+                                        ->size('sm')
+                                        ->visible(fn (Get $get) => filled($get('produk_id')))
+                                        ->fillForm(function (Get $get): array {
+                                            $produkId = $get('produk_id');
+                                            $produk   = $produkId ? Produk::find($produkId) : null;
+                                            return [
+                                                'produk_id'  => (string) $produkId,
+                                                'harga_beli' => (int) ($produk?->harga_beli ?? 0),
+                                                'harga_jual' => (int) ($produk?->harga_jual ?? 0),
+                                            ];
+                                        })
+                                        ->form([
+                                            \Filament\Forms\Components\Hidden::make('produk_id'),
+
+                                            \Filament\Forms\Components\Placeholder::make('ringkasan_produk')
+                                                ->label('Ringkasan Produk')
+                                                ->content(function (Get $get): HtmlString {
+                                                    $produkId = $get('produk_id');
+                                                    if (!$produkId) return new HtmlString('');
+                                                    $produk = Produk::with(['satuanProduk', 'supplier'])->find($produkId);
+                                                    if (!$produk) return new HtmlString('');
+
+                                                    $namaSatuan = $produk->satuanProduk?->nama_satuan ?? 'unit';
+                                                    $supplier   = $produk->supplier?->name ?? '—';
+                                                    $stok       = number_format($produk->stok, 0, ',', '.');
+
+                                                    return new HtmlString("
+                                                        <div style='background:linear-gradient(135deg,#017682 0%,#015a64 100%);border-radius:10px;padding:14px 16px;color:#fff;font-family:system-ui,sans-serif;'>
+                                                            <div style='font-size:15px;font-weight:700;margin-bottom:8px;'>{$produk->nama_produk}</div>
+                                                            <div style='display:flex;gap:20px;flex-wrap:wrap;'>
+                                                                <div>
+                                                                    <div style='font-size:10px;color:#a8dde1;text-transform:uppercase;letter-spacing:.6px;font-weight:600;'>Kode</div>
+                                                                    <div style='font-size:13px;font-weight:600;'>{$produk->kode_produk}</div>
+                                                                </div>
+                                                                <div>
+                                                                    <div style='font-size:10px;color:#a8dde1;text-transform:uppercase;letter-spacing:.6px;font-weight:600;'>Supplier</div>
+                                                                    <div style='font-size:13px;font-weight:600;'>{$supplier}</div>
+                                                                </div>
+                                                                <div>
+                                                                    <div style='font-size:10px;color:#a8dde1;text-transform:uppercase;letter-spacing:.6px;font-weight:600;'>Stok Saat Ini</div>
+                                                                    <div style='font-size:13px;font-weight:600;'>{$stok} {$namaSatuan}</div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    ");
+                                                }),
+
+                                            \Filament\Forms\Components\Grid::make(2)->schema([
+                                                TextInput::make('harga_beli')
+                                                    ->label('Harga Beli')
+                                                    ->prefix('Rp ')
+                                                    ->required()
+                                                    ->currencyMask(thousandSeparator: ',', decimalSeparator: '.', precision: 0),
+
+                                                TextInput::make('harga_jual')
+                                                    ->label('Harga Jual')
+                                                    ->prefix('Rp ')
+                                                    ->required()
+                                                    ->currencyMask(thousandSeparator: ',', decimalSeparator: '.', precision: 0),
+                                            ]),
+
+                                            \Filament\Forms\Components\Placeholder::make('catatan_perbarui')
+                                                ->label('')
+                                                ->content(new HtmlString('<p class="text-xs text-amber-600">⚠️ Perubahan harga akan langsung berlaku pada produk ini dan berpengaruh pada transaksi baru.</p>')),
+                                        ])
+                                        ->modalHeading(fn (Get $get): string => 'Perbarui Harga: ' . (Produk::find($get('produk_id'))?->nama_produk ?? '—'))
+                                        ->modalWidth('lg')
+                                        ->modalSubmitActionLabel('Simpan Harga')
+                                        ->action(function (array $data, Get $get, Set $set): void {
+                                            $produkId = $get('produk_id');
+                                            if (!$produkId) return;
+
+                                            $produk = Produk::find($produkId);
+                                            if (!$produk) return;
+
+                                            $produk->update([
+                                                'harga_beli' => $data['harga_beli'],
+                                                'harga_jual' => $data['harga_jual'],
+                                            ]);
+
+                                            $set('harga_beli_display', number_format((int) $data['harga_beli'], 0, '.', ','));
+                                            $set('harga_jual_display', number_format((int) $data['harga_jual'], 0, '.', ','));
+
+                                            Notification::make()
+                                                ->title('Harga berhasil diperbarui')
+                                                ->body('Harga Beli: Rp ' . number_format((int) $data['harga_beli'], 0, '.', ',') . '  |  Harga Jual: Rp ' . number_format((int) $data['harga_jual'], 0, '.', ','))
+                                                ->success()
+                                                ->send();
+                                        }),
+                                ]),
+                            ]),
 
                         Textarea::make('keterangan')
                             ->label('Keterangan')
@@ -329,14 +450,17 @@ class CreateStokMasuk extends Page implements HasForms
     public function editKeranjangItem(int $index): void
     {
         if (!isset($this->keranjang[$index])) return;
-        $item = $this->keranjang[$index];
+        $item   = $this->keranjang[$index];
+        $produk = Produk::find($item['produk_id']);
         $this->editingIndex = $index;
         $this->itemForm->fill([
-            'produk_id'     => $item['produk_id'],
-            'jumlah'        => $item['jumlah'],
-            'tanggal_masuk' => $item['tanggal_masuk'],
+            'produk_id'          => $item['produk_id'],
+            'jumlah'             => $item['jumlah'],
+            'tanggal_masuk'      => $item['tanggal_masuk'],
             'tanggal_kadaluarsa' => $item['tanggal_kadaluarsa'] ?? null,
-            'keterangan'    => $item['keterangan'],
+            'keterangan'         => $item['keterangan'],
+            'harga_beli_display' => $produk ? number_format((int) $produk->harga_beli, 0, '.', ',') : null,
+            'harga_jual_display' => $produk ? number_format((int) $produk->harga_jual, 0, '.', ',') : null,
         ]);
     }
 
@@ -537,12 +661,29 @@ class CreateStokMasuk extends Page implements HasForms
     private function resetItemForm(): void
     {
         $this->itemForm->fill([
-            'produk_id'     => null,
-            'jumlah'        => null,
-            'tanggal_masuk' => now()->format('Y-m-d'),
+            'produk_id'          => null,
+            'jumlah'             => null,
+            'tanggal_masuk'      => now()->format('Y-m-d'),
             'tanggal_kadaluarsa' => null,
-            'keterangan'    => '',
+            'keterangan'         => '',
+            'harga_beli_display' => null,
+            'harga_jual_display' => null,
         ]);
+    }
+
+    private function updateHargaDisplay(Set $set, $produkId): void
+    {
+        if (!$produkId) {
+            $set('harga_beli_display', null);
+            $set('harga_jual_display', null);
+            return;
+        }
+
+        $produk = Produk::find($produkId);
+        if (!$produk) return;
+
+        $set('harga_beli_display', number_format((int) $produk->harga_beli, 0, '.', ','));
+        $set('harga_jual_display', number_format((int) $produk->harga_jual, 0, '.', ','));
     }
 
     private function buildLogAwal(string $status, bool $isFlash, ?string $catatan): string
