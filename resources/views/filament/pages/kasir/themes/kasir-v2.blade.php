@@ -628,7 +628,7 @@
                                 </thead>
                                 <tbody class="text-sm">
                                     @foreach (array_reverse($cart, true) as $index => $item)
-                                        <tr class="h-9 group transition-colors">
+                                        <tr wire:key="cart-item-{{ $index }}-{{ $item['produk_id'] }}-{{ $item['tipe_satuan'] }}" class="h-9 group transition-colors">
                                             <td class="text-center mk-font-mono text-xs" style="color: var(--mk-on-surface-variant);">{{ count($cart) - $index }}</td>
                                             <td class="px-2 mk-font-mono text-xs truncate" style="color: var(--mk-on-surface-variant);" title="{{ $item['barcode'] ?? '' }}">{{ !empty($item['barcode']) ? $item['barcode'] : '-' }}</td>
                                             <td class="px-2">

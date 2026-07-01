@@ -224,7 +224,7 @@
                     @else
                         <div class="space-y-3 max-h-96 overflow-y-auto">
                             @foreach (array_reverse($cart, true) as $index => $item)
-                                <div
+                                <div wire:key="cart-item-{{ $index }}-{{ $item['produk_id'] }}-{{ $item['tipe_satuan'] }}"
                                     class="border border-gray-200 dark:border-gray-700 rounded-lg p-3 hover:shadow-md transition">
                                     <div class="flex items-center gap-6 py-3">
                                         {{-- Gambar --}}
