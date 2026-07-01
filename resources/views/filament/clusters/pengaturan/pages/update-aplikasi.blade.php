@@ -200,20 +200,20 @@
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Riwayat Rilis</h3>
             <div class="space-y-6">
 
-                {{-- Version 3.0.5 --}}
+                {{-- Version 3.1.5 --}}
                 <div
                     class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
 
                     <div class="mb-2">
                         <span
                             class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
-                            v3.0.5
+                            v3.1.5
                         </span>
                         <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">1 Juli 2026</span>
                     </div>
 
                     <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-2">
-                        Update Aplikasi 3.0.5
+                        Update Aplikasi 3.1.5
                     </h4>
 
                     <ul class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
