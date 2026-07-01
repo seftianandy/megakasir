@@ -256,16 +256,20 @@ class Transaksi extends Model
     }
 
     /**
-     * Generate kode transaksi
+     * Generate kode transaksi berdasarkan tanggal transaksi.
+     * Mendukung tanggal selain hari ini (transaksi backdate).
+     *
+     * @param  \Carbon\Carbon|string|null $tanggal  Tanggal transaksi (default: hari ini)
      */
-    public static function generateKodeTransaksi(): string
+    public static function generateKodeTransaksi($tanggal = null): string
     {
         $prefix = 'TRX';
-        $date = now()->format('Ymd');
+        $carbonDate = $tanggal ? \Carbon\Carbon::parse($tanggal) : now();
+        $date = $carbonDate->format('Ymd');
 
-        $lastTransaction = self::whereDate('tanggal_transaksi', now())
-            ->where('nota_transaksi', 'like', "{$prefix}/{$date}/%")
+        $lastTransaction = self::where('nota_transaksi', 'like', "{$prefix}/{$date}/%")
             ->orderBy('nota_transaksi', 'desc')
+            ->lockForUpdate()
             ->first();
 
         if ($lastTransaction) {
