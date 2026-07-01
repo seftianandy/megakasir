@@ -369,7 +369,7 @@ class KasirApiController extends Controller
         DB::beginTransaction();
 
         try {
-            $kodeTransaksi = Transaksi::generateKodeTransaksi();
+            $kodeTransaksi = Transaksi::generateKodeTransaksi($request->tanggal_transaksi ?? null);
             $grandTotal    = (float) $request->grand_total;
             $uangDibayar   = (float) ($request->uang_dibayar ?? 0);
 

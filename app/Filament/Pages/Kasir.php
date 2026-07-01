@@ -1070,7 +1070,7 @@ class Kasir extends Page
 
         try {
             // Generate kode transaksi
-            $kodeTransaksi = Transaksi::generateKodeTransaksi();
+            $kodeTransaksi = Transaksi::generateKodeTransaksi($this->tanggal_transaksi);
 
             // Validasi
             $this->validate([
