@@ -200,6 +200,63 @@
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Riwayat Rilis</h3>
             <div class="space-y-6">
 
+                {{-- Version 3.1.5 --}}
+                <div
+                    class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
+
+                    <div class="mb-2">
+                        <span
+                            class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded dark:bg-gray-800 dark:text-gray-400">
+                            v3.1.5
+                        </span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">1 Juli 2026</span>
+                    </div>
+
+                    <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-2">
+                        Update Aplikasi 3.1.5
+                    </h4>
+
+                    <ul class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+
+                        {{-- Produk --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-green-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Cetak Label Produk:</strong> Tata letak hasil cetak label diperbarui menjadi <strong>4 kolom</strong> dalam satu halaman sehingga lebih efisien dan menghemat penggunaan kertas.
+                            </span>
+                        </li>
+
+                        {{-- Display Pelanggan --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Display Pelanggan:</strong> Penambahan halaman display khusus pelanggan yang dapat ditampilkan pada monitor kedua untuk menampilkan daftar produk, jumlah belanja, total pembayaran, dan informasi transaksi secara real-time selama proses kasir berlangsung.
+                            </span>
+                        </li>
+
+                        {{-- Iklan --}}
+                        <li class="flex gap-2">
+                            <svg class="w-5 h-5 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd"
+                                    d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"
+                                    clip-rule="evenodd"></path>
+                            </svg>
+                            <span>
+                                <strong>Fitur Iklan:</strong> Penambahan sistem iklan pada display pelanggan yang mendukung penayangan gambar maupun video saat tidak ada transaksi berlangsung.
+                            </span>
+                        </li>
+
+                    </ul>
+                </div>
+
                 {{-- Version 3.0.4 --}}
                 <div
                     class="relative pl-6 pb-6 border-l-2 border-gray-200 dark:border-gray-700 last:border-l-0 last:pb-0">
