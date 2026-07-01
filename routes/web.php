@@ -196,3 +196,24 @@ Route::middleware(['auth'])->prefix('admin/print-terminals')->group(function () 
     Route::get('/current', [PrintTerminalController::class, 'current'])->name('print-terminals.current');
     Route::post('/current', [PrintTerminalController::class, 'save'])->name('print-terminals.save');
 });
+
+Route::middleware(['auth'])->get('/admin/kasir/display', function () {
+    $iklanService = app(\App\Services\IklanService::class);
+
+    return view('filament.pages.kasir.display-pelanggan', [
+        'iklanVideo' => $iklanService->activeVideo(),
+        'iklanImages' => $iklanService->activeImages(),
+    ]);
+})->name('kasir.display-pelanggan');
+
+// Endpoint JSON untuk polling iklan aktif dari display-pelanggan
+Route::middleware(['auth'])->get('/admin/kasir/display/iklan', function () {
+    $iklanService = app(\App\Services\IklanService::class);
+    $video = $iklanService->activeVideo();
+    $images = $iklanService->activeImages();
+
+    return response()->json([
+        'video' => $video ? ['url' => $video->url] : null,
+        'images' => $images->map(fn ($img) => ['url' => $img->url])->values(),
+    ]);
+})->name('kasir.display-iklan');

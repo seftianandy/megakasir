@@ -463,6 +463,8 @@
                     x-on:click="window.location.href='{{ url('/admin/pengaturan/pengaturan-toko') }}'" />
                 <x-filament::icon-button icon="heroicon-o-home" tooltip="Beranda"
                     x-on:click="window.location.href='{{ url('/admin') }}'" />
+                <x-filament::icon-button icon="heroicon-o-computer-desktop" tooltip="Display Pelanggan"
+                    x-on:click="window.open('{{ route('kasir.display-pelanggan') }}', 'DisplayPelanggan', 'width=1024,height=768')" />
                 <x-filament::icon-button icon="fluentui-arrow-expand-24" tooltip="Fullscreen (F11)"
                     x-on:click="
                         if (!document.fullscreenElement) { document.documentElement.requestFullscreen(); }
@@ -482,6 +484,23 @@
                         <span class="text-xs font-semibold opacity-80 uppercase tracking-widest mb-1">Grand Total Belanja</span>
                         <span class="mk-grand-total">Rp {{ number_format($grand_total ?? 0, 0, ',', '.') }}</span>
                         <input type="hidden" id="grandTotal" value="{{ $grand_total }}">
+                        <div hidden id="display-sync-data">{{ json_encode([
+                            'cart' => array_values($cart ?? []),
+                            'grand_total' => $grand_total ?? 0,
+                            'subtotal' => $subtotal ?? 0,
+                            'total_akhir' => $total_akhir ?? 0,
+                            'total_diskon' => $total_diskon ?? 0,
+                            'total_diskon_produk' => $total_diskon_produk ?? 0,
+                            'total_diskon_kode' => $total_diskon_kode ?? 0,
+                            'kode_diskon' => $kodeDiskonValid?->kode ?? '',
+                            'nilai_pajak' => $nilai_pajak ?? 0,
+                            'uang_dibayar' => $uangDibayar ?? 0,
+                            'kembalian' => $kembalian ?? 0,
+                            'sisa_pembayaran' => $sisa_pembayaran ?? 0,
+                            'status_pembayaran' => $statusPembayaran ?? 'lunas',
+                            'pajak_nama' => $pajakPpn?->nama ?? '',
+                            'pajak_persen' => $pajakPpn?->persen ?? 0,
+                        ]) }}</div>
                     </div>
                     <div class="text-right flex flex-col items-end">
                         <span class="text-xs font-semibold opacity-80 mb-1">Total Items</span>
@@ -1588,6 +1607,40 @@
             window.bluetoothPrinter = new BluetoothPrinter();
         }
 
+        // ============================================
+        // DISPLAY PELANGGAN SYNC (BroadcastChannel)
+        // ============================================
+        window._displayChannel = new BroadcastChannel('kasir-display');
+
+        // Respons saat display baru dibuka dan minta data terbaru
+        window._displayChannel.onmessage = function(event) {
+            if (event.data && event.data.type === 'ping') {
+                broadcastToDisplay();
+            }
+        };
+
+        function broadcastToDisplay() {
+            try {
+                const el = document.getElementById('display-sync-data');
+                if (!el) return;
+                const data = JSON.parse(el.textContent || '{}');
+                window._displayChannel.postMessage({ type: 'update', ...data });
+            } catch(e) {
+                console.error('Display broadcast error:', e);
+            }
+        }
+
+        document.addEventListener('livewire:initialized', function() {
+            Livewire.hook('commit', ({ component, commit, respond, succeed, fail }) => {
+                succeed(({ snapshot, effects }) => {
+                    setTimeout(broadcastToDisplay, 50);
+                });
+            });
+
+            // Broadcast initial state
+            broadcastToDisplay();
+        });
+
         document.addEventListener('DOMContentLoaded', function() {
             const focusProdukInput = () => {
                 setTimeout(() => {
@@ -1790,6 +1843,15 @@
             document.addEventListener('livewire:navigated', function () {
                 focusProdukInput();
             });
+
+            // Broadcast initial state & when uang diterima changes
+            broadcastToDisplay();
+            const inputUangDisplay = document.getElementById('input-uang');
+            if (inputUangDisplay) {
+                inputUangDisplay.addEventListener('input', function() {
+                    setTimeout(broadcastToDisplay, 200);
+                });
+            }
 
             // === Event: Cetak Struk via Bluetooth ===
             Livewire.on('cetak-struk-bluetooth', async (params) => {

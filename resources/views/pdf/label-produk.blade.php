@@ -1,7 +1,7 @@
 @php
     /**
      * Label Produk untuk etalase toko
-     * Ukuran label: ~62mm x 44mm, 3 kolom per baris di kertas A4
+     * Ukuran label: ~46mm x 30mm, 4 kolom per baris di kertas A4
      * Tema warna: #017682 (teal)
      */
 @endphp
@@ -32,22 +32,22 @@
         table.label-grid {
             width: 100%;
             border-collapse: separate;
-            border-spacing: 3mm;
+            border-spacing: 2mm;
             table-layout: fixed;
         }
 
         td.label-cell {
-            width: 33.33%;
+            width: 25%;
             border: 1px solid #333;
             vertical-align: top;
         }
 
         td.label-cell-empty {
-            width: 33.33%;
+            width: 25%;
         }
 
         .label-card {
-            min-height: 34mm;
+            min-height: 30mm;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -59,7 +59,7 @@
         ========================= */
 
         .label-header {
-            padding: 2.5mm 3mm;
+            padding: 2mm 2.5mm;
             border-bottom: 1px solid #ccc;
             background: #fff;
         }
@@ -69,10 +69,10 @@
         }
 
         .harga-label {
-            font-size: 6pt;
+            font-size: 5.5pt;
             text-transform: uppercase;
             color: #444;
-            margin-bottom: 1mm;
+            margin-bottom: 0.8mm;
             font-weight: bold;
         }
 
@@ -80,11 +80,11 @@
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            gap: 2mm;
+            gap: 1.5mm;
         }
 
         .harga-normal {
-            font-size: 8pt;
+            font-size: 6.5pt;
             color: #444;
             text-decoration: line-through;
             line-height: 1.2;
@@ -97,24 +97,24 @@
         }
 
         .harga-promo .rp {
-            font-size: 9pt;
+            font-size: 7.5pt;
             font-weight: normal;
         }
 
         .harga-promo .nominal {
-            font-size: 22pt;
+            font-size: 17pt;
             font-weight: bold;
         }
 
         .harga-normal-no-diskon {
-            font-size: 25pt;
+            font-size: 19pt;
             font-weight: bold;
             line-height: 1;
             text-align: right;
         }
 
         .harga-normal-no-diskon .rp {
-            font-size: 9pt;
+            font-size: 7.5pt;
             font-weight: normal;
         }
 
@@ -123,41 +123,41 @@
         ========================= */
 
         .label-body {
-            padding: 2.5mm 3mm 3mm;
+            padding: 2mm 2.5mm 2.5mm;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             flex: 1;
-            gap: 2mm;
+            gap: 1.5mm;
         }
 
         .label-nama {
-            font-size: 9pt;
+            font-size: 8pt;
             font-weight: bold;
             line-height: 1.3;
         }
 
         .label-satuan {
-            font-size: 7pt;
+            font-size: 6pt;
             color: #555;
-            margin-top: 1mm;
+            margin-top: 0.8mm;
         }
 
         .label-eceran {
-            font-size: 7pt;
+            font-size: 6pt;
             color: #555;
-            margin-top: 1mm;
+            margin-top: 0.8mm;
             line-height: 1.3;
         }
 
         /* Badge promo */
         .promo-badge {
             display: inline-block;
-            margin-top: 1.5mm;
-            padding: 0.8mm 2mm;
+            margin-top: 1.2mm;
+            padding: 0.6mm 1.6mm;
             border: 1px solid #d40000;
             color: #d40000;
-            font-size: 6pt;
+            font-size: 5.5pt;
             font-weight: bold;
             border-radius: 2mm;
         }
@@ -165,12 +165,12 @@
 </head>
 <body>
     @php
-        $pages = $products->chunk(30);
+        $pages = $products->chunk(32);
     @endphp
 
     @foreach($pages as $pageProducts)
         <table class="label-grid">
-            @foreach($pageProducts->chunk(3) as $rowProducts)
+            @foreach($pageProducts->chunk(4) as $rowProducts)
                 <tr>
                     @foreach($rowProducts as $product)
                         @php
@@ -288,7 +288,7 @@
                         </td>
                     @endforeach
 
-                    @for($i = $rowProducts->count(); $i < 3; $i++)
+                    @for($i = $rowProducts->count(); $i < 4; $i++)
                         <td class="label-cell-empty"></td>
                     @endfor
                 </tr>
