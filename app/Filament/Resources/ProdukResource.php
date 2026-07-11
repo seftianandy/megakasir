@@ -987,6 +987,199 @@ class ProdukResource extends Resource
     }
 
     /**
+     * Cari produk yang stok-nya (kolom produks.stok) tidak sinkron dengan
+     * total sisa batch stok_masuks yang aktif. Terjadi kalau ada baris
+     * stok_masuks yang dihapus tanpa mengurangi produk.stok (data lama,
+     * sebelum hook StokMasuk::deleting ditambahkan).
+     *
+     * @return Collection<int, array{produk: Produk, stok_tercatat: int, stok_seharusnya: int, selisih: int}>
+     */
+    public static function getStokMismatches(): Collection
+    {
+        return Produk::query()
+            ->select('produks.*')
+            ->selectSub(
+                \App\Models\StokMasuk::query()
+                    ->selectRaw('COALESCE(SUM(sisa_terkecil), 0)')
+                    ->whereColumn('produk_id', 'produks.id')
+                    ->where('sisa_terkecil', '>', 0),
+                'stok_seharusnya'
+            )
+            ->get()
+            ->filter(fn ($produk) => (int) $produk->stok !== (int) $produk->stok_seharusnya)
+            ->map(fn ($produk) => [
+                'produk'          => $produk,
+                'stok_tercatat'   => (int) $produk->stok,
+                'stok_seharusnya' => (int) $produk->stok_seharusnya,
+                'selisih'         => (int) $produk->stok - (int) $produk->stok_seharusnya,
+            ])
+            ->values();
+    }
+
+    /**
+     * Render tabel HTML analisa stok tidak normal untuk modal normalisasi.
+     */
+    public static function renderNormalisasiStokTable(Collection $mismatches): HtmlString
+    {
+        if ($mismatches->isEmpty()) {
+            return new HtmlString("
+                <div style='padding: 24px; text-align: center; color: #059669; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px;'>
+                    <strong>Semua stok produk sudah sinkron.</strong><br>
+                    <span style='font-size: 13px; color: #6b7280;'>Tidak ditemukan produk dengan stok tidak normal.</span>
+                </div>
+            ");
+        }
+
+        $rows = '';
+        foreach ($mismatches as $idx => $m) {
+            $produk       = $m['produk'];
+            $rowBg        = $idx % 2 === 0 ? '#fff' : '#f9fafb';
+            $selisih      = $m['selisih'];
+            $selisihColor = $selisih > 0 ? '#dc2626' : '#d97706';
+            $selisihSign  = $selisih > 0 ? '+' : '';
+            $detailId     = "mgk-normalisasi-detail-{$produk->id}";
+
+            $rows .= "
+                <tr style='border-bottom: 1px solid #f3f4f6; background: {$rowBg};'>
+                    <td style='padding: 8px 14px; font-size: 12px; color: #374151;'>" . e($produk->nama_produk) . "</td>
+                    <td style='padding: 8px 14px; font-size: 12px; color: #6b7280;'>" . e($produk->barcode ?: '—') . "</td>
+                    <td style='padding: 8px 14px; font-size: 12px; text-align: center; color: #374151;'>{$m['stok_tercatat']}</td>
+                    <td style='padding: 8px 14px; font-size: 12px; text-align: center; color: #059669; font-weight: 600;'>{$m['stok_seharusnya']}</td>
+                    <td style='padding: 8px 14px; font-size: 12px; text-align: center; color: {$selisihColor}; font-weight: 700;'>{$selisihSign}{$selisih}</td>
+                    <td style='padding: 8px 14px; text-align: center;'>
+                        <button type='button'
+                            onclick=\"var r=document.getElementById('{$detailId}'); r.style.display = (r.style.display === 'table-row') ? 'none' : 'table-row';\"
+                            style='cursor: pointer; background: none; border: none; color: #6b7280; font-size: 16px; line-height: 1; padding: 2px 10px; border-radius: 6px;'
+                            onmouseover=\"this.style.background='#e5e7eb'\" onmouseout=\"this.style.background='none'\"
+                            title='Lihat detail analisa'
+                        >&#8942;</button>
+                    </td>
+                </tr>
+                <tr id='{$detailId}' style='display: none; background: #fafafa; border-bottom: 1px solid #e5e7eb;'>
+                    <td colspan='6' style='padding: 12px 18px;'>" . self::buildStokMismatchDetail($produk, $selisih) . "</td>
+                </tr>
+            ";
+        }
+
+        $count = $mismatches->count();
+
+        return new HtmlString("
+            <div style='margin-bottom: 12px; padding: 10px 14px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; font-size: 13px; color: #92400e;'>
+                Ditemukan <strong>{$count}</strong> produk dengan stok tidak sinkron antara kolom stok produk dan total batch stok masuk yang aktif. Klik <strong>Normalisasikan Sekarang</strong> untuk menyamakan stok produk dengan total batch yang sebenarnya.
+            </div>
+            <div style='max-height: 420px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 8px;'>
+                <table style='width: 100%; border-collapse: collapse;'>
+                    <thead>
+                        <tr style='background: #f3f4f6; border-bottom: 1px solid #e5e7eb;'>
+                            <th style='padding: 8px 14px; font-size: 11px; text-align: left; color: #6b7280; text-transform: uppercase;'>Nama Produk</th>
+                            <th style='padding: 8px 14px; font-size: 11px; text-align: left; color: #6b7280; text-transform: uppercase;'>Barcode</th>
+                            <th style='padding: 8px 14px; font-size: 11px; text-align: center; color: #6b7280; text-transform: uppercase;'>Stok Tercatat</th>
+                            <th style='padding: 8px 14px; font-size: 11px; text-align: center; color: #6b7280; text-transform: uppercase;'>Stok Seharusnya</th>
+                            <th style='padding: 8px 14px; font-size: 11px; text-align: center; color: #6b7280; text-transform: uppercase;'>Selisih</th>
+                            <th style='padding: 8px 14px; font-size: 11px; text-align: center; color: #6b7280; text-transform: uppercase;'>&nbsp;</th>
+                        </tr>
+                    </thead>
+                    <tbody>{$rows}</tbody>
+                </table>
+            </div>
+        ");
+    }
+
+    /**
+     * Bangun keterangan detail (seperti log analisa) untuk satu produk yang stoknya
+     * tidak sinkron: histori batch stok_masuks (termasuk yang sudah dihapus) beserta
+     * diagnosis kemungkinan penyebab selisihnya.
+     */
+    protected static function buildStokMismatchDetail(Produk $produk, int $selisih): string
+    {
+        $batches = \App\Models\StokMasuk::withTrashed()
+            ->where('produk_id', $produk->id)
+            ->orderBy('tanggal_masuk')
+            ->orderBy('id')
+            ->get();
+
+        $rows = '';
+        $totalSisaTerhapus = 0;
+
+        foreach ($batches as $batch) {
+            $isTrashed = $batch->trashed();
+
+            if ($isTrashed) {
+                $totalSisaTerhapus += (int) $batch->sisa_terkecil;
+            }
+
+            $statusLabel = $isTrashed
+                ? 'Dihapus ' . optional($batch->deleted_at)->format('d M Y H:i')
+                : 'Aktif';
+            $statusColor = $isTrashed ? '#dc2626' : '#059669';
+            $tanggalMasuk = $batch->tanggal_masuk
+                ? \Carbon\Carbon::parse($batch->tanggal_masuk)->format('d M Y')
+                : '—';
+
+            $rows .= "
+                <tr style='border-bottom: 1px solid #f3f4f6;'>
+                    <td style='padding: 6px 10px; font-size: 11px; color: #6b7280;'>#{$batch->id}</td>
+                    <td style='padding: 6px 10px; font-size: 11px; color: #374151;'>{$tanggalMasuk}</td>
+                    <td style='padding: 6px 10px; font-size: 11px; text-align: center; color: #374151;'>{$batch->jumlah_terkecil}</td>
+                    <td style='padding: 6px 10px; font-size: 11px; text-align: center; color: #374151;'>{$batch->sisa_terkecil}</td>
+                    <td style='padding: 6px 10px; font-size: 11px; text-align: center; color: {$statusColor}; font-weight: 600;'>{$statusLabel}</td>
+                </tr>
+            ";
+        }
+
+        if ($batches->isEmpty()) {
+            $rows = "<tr><td colspan='5' style='padding: 10px; text-align: center; color: #9ca3af; font-size: 12px;'>Tidak ada histori batch stok masuk untuk produk ini.</td></tr>";
+        }
+
+        if ($totalSisaTerhapus > 0 && $selisih > 0 && $totalSisaTerhapus === $selisih) {
+            $diagnosis = "Selisih <strong>{$selisih}</strong> unit cocok persis dengan total sisa batch yang <strong>dihapus</strong> (soft delete) — batch tersebut dihapus tanpa ikut mengurangi kolom stok produk, sehingga stok produk menjadi lebih besar dari stok yang sebenarnya tersedia.";
+        } elseif ($totalSisaTerhapus > 0) {
+            $diagnosis = "Ditemukan batch yang dihapus dengan total sisa <strong>{$totalSisaTerhapus}</strong> unit yang tidak ikut mengurangi stok produk. Ini kemungkinan salah satu penyebab, namun tidak sepenuhnya menjelaskan selisih <strong>{$selisih}</strong> unit — kemungkinan ada penyesuaian stok (opname) atau input manual lain yang turut berkontribusi.";
+        } else {
+            $diagnosis = "Tidak ditemukan batch stok masuk yang dihapus untuk produk ini. Selisih <strong>{$selisih}</strong> unit kemungkinan berasal dari penyesuaian stok manual (stok opname) atau input awal yang tidak melalui mekanisme stok masuk normal.";
+        }
+
+        return "
+            <div style='font-size: 12px; color: #92400e; margin-bottom: 10px; line-height: 1.5;'>{$diagnosis}</div>
+            <div style='border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden; background: #fff;'>
+                <table style='width: 100%; border-collapse: collapse;'>
+                    <thead>
+                        <tr style='background: #f9fafb;'>
+                            <th style='padding: 6px 10px; font-size: 10px; text-align: left; color: #9ca3af; text-transform: uppercase;'>ID Batch</th>
+                            <th style='padding: 6px 10px; font-size: 10px; text-align: left; color: #9ca3af; text-transform: uppercase;'>Tgl Masuk</th>
+                            <th style='padding: 6px 10px; font-size: 10px; text-align: center; color: #9ca3af; text-transform: uppercase;'>Jumlah Masuk</th>
+                            <th style='padding: 6px 10px; font-size: 10px; text-align: center; color: #9ca3af; text-transform: uppercase;'>Sisa Terakhir</th>
+                            <th style='padding: 6px 10px; font-size: 10px; text-align: center; color: #9ca3af; text-transform: uppercase;'>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>{$rows}</tbody>
+                </table>
+            </div>
+        ";
+    }
+
+    /**
+     * Normalisasi: samakan produk.stok dengan total sisa batch stok_masuks aktif.
+     * Dijalankan ulang di dalam action (bukan memakai data modal yang mungkin sudah basi).
+     */
+    public static function normalisasiStok(): int
+    {
+        $mismatches = self::getStokMismatches();
+
+        if ($mismatches->isEmpty()) {
+            return 0;
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($mismatches) {
+            foreach ($mismatches as $m) {
+                $m['produk']->update(['stok' => $m['stok_seharusnya']]);
+            }
+        });
+
+        return $mismatches->count();
+    }
+
+    /**
      * Generate SKU berdasarkan nama produk
      */
     public static function generateSkuFromName(string $namaProduk): string

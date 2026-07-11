@@ -16,6 +16,28 @@ class ListProduks extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('normalisasi_stok')
+                ->label('Normalisasi Stok')
+                ->icon('heroicon-o-arrow-path')
+                ->color('warning')
+                ->modalHeading('Normalisasi Stok Produk')
+                ->modalDescription('Analisa produk dengan stok yang tidak sinkron antara kolom stok produk dan total batch stok masuk yang aktif.')
+                ->modalContent(fn () => ProdukResource::renderNormalisasiStokTable(ProdukResource::getStokMismatches()))
+                ->modalWidth('4xl')
+                ->modalSubmitActionLabel('Normalisasikan Sekarang')
+                ->modalSubmitAction(fn ($action) => ProdukResource::getStokMismatches()->isNotEmpty() ? $action : false)
+                ->modalCancelActionLabel('Tutup')
+                ->action(function () {
+                    $count = ProdukResource::normalisasiStok();
+
+                    Notification::make()
+                        ->title($count > 0 ? 'Stok Berhasil Dinormalisasi' : 'Tidak Ada yang Perlu Dinormalisasi')
+                        ->body($count > 0
+                            ? "{$count} produk berhasil disinkronkan stoknya."
+                            : 'Semua stok produk sudah sinkron.')
+                        ->success()
+                        ->send();
+                }),
             Actions\Action::make('print_all_barcode')
                 ->label('Cetak Semua Barcode')
                 ->icon('heroicon-o-printer')

@@ -79,6 +79,25 @@ class StokMasuk extends Model
             // Status selesai / flash / tanpa nota — langsung proses
             $stokMasuk->prosesSelesai();
         });
+
+        static::deleting(function ($stokMasuk) {
+            // Jika sudah trashed (soft-deleted) sebelumnya, berarti stok produk
+            // sudah dikurangi saat soft delete tadi — jangan kurangi dua kali
+            // saat baris ini kemudian di-force delete.
+            if ($stokMasuk->isForceDeleting() && $stokMasuk->trashed()) {
+                return;
+            }
+
+            if ($stokMasuk->sisa_terkecil > 0 && $stokMasuk->produk) {
+                $stokMasuk->produk->decrement('stok', $stokMasuk->sisa_terkecil);
+
+                Log::info('StokMasuk DELETING - Stok produk dikurangi', [
+                    'stok_masuk_id' => $stokMasuk->id,
+                    'produk_id'     => $stokMasuk->produk_id,
+                    'sisa_terkecil' => $stokMasuk->sisa_terkecil,
+                ]);
+            }
+        });
     }
 
     /**
