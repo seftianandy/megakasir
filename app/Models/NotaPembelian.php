@@ -71,6 +71,14 @@ class NotaPembelian extends Model
 
     /**
      * Generate nomor nota otomatis: NP-YYYYMM-XXXX
+     *
+     * Menggunakan lockForUpdate() agar pemanggilan bersamaan dari beberapa
+     * transaksi DB (mis. 2 device menyimpan stok masuk di saat yang sama)
+     * saling menunggu, bukan membaca baris terakhir yang sama.
+     * Hanya efektif jika dipanggil di dalam DB::transaction().
+     * Sebagai pengaman tambahan untuk kasus nomor pertama di bulan tsb
+     * (belum ada baris untuk di-lock), pemanggil tetap perlu retry-on-conflict
+     * — lihat NotaPembelian::createWithNomorAman().
      */
     public static function generateNoNota(): string
     {
@@ -78,6 +86,7 @@ class NotaPembelian extends Model
 
         $last = static::where('no_nota', 'like', $prefix . '%')
             ->orderByDesc('no_nota')
+            ->lockForUpdate()
             ->value('no_nota');
 
         $seq = $last
@@ -85,6 +94,37 @@ class NotaPembelian extends Model
             : 1;
 
         return $prefix . str_pad($seq, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Jalankan $callback (yang membuat NotaPembelian + item-itemnya) di dalam
+     * DB::transaction, dan retry seluruh transaksi jika terjadi bentrok
+     * no_nota (mis. 2 device generate nomor otomatis yang sama persis di
+     * saat yang sama). Aman karena DB::transaction otomatis rollback penuh
+     * sebelum exception dilempar, sehingga percobaan ulang mulai dari kondisi
+     * bersih.
+     *
+     * @param  callable(): mixed  $callback
+     */
+    public static function createWithNomorAman(callable $callback, int $maxAttempts = 3): mixed
+    {
+        $attempt = 0;
+
+        while (true) {
+            $attempt++;
+
+            try {
+                return DB::transaction($callback);
+            } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+                $isNoNotaConflict = str_contains($e->getMessage(), 'nota_pembelians_no_nota_unique');
+
+                if (!$isNoNotaConflict || $attempt >= $maxAttempts) {
+                    throw $e;
+                }
+                // ulangi: generateNoNota() akan dipanggil ulang oleh $callback
+                // dengan data terbaru pada percobaan berikutnya.
+            }
+        }
     }
 
     /**

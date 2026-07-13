@@ -56,26 +56,33 @@ class NotaPembelianResource extends Resource
                         ->helperText('Aktifkan untuk membuat nomor nota secara otomatis oleh sistem.')
                         ->default(true)
                         ->live()
-                        ->afterStateUpdated(function (bool $state, Set $set) {
-                            if ($state) {
-                                $set('no_nota', NotaPembelian::generateNoNota());
-                            } else {
-                                $set('no_nota', '');
+                        ->afterStateUpdated(function (bool $state, Set $set, string $operation) {
+                            // Nomor yang sudah tersimpan (saat edit) tidak diubah oleh toggle ini.
+                            if ($operation !== 'create') {
+                                return;
                             }
+                            $set('no_nota', $state ? null : '');
                         })
                         ->columnSpanFull(),
 
                     Forms\Components\TextInput::make('no_nota')
                         ->label('Nomor Nota')
-                        ->required()
+                        ->required(fn (Get $get, string $operation) => !($operation === 'create' && $get('is_auto_generated')))
                         ->maxLength(100)
                         ->unique(NotaPembelian::class, 'no_nota', ignoreRecord: true)
                         ->validationMessages(['unique' => 'Nomor nota sudah digunakan.'])
                         ->readOnly(fn (Get $get): bool => (bool) $get('is_auto_generated'))
-                        ->helperText(fn (Get $get) => $get('is_auto_generated')
+                        // Nomor hasil generate tidak ditampilkan sebagai preview — nomor final
+                        // baru dipastikan aman dari race condition saat benar-benar disimpan,
+                        // sehingga preview di sini berisiko berbeda dari nomor yang tersimpan.
+                        ->placeholder(fn (Get $get, string $operation) => ($operation === 'create' && $get('is_auto_generated'))
                             ? '🤖 Nomor dibuat otomatis oleh sistem.'
+                            : null)
+                        ->helperText(fn (Get $get, string $operation) => ($operation === 'create' && $get('is_auto_generated'))
+                            ? null
                             : '✏️ Input nomor nota sesuai dokumen dari supplier.')
-                        ->default(fn () => NotaPembelian::generateNoNota()),
+                        ->dehydrated(fn (Get $get, string $operation) => !($operation === 'create' && $get('is_auto_generated')))
+                        ->default(null),
 
                     Forms\Components\DatePicker::make('tanggal_nota')
                         ->label('Tanggal Nota')
