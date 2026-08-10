@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+
+<html lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MegaKasir POS - Pembayaran</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@100..900&family=Plus+Jakarta+Sans:wght@100..900&display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "tertiary": "#004b43",
+                        "on-tertiary": "#ffffff",
+                        "surface-dim": "#d9dadb",
+                        "on-error": "#ffffff",
+                        "on-tertiary-fixed-variant": "#005048",
+                        "primary-fixed-dim": "#8dd3d2",
+                        "on-surface": "#191c1d",
+                        "background": "#f8f9fa",
+                        "surface-container-highest": "#e1e3e4",
+                        "on-secondary-fixed": "#331200",
+                        "surface-container-low": "#f3f4f5",
+                        "primary-container": "#136363",
+                        "on-primary-fixed-variant": "#004f50",
+                        "surface-container": "#edeeef",
+                        "secondary-fixed": "#ffdbca",
+                        "outline": "#6f7979",
+                        "tertiary-fixed": "#8df5e4",
+                        "inverse-on-surface": "#f0f1f2",
+                        "inverse-primary": "#8dd3d2",
+                        "tertiary-fixed-dim": "#70d8c8",
+                        "on-secondary-container": "#5b2500",
+                        "inverse-surface": "#2e3132",
+                        "error-container": "#ffdad6",
+                        "on-secondary": "#ffffff",
+                        "on-error-container": "#93000a",
+                        "surface-container-lowest": "#ffffff",
+                        "secondary-fixed-dim": "#ffb68f",
+                        "on-secondary-fixed-variant": "#773200",
+                        "outline-variant": "#bec8c8",
+                        "on-tertiary-fixed": "#00201c",
+                        "on-primary-container": "#97dcdc",
+                        "on-primary": "#ffffff",
+                        "on-tertiary-container": "#7be2d2",
+                        "surface-tint": "#1c6868",
+                        "on-primary-fixed": "#002020",
+                        "surface-container-high": "#e7e8e9",
+                        "error": "#ba1a1a",
+                        "surface": "#f8f9fa",
+                        "on-background": "#191c1d",
+                        "secondary": "#9c4400",
+                        "on-surface-variant": "#3f4948",
+                        "surface-bright": "#f8f9fa",
+                        "tertiary-container": "#00655a",
+                        "primary": "#004a4a",
+                        "primary-fixed": "#a9efee",
+                        "surface-variant": "#e1e3e4",
+                        "secondary-container": "#fd7613"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "touch-target-min": "44px",
+                        "unit": "4px",
+                        "container-margin": "16px",
+                        "gutter": "12px",
+                        "card-padding": "16px"
+                    },
+                    "fontFamily": {
+                        "headline-md": ["Plus Jakarta Sans"],
+                        "body-md": ["Inter"],
+                        "headline-lg": ["Plus Jakarta Sans"],
+                        "button-lg": ["Plus Jakarta Sans"],
+                        "body-lg": ["Inter"],
+                        "label-md": ["JetBrains Mono"],
+                        "display-price": ["Plus Jakarta Sans"]
+                    },
+                    "fontSize": {
+                        "headline-md": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                        "headline-lg": ["24px", {"lineHeight": "32px", "fontWeight": "700"}],
+                        "button-lg": ["16px", {"lineHeight": "24px", "fontWeight": "600"}],
+                        "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "500"}],
+                        "display-price": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700"}]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            user-select: none;
+        }
+        .active-tab {
+            font-variation-settings: 'FILL' 1;
+        }
+        input:focus {
+            outline: none;
+            border-color: #136363 !important;
+            box-shadow: 0 0 0 1px #136363 !important;
+        }
+        /* Custom scrollbar for mobile feel */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #bec8c8; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-background font-body-md text-on-background min-h-screen flex flex-col">
+<!-- TopAppBar: Predicted Component Mapping -->
+<header class="bg-primary dark:bg-primary-container text-on-primary dark:text-on-primary-container shadow-md fixed top-0 w-full z-50 flex justify-between items-center px-4 h-16">
+<div class="flex items-center gap-3">
+<button class="p-2 hover:bg-primary-container/20 rounded-full transition-transform active:scale-95" onclick="window.history.back()">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h1 class="font-headline-md text-headline-md-mobile lg:text-headline-md">Pembayaran</h1>
+</div>
+<div class="p-2">
+<span class="material-symbols-outlined">more_vert</span>
+</div>
+</header>
+<main class="flex-grow pt-20 pb-40 px-4 max-w-lg mx-auto w-full space-y-6">
+<!-- Customer & Date Section: Bento-ish Grid -->
+<div class="grid grid-cols-2 gap-3">
+<!-- Customer Selection -->
+<div class="col-span-2 bg-surface-container-lowest border border-outline-variant p-4 rounded-xl shadow-sm">
+<label class="font-label-md text-label-md text-on-surface-variant block mb-2">PELANGGAN / MEMBER</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">person_search</span>
+<select class="w-full pl-10 pr-4 py-3 bg-surface border border-outline-variant rounded-lg text-body-md appearance-none">
+<option value="umum">Umum</option>
+<option value="member_01">Budi Santoso (Member Silver)</option>
+<option value="member_02">Siska Putri (Member Gold)</option>
+</select>
+</div>
+</div>
+<!-- Transaction Date -->
+<div class="col-span-2 bg-surface-container-lowest border border-outline-variant p-4 rounded-xl shadow-sm">
+<label class="font-label-md text-label-md text-on-surface-variant block mb-2">TANGGAL TRANSAKSI</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">calendar_today</span>
+<input class="w-full pl-10 pr-4 py-3 bg-surface border border-outline-variant rounded-lg text-body-md" type="date" value="2023-10-27"/>
+</div>
+</div>
+</div>
+<!-- Voucher & PPN -->
+<div class="space-y-4">
+<div class="bg-surface-container-lowest border border-outline-variant p-4 rounded-xl shadow-sm">
+<label class="font-label-md text-label-md text-on-surface-variant block mb-2">VOUCHER</label>
+<div class="flex gap-2">
+<div class="relative flex-grow">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">confirmation_number</span>
+<input class="w-full pl-10 pr-4 py-3 bg-surface border border-outline-variant rounded-lg text-body-md uppercase font-label-md" placeholder="Masukkan kode voucher" type="text"/>
+</div>
+<button class="bg-primary-container text-on-primary-container font-button-lg px-6 rounded-lg transition-transform active:scale-95">Pakai</button>
+</div>
+</div>
+<div class="flex items-center justify-between bg-surface-container-lowest border border-outline-variant p-4 rounded-xl shadow-sm">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary">receipt_long</span>
+<span class="text-body-lg font-medium">Gunakan PPN 11%</span>
+</div>
+<label class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox"/>
+<div class="w-11 h-6 bg-outline-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+</label>
+</div>
+</div>
+<!-- Status & Payment Method -->
+<div class="bg-surface-container-lowest border border-outline-variant p-4 rounded-xl shadow-sm space-y-4">
+<div>
+<label class="font-label-md text-label-md text-on-surface-variant block mb-2">STATUS PEMBAYARAN</label>
+<div class="flex bg-surface-container rounded-lg p-1">
+<button class="flex-1 py-2 font-button-lg rounded-md bg-primary text-on-primary shadow-sm transition-all">Lunas</button>
+<button class="flex-1 py-2 font-button-lg text-on-surface-variant hover:bg-surface-variant rounded-md transition-all">Kasbon</button>
+</div>
+</div>
+<div>
+<label class="font-label-md text-label-md text-on-surface-variant block mb-2">METODE PEMBAYARAN</label>
+<div class="grid grid-cols-2 gap-2">
+<button class="flex items-center justify-center gap-2 border-2 border-primary-container bg-primary-fixed-dim/20 p-3 rounded-lg text-primary font-semibold">
+<span class="material-symbols-outlined">payments</span> Tunai
+                    </button>
+<button class="flex items-center justify-center gap-2 border border-outline-variant p-3 rounded-lg text-on-surface-variant">
+<span class="material-symbols-outlined">credit_card</span> Debit/Kredit
+                    </button>
+<button class="flex items-center justify-center gap-2 border border-outline-variant p-3 rounded-lg text-on-surface-variant">
+<span class="material-symbols-outlined">qr_code_2</span> QRIS
+                    </button>
+<button class="flex items-center justify-center gap-2 border border-outline-variant p-3 rounded-lg text-on-surface-variant">
+<span class="material-symbols-outlined">account_balance_wallet</span> E-Wallet
+                    </button>
+</div>
+</div>
+</div>
+<!-- Payment Input & Keypad Suggestions -->
+<div class="bg-surface-container-lowest border border-outline-variant p-4 rounded-xl shadow-sm space-y-4">
+<label class="font-label-md text-label-md text-on-surface-variant block">UANG DITERIMA</label>
+<div class="relative">
+<span class="absolute left-4 top-1/2 -translate-y-1/2 font-headline-lg text-outline">Rp</span>
+<input class="w-full pl-14 pr-4 py-6 bg-surface-container border-0 rounded-xl text-display-price text-right font-display-price text-primary" type="text" value="0"/>
+</div>
+<div class="grid grid-cols-3 gap-2">
+<button class="bg-surface border border-outline-variant py-3 rounded-lg font-headline-md text-on-surface-variant active:bg-primary-fixed hover:bg-surface-container-high transition-colors" onclick="updateAmount(50000)">50k</button>
+<button class="bg-surface border border-outline-variant py-3 rounded-lg font-headline-md text-on-surface-variant active:bg-primary-fixed hover:bg-surface-container-high transition-colors" onclick="updateAmount(100000)">100k</button>
+<button class="bg-primary-fixed-dim/30 border-2 border-primary py-3 rounded-lg font-headline-md text-primary active:scale-95 transition-all" onclick="updateAmount('pas')">Uang Pas</button>
+</div>
+</div>
+</main>
+<!-- Bottom Sticky Summary & Action -->
+<footer class="fixed bottom-0 left-0 w-full bg-surface-container-lowest shadow-[0_-4px_24px_rgba(0,0,0,0.12)] p-container-margin z-50 rounded-t-2xl border-t border-outline-variant">
+<div class="max-w-lg mx-auto space-y-4">
+<!-- Summary Details -->
+<div class="space-y-1">
+<div class="flex justify-between text-body-md text-on-surface-variant">
+<span>Subtotal</span>
+<span>Rp 245.000</span>
+</div>
+<div class="flex justify-between text-body-md text-on-surface-variant">
+<span>PPN (11%)</span>
+<span>Rp 26.950</span>
+</div>
+<div class="flex justify-between items-end pt-2 border-t border-dashed border-outline-variant mt-2">
+<span class="font-headline-md text-on-surface">Total Akhir</span>
+<span class="font-display-price text-primary text-headline-lg">Rp 271.950</span>
+</div>
+</div>
+<!-- Main Power Button -->
+<button class="w-full bg-secondary-container hover:bg-secondary text-white font-button-lg py-5 rounded-xl shadow-lg shadow-secondary-container/30 flex items-center justify-center gap-3 active:scale-95 transition-all">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">print</span>
+                BAYAR & CETAK
+            </button>
+</div>
+</footer>
+<!-- Bottom Nav Suppression Logic: Not a top-level screen, so we only show the action bar -->
+<script>
+        function updateAmount(val) {
+            const input = document.querySelector('input[type="text"][value]');
+            if (val === 'pas') {
+                input.value = "271.950";
+            } else {
+                let current = parseInt(input.value.replace(/\./g, '')) || 0;
+                input.value = (current + val).toLocaleString('id-ID');
+            }
+        }
+
+        // Simple formatting for the input field
+        document.querySelector('input[type="text"][value]').addEventListener('input', (e) => {
+            let val = e.target.value.replace(/[^0-9]/g, '');
+            if (val) {
+                e.target.value = parseInt(val).toLocaleString('id-ID');
+            } else {
+                e.target.value = '0';
+            }
+        });
+    </script>
+</body></html>

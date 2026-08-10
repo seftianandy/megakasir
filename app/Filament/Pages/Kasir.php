@@ -145,6 +145,13 @@ class Kasir extends Page
     // ============================================
     // PROPERTIES - MODAL & UI
     // ============================================
+
+    // Mobile adaptive — di-set saat mount() berdasarkan User-Agent
+    public bool $isMobile = false;
+
+    /** Mobile: tampilkan layar pembayaran fullscreen */
+    public bool $showMobilePayment = false;
+
     public $showModalTambahPelanggan = false;
 
     public $editingPelangganId = null;
@@ -162,8 +169,12 @@ class Kasir extends Page
     // ============================================
     public function mount(): void
     {
-        // abort_unless(auth()->user()?->hasRole('kasir'), 403);
-        // Set tanggal transaksi default ke hari ini
+        // Deteksi mobile berdasarkan User-Agent (server-side, untuk routing view)
+        $ua = request()->userAgent() ?? '';
+        $this->isMobile = (bool) preg_match(
+            '/Mobile|Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i',
+            $ua
+        );
         $this->tanggal_transaksi = now()->toDateString();
 
         // Load shift kerja
@@ -220,6 +231,11 @@ class Kasir extends Page
 
     public function getView(): string
     {
+        // Mobile → selalu gunakan kasir-mobile, terlepas dari tema yang aktif
+        if ($this->isMobile) {
+            return 'filament.pages.kasir-mobile';
+        }
+
         return $this->kasirThemeService?->resolveViewPath() ?? app(KasirThemeService::class)->resolveViewPath();
     }
 
@@ -526,6 +542,14 @@ class Kasir extends Page
                 'margin_persen' => $hasil['margin_persen'],
 
                 'kategori' => strtolower($produk->kategoriProduk->nama_kategori ?? ''),
+
+                // Barang titipan (konsinyasi) — nilai per unit
+                'is_titipan' => (bool) $produk->is_titipan,
+                'penitipan_item_id' => $produk->penitipan_item_id,
+                'keuntungan_toko' => $produk->is_titipan
+                    ? ((float) $produk->harga_jual - (float) $produk->harga_beli)
+                    : 0,
+                'hak_penjual' => $produk->is_titipan ? (float) $produk->harga_beli : 0,
             ];
         }
 
@@ -740,6 +764,13 @@ class Kasir extends Page
     {
         $this->uangDibayar = (int) $value;
         $this->hitungUlangTotal();
+    }
+
+    public function updatedMetodePembayaranId($value)
+    {
+        // Mobile: tampil/sembunyikan tombol nominal cepat sesuai metode tunai
+        $isCash = (bool) ($this->metodePembayarans->firstWhere('id', (int) $value)?->is_cash ?? false);
+        $this->dispatch('toggle-cash-buttons', show: $isCash);
     }
 
     public function updatedStatusPembayaran($value)
@@ -1108,6 +1139,7 @@ class Kasir extends Page
                 'total_diskon' => $this->total_diskon,
                 'nilai_pajak' => $this->nilai_pajak,
                 'grand_total' => $this->grand_total,
+                'total_titipan' => (float) collect($this->cart)->where('is_titipan', true)->sum('total'),
                 'kembalian' => $this->statusPembayaran === 'lunas' ? $this->kembalian : 0,
                 'sisa_pembayaran' => $this->sisa_pembayaran,
 
@@ -1134,6 +1166,7 @@ class Kasir extends Page
                 }
 
                 $isJasa = strtolower($produk->kategoriProduk->nama_kategori ?? '') === 'jasa';
+                $isTitipan = (bool) ($item['is_titipan'] ?? false) || (bool) $produk->is_titipan;
 
                 Log::info('Processing cart item untuk transaksi', [
                     'produk' => $produk->nama_produk,
@@ -1142,6 +1175,7 @@ class Kasir extends Page
                     'satuan_id' => $item['satuan_id'],
                     'qty_real' => $item['qty_real'],
                     'is_jasa' => $isJasa,
+                    'is_titipan' => $isTitipan,
                 ]);
 
                 // === KONVERSI QTY KE SATUAN TERKECIL ===
@@ -1157,8 +1191,10 @@ class Kasir extends Page
                     'qty_real_cart' => $item['qty_real'],
                 ]);
 
-                // === VALIDASI STOK (untuk non-jasa) ===
-                if (! $isJasa) {
+                // === VALIDASI STOK (untuk non-jasa & non-titipan) ===
+                // Barang titipan tidak melewati FIFO/stok_masuks; stok divalidasi
+                // di hook DetailTransaksi berdasarkan sisa item titipan.
+                if (! $isJasa && ! $isTitipan) {
                     $stokTersedia = \App\Models\StokMasuk::where('produk_id', $produk->id)
                         ->hasStock()
                         ->sum('sisa_terkecil');
@@ -1178,6 +1214,12 @@ class Kasir extends Page
                 // Tambahkan ke array details
                 $detailsData[] = [
                     'produk_id' => $produk->id,
+
+                    // Barang titipan (konsinyasi) — total per baris (x qty)
+                    'is_titipan' => $isTitipan,
+                    'penitipan_item_id' => $isTitipan ? ($item['penitipan_item_id'] ?? $produk->penitipan_item_id) : null,
+                    'keuntungan_toko' => $isTitipan ? ((float) ($item['keuntungan_toko'] ?? 0) * (int) $item['jumlah']) : 0,
+                    'hak_penjual' => $isTitipan ? ((float) ($item['hak_penjual'] ?? 0) * (int) $item['jumlah']) : 0,
 
                     // Snapshot produk
                     'nama_produk' => $item['nama'],
@@ -1219,6 +1261,30 @@ class Kasir extends Page
             // Update jumlah terpakai kode diskon
             if ($this->kodeDiskonValid) {
                 $this->kodeDiskonValid->increment('jumlah_terpakai');
+            }
+
+            // === BARANG TITIPAN: catat bagi hasil & jurnal utang titipan ===
+            $transaksi->load('detailTransaksi');
+            $titipanDetails = $transaksi->detailTransaksi->where('is_titipan', true);
+
+            if ($titipanDetails->isNotEmpty()) {
+                $totalKeuntunganToko = (float) $titipanDetails->sum('keuntungan_toko');
+
+                // 1) Keuntungan toko diakui real-time sebagai Pemasukan Bagi Hasil.
+                //    Hook Pemasukan otomatis menjurnal Dr Kas / Cr Pendapatan Bagi Hasil (402).
+                if ($totalKeuntunganToko > 0) {
+                    \App\Models\Pemasukan::create([
+                        'tipe_pemasukan' => 'bagi_hasil',
+                        'tanggal' => $transaksi->tanggal_transaksi,
+                        'jumlah' => $totalKeuntunganToko,
+                        'keterangan' => 'Bagi hasil penjualan barang titipan - Nota ' . $transaksi->nota_transaksi,
+                        'user_id' => Auth::id(),
+                        'is_saldo_awal' => false,
+                    ]);
+                }
+
+                // 2) Hak penjual dicatat sebagai Utang Titipan (Dr Kas / Cr 202).
+                app(\App\Services\JurnalService::class)->penjualanTitipan($transaksi);
             }
 
             // Jika kasbon, create pembayaran pertama
@@ -1303,6 +1369,7 @@ class Kasir extends Page
         $this->kodeDiskonValid = null;
         $this->gunakan_ppn = false;
         $this->statusPembayaran = 'lunas';
+        $this->showMobilePayment = false;
         $this->metodePembayaranId = $this->metodePembayarans->firstWhere('is_cash', true)?->id
             ?? $this->metodePembayarans->first()?->id;
 
@@ -1349,24 +1416,33 @@ class Kasir extends Page
         // Total diskon produk
         $this->total_diskon_produk = collect($this->cart)->sum('diskon_qty');
 
-        // Total diskon kode
-        $subtotalSetelahDiskonProduk = $this->subtotal - $this->total_diskon_produk;
-        $this->total_diskon_kode = 0;
+        // Barang titipan dijual pada harga tetap: dikecualikan dari diskon kode & PPN,
+        // tetapi tetap masuk grand total (pelanggan membayar satu total).
+        $totalTitipan = (float) collect($this->cart)->where('is_titipan', true)->sum('total');
 
+        // Basis diskon kode = hanya produk toko (setelah diskon kuantitas produk)
+        $subtotalTokoSetelahDiskonProduk = (float) collect($this->cart)
+            ->where('is_titipan', false)
+            ->sum('total');
+
+        $this->total_diskon_kode = 0;
         if ($this->kodeDiskonValid) {
-            $this->total_diskon_kode = $this->kodeDiskonValid->hitungDiskon($subtotalSetelahDiskonProduk);
+            $this->total_diskon_kode = $this->kodeDiskonValid->hitungDiskon($subtotalTokoSetelahDiskonProduk);
         }
 
         // Total diskon
         $this->total_diskon = $this->total_diskon_produk + $this->total_diskon_kode;
 
-        // Total akhir
-        $this->total_akhir = $this->subtotal - $this->total_diskon;
+        // Total akhir produk toko (setelah semua diskon)
+        $tokoAkhir = $subtotalTokoSetelahDiskonProduk - $this->total_diskon_kode;
 
-        // Nilai pajak
+        // Total akhir keseluruhan (toko + titipan)
+        $this->total_akhir = $tokoAkhir + $totalTitipan;
+
+        // Nilai pajak (hanya atas produk toko)
         $this->nilai_pajak = 0;
         if ($this->gunakan_ppn && $this->pajakPpn) {
-            $this->nilai_pajak = $this->pajakPpn->hitungPajak($this->total_akhir);
+            $this->nilai_pajak = $this->pajakPpn->hitungPajak($tokoAkhir);
         }
 
         // Grand total

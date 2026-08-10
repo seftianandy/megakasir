@@ -212,7 +212,19 @@ class JurnalService
             return null;
         }
 
-        $totalHpp = $transaksi->detailTransaksi->sum('total_hpp');
+        // Porsi TOKO saja. Baris barang titipan tidak masuk Penjualan (401)/
+        // Persediaan (103)/HPP (502); porsi titipan dijurnal lewat penjualanTitipan()
+        // (Utang Titipan) dan Pemasukan bagi_hasil (Pendapatan Bagi Hasil 402).
+        $totalTitipan = (float) ($transaksi->total_titipan ?? 0);
+        $tokoPortion = (float) $transaksi->grand_total - $totalTitipan;
+        $tokoHpp = (float) $transaksi->detailTransaksi
+            ->where('is_titipan', false)
+            ->sum('total_hpp');
+
+        // Transaksi titipan murni: tidak ada porsi toko untuk dijurnal di sini.
+        if ($tokoPortion <= 0 && $tokoHpp <= 0) {
+            return null;
+        }
 
         return $this->buatJurnal(
             $transaksi->tanggal_transaksi,
@@ -221,22 +233,22 @@ class JurnalService
                 // Kas
                 [
                     'akun_id' => $this->akun('101')->id,
-                    'debit' => $transaksi->grand_total,
+                    'debit' => $tokoPortion,
                 ],
                 // Penjualan
                 [
                     'akun_id' => $this->akun('401')->id,
-                    'kredit' => $transaksi->grand_total,
+                    'kredit' => $tokoPortion,
                 ],
                 // HPP
                 [
                     'akun_id' => $this->akun('502')->id,
-                    'debit' => $totalHpp,
+                    'debit' => $tokoHpp,
                 ],
                 // Persediaan
                 [
                     'akun_id' => $this->akun('103')->id,
-                    'kredit' => $totalHpp,
+                    'kredit' => $tokoHpp,
                 ],
             ],
             'transaksi',
@@ -257,35 +269,122 @@ class JurnalService
             return null;
         }
 
-        $totalHpp = $transaksi->detailTransaksi->sum('total_hpp');
+        // Porsi TOKO saja (lihat penjualanTunai). Porsi titipan dijurnal terpisah.
+        $totalTitipan = (float) ($transaksi->total_titipan ?? 0);
+        $tokoPortion = (float) $transaksi->grand_total - $totalTitipan;
+        $tokoHpp = (float) $transaksi->detailTransaksi
+            ->where('is_titipan', false)
+            ->sum('total_hpp');
+
+        if ($tokoPortion <= 0 && $tokoHpp <= 0) {
+            return null;
+        }
 
         return $this->buatJurnal(
             $transaksi->tanggal_transaksi,
             'Penjualan Kredit (Kasbon/Cicilan)',
             [
-                // Piutang Dagang (seluruh nilai penjualan)
+                // Piutang Dagang (nilai penjualan toko)
                 [
                     'akun_id' => $this->akun('102')->id,
-                    'debit' => $transaksi->grand_total,
+                    'debit' => $tokoPortion,
                 ],
                 // Penjualan
                 [
                     'akun_id' => $this->akun('401')->id,
-                    'kredit' => $transaksi->grand_total,
+                    'kredit' => $tokoPortion,
                 ],
                 // HPP
                 [
                     'akun_id' => $this->akun('502')->id,
-                    'debit' => $totalHpp,
+                    'debit' => $tokoHpp,
                 ],
                 // Persediaan
                 [
                     'akun_id' => $this->akun('103')->id,
-                    'kredit' => $totalHpp,
+                    'kredit' => $tokoHpp,
                 ],
             ],
             'transaksi',
             $transaksi->id
+        );
+    }
+
+    // ===============================
+    // 3️⃣d PENJUALAN BARANG TITIPAN (KONSINYASI)
+    // ===============================
+    // Untuk baris barang titipan dalam sebuah transaksi. Uang penuh diterima di
+    // Kas; keuntungan toko diakui lewat Pemasukan bagi_hasil (Kas/402), sedangkan
+    // hak penjual (uang milik penitip) dicatat sebagai Utang Titipan (202) yang
+    // dilunasi saat penyelesaian. Method ini HANYA mencatat sisi Kas ↔ Utang
+    // Titipan agar tidak terjadi pencatatan ganda pada Kas.
+    public function penjualanTitipan($transaksi)
+    {
+        // Idempoten
+        if ($this->sudahDijurnal('transaksi_titipan', $transaksi->id)) {
+            return null;
+        }
+
+        $totalHakPenjual = (float) $transaksi->detailTransaksi
+            ->where('is_titipan', true)
+            ->sum('hak_penjual');
+
+        if ($totalHakPenjual <= 0) {
+            return null;
+        }
+
+        return $this->buatJurnal(
+            $transaksi->tanggal_transaksi,
+            'Penjualan Barang Titipan (Hak Penjual)',
+            [
+                // Kas bertambah (bagian hak penjual)
+                [
+                    'akun_id' => $this->akun('101')->id,
+                    'debit' => $totalHakPenjual,
+                ],
+                // Utang Titipan bertambah (kewajiban ke penitip)
+                [
+                    'akun_id' => $this->akun('202')->id,
+                    'kredit' => $totalHakPenjual,
+                ],
+            ],
+            'transaksi_titipan',
+            $transaksi->id
+        );
+    }
+
+    // ===============================
+    // 3️⃣e PENYELESAIAN / PENYETORAN TITIPAN
+    // ===============================
+    // Saat toko menyetorkan hak penjual ke penitip: Utang Titipan berkurang, Kas
+    // berkurang.
+    public function penyelesaianTitipan($penitipan, float $jumlahBayar, $tanggal = null)
+    {
+        if ($this->sudahDijurnal('penitipan', $penitipan->id)) {
+            return null;
+        }
+
+        if ($jumlahBayar <= 0) {
+            return null;
+        }
+
+        return $this->buatJurnal(
+            $tanggal ?? now(),
+            'Penyetoran Hak Penjual Titipan',
+            [
+                // Utang Titipan berkurang
+                [
+                    'akun_id' => $this->akun('202')->id,
+                    'debit' => $jumlahBayar,
+                ],
+                // Kas berkurang
+                [
+                    'akun_id' => $this->akun('101')->id,
+                    'kredit' => $jumlahBayar,
+                ],
+            ],
+            'penitipan',
+            $penitipan->id
         );
     }
 

@@ -33,6 +33,7 @@ class Transaksi extends Model
         'total_diskon',
         'nilai_pajak',
         'grand_total',
+        'total_titipan',
         'kembalian',
         'sisa_pembayaran',
 
@@ -58,6 +59,7 @@ class Transaksi extends Model
         'total_diskon' => 'decimal:2',
         'nilai_pajak' => 'decimal:2',
         'grand_total' => 'decimal:2',
+        'total_titipan' => 'decimal:2',
         'kembalian' => 'decimal:2',
         'sisa_pembayaran' => 'decimal:2',
     ];

@@ -19,6 +19,12 @@ class DetailTransaksi extends Model
         'transaksi_id',
         'produk_id',
 
+        // Barang titipan (konsinyasi)
+        'is_titipan',
+        'penitipan_item_id',
+        'keuntungan_toko',
+        'hak_penjual',
+
         // Snapshot produk
         'nama_produk',
         'kode_produk',
@@ -53,6 +59,9 @@ class DetailTransaksi extends Model
     ];
 
     protected $casts = [
+        'is_titipan' => 'boolean',
+        'keuntungan_toko' => 'decimal:2',
+        'hak_penjual' => 'decimal:2',
         'jumlah' => 'integer',
         'qty_real' => 'integer',
         'qty_terkecil' => 'integer',
@@ -74,6 +83,42 @@ class DetailTransaksi extends Model
     protected static function booted()
     {
         static::creating(function ($detail) {
+            // === BARANG TITIPAN (KONSINYASI) ===
+            // Tidak melewati FIFO / stok_masuks. HPP dianggap = hak penjual
+            // (uang yang menjadi hak penitip) sehingga laba_kotor = keuntungan toko.
+            if ($detail->is_titipan) {
+                $item = $detail->penitipanItem;
+
+                if (!$item) {
+                    throw new \Exception("Item titipan tidak ditemukan untuk detail transaksi");
+                }
+
+                if ($item->sisa < $detail->jumlah) {
+                    throw new \Exception(
+                        "Stok titipan tidak cukup untuk {$detail->nama_produk}. " .
+                        "Dibutuhkan: {$detail->jumlah}, Tersedia: {$item->sisa}"
+                    );
+                }
+
+                $detail->qty_terkecil = $detail->qty_terkecil ?: $detail->jumlah;
+                $detail->qty_real = $detail->qty_real ?: $detail->jumlah;
+
+                $totalAkhir = (float) ($detail->total_akhir ?? $detail->total_harga ?? 0);
+                $hakPenjual = (float) $detail->hak_penjual; // sudah total (x qty) dari kasir
+
+                $detail->harga_beli_avg = $detail->jumlah > 0 ? $hakPenjual / $detail->jumlah : 0;
+                $detail->total_hpp = $hakPenjual;
+                $detail->laba_kotor = $totalAkhir - $hakPenjual;
+                $detail->margin_persen = $totalAkhir > 0
+                    ? (($totalAkhir - $hakPenjual) / $totalAkhir) * 100
+                    : 0;
+
+                // Kurangi stok titipan: increment terjual (memicu sync produk.stok = sisa)
+                $item->increment('jumlah_terjual', $detail->jumlah);
+
+                return; // lewati seluruh proses FIFO produk toko
+            }
+
             $produk = $detail->produk;
 
             if (!$produk) {
@@ -212,6 +257,22 @@ class DetailTransaksi extends Model
         });
 
         static::deleted(function ($detail) {
+            // === BARANG TITIPAN: kembalikan counter terjual, tanpa FIFO ===
+            if ($detail->is_titipan) {
+                $item = $detail->penitipanItem;
+                if ($item) {
+                    $item->decrement('jumlah_terjual', $detail->jumlah);
+                }
+
+                Log::info('DetailTransaksi TITIPAN DELETED - terjual dikembalikan', [
+                    'detail_id' => $detail->id,
+                    'penitipan_item_id' => $detail->penitipan_item_id,
+                    'jumlah' => $detail->jumlah,
+                ]);
+
+                return;
+            }
+
             // Saat detail dihapus (transaksi dibatalkan), kembalikan stok FIFO
             Log::info('DetailTransaksi DELETED - Mengembalikan stok FIFO', [
                 'detail_id' => $detail->id,
@@ -273,6 +334,11 @@ class DetailTransaksi extends Model
     public function produk()
     {
         return $this->belongsTo(Produk::class);
+    }
+
+    public function penitipanItem()
+    {
+        return $this->belongsTo(PenitipanItem::class, 'penitipan_item_id');
     }
 
     public function satuan()

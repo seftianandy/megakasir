@@ -29,6 +29,8 @@ class Produk extends Model
         'allow_kode_diskon',
         'has_diskon_kuantitas',
         'has_harga_eceran',
+        'is_titipan',
+        'penitipan_item_id',
     ];
 
     protected $casts = [
@@ -41,6 +43,7 @@ class Produk extends Model
         'allow_kode_diskon' => 'boolean',
         'has_diskon_kuantitas' => 'boolean',
         'has_harga_eceran' => 'boolean',
+        'is_titipan' => 'boolean',
     ];
 
     protected static function booted()
@@ -127,6 +130,17 @@ class Produk extends Model
     public function supplier()
     {
         return $this->belongsTo(Supplier::class, 'supplier_id');
+    }
+
+    public function penitipanItem()
+    {
+        return $this->belongsTo(PenitipanItem::class, 'penitipan_item_id');
+    }
+
+    /** Hanya produk toko (bukan barang titipan). */
+    public function scopeBukanTitipan($query)
+    {
+        return $query->where('is_titipan', false);
     }
 
     public function detailTransaksi()

@@ -1,0 +1,236 @@
+<!DOCTYPE html><html lang="en" style=""><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0" name="viewport"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;family=JetBrains+Mono:wght@500&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet"><script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script><script id="tailwind-config">try{
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "tertiary": "#004b43",
+                        "on-secondary-container": "#5b2500",
+                        "on-tertiary-fixed": "#00201c",
+                        "on-tertiary-fixed-variant": "#005048",
+                        "on-error": "#ffffff",
+                        "primary-fixed-dim": "#8dd3d2",
+                        "primary-fixed": "#a9efee",
+                        "on-primary-container": "#97dcdc",
+                        "on-surface": "#191c1d",
+                        "tertiary-fixed": "#8df5e4",
+                        "on-primary": "#ffffff",
+                        "inverse-surface": "#2e3132",
+                        "primary-container": "#136363",
+                        "surface-variant": "#e1e3e4",
+                        "on-secondary-fixed-variant": "#773200",
+                        "tertiary-container": "#00655a",
+                        "outline": "#6f7979",
+                        "error-container": "#ffdad6",
+                        "surface-bright": "#f8f9fa",
+                        "surface-container": "#edeeef",
+                        "inverse-on-surface": "#f0f1f2",
+                        "surface-container-high": "#e7e8e9",
+                        "secondary": "#9c4400",
+                        "tertiary-fixed-dim": "#70d8c8",
+                        "background": "#f8f9fa",
+                        "outline-variant": "#bec8c8",
+                        "on-surface-variant": "#3f4948",
+                        "secondary-container": "#fd7613",
+                        "on-primary-fixed-variant": "#004f50",
+                        "primary": "#004a4a",
+                        "on-background": "#191c1d",
+                        "on-primary-fixed": "#002020",
+                        "on-secondary": "#ffffff",
+                        "on-tertiary-container": "#7be2d2",
+                        "inverse-primary": "#8dd3d2",
+                        "surface": "#f8f9fa",
+                        "surface-container-highest": "#e1e3e4",
+                        "error": "#ba1a1a",
+                        "secondary-fixed-dim": "#ffb68f",
+                        "on-tertiary": "#ffffff",
+                        "surface-tint": "#1c6868",
+                        "surface-container-lowest": "#ffffff",
+                        "secondary-fixed": "#ffdbca",
+                        "surface-container-low": "#f3f4f5",
+                        "on-secondary-fixed": "#331200",
+                        "on-error-container": "#93000a",
+                        "surface-dim": "#d9dadb"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "gutter": "12px",
+                        "card-padding": "16px",
+                        "container-margin": "16px",
+                        "unit": "4px",
+                        "touch-target-min": "44px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "label-md": ["JetBrains Mono"],
+                        "headline-md": ["Plus Jakarta Sans"],
+                        "body-md": ["Inter"],
+                        "button-lg": ["Plus Jakarta Sans"],
+                        "display-price": ["Plus Jakarta Sans"],
+                        "headline-lg": ["Plus Jakarta Sans"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "500"}],
+                        "headline-md": ["20px", {"lineHeight": "28px", "fontWeight": "600"}],
+                        "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+                        "button-lg": ["16px", {"lineHeight": "24px", "fontWeight": "600"}],
+                        "display-price": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "headline-lg": ["24px", {"lineHeight": "32px", "fontWeight": "700"}]
+                    }
+                },
+            },
+        }
+    }catch(_e){}</script><meta charset="utf-8"></head><body class="bg-background text-on-background font-body-md min-h-screen flex flex-col">
+<!-- Top Navigation Anchor -->
+<header class="bg-primary dark:bg-primary-container text-on-primary dark:text-on-primary-container flex justify-between items-center w-full px-gutter h-16 shadow-md fixed top-0 z-50">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-on-primary" data-original-icon="barcode_scanner">barcode_scanner</span>
+<h1 class="font-headline-lg text-headline-lg font-bold text-on-primary dark:text-on-primary-container">MegaKasir</h1>
+</div>
+<div class="flex items-center gap-2"><div class="flex flex-col items-end text-on-primary"><span class="text-[10px] font-medium opacity-80">Selasa</span><span class="text-sm font-semibold">20 April 2026</span></div></div>
+</header>
+<main class="flex-1 mt-16 overflow-y-auto px-gutter pb-4">
+<!-- Search & Quick Selection -->
+<section class="mt-4">
+<div class="relative mb-6">
+<div class="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-outline">search</span>
+</div>
+<input class="w-full pl-10 pr-4 py-3 bg-surface-container border border-outline-variant rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all" placeholder="Cari Produk atau Barcode..." type="text">
+</div>
+<!-- Horizontal Product Feed -->
+<div class="flex gap-4 overflow-x-auto pb-4 scroll-smooth no-scrollbar">
+<div class="flex-shrink-0 w-32 bg-surface-container-lowest rounded-xl p-3 border border-outline-variant shadow-sm touch-active transition-all cursor-pointer">
+<div class="w-full aspect-square bg-surface-container-high rounded-lg mb-2 overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="A macro photograph of fresh organic coffee beans in a rustic ceramic bowl, illuminated by warm morning sunlight. The deep brown textures of the beans contrast with the minimal teal and white background, echoing a professional retail environment." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC5xjC-PTCGFimBEYgKpbFk2p2czh2AFCGAGWxmvKNgyTQa4foYi0hBZ-_TJ-LA05xKYPfOjV5lPOouHSqhmrydCHQYttpVU1-bmvYQrpMnQDs0hvsqd_AFLvZpaIGXkp8dlypZcn5gX_MBN5CuhatpjqjbBQpNZvfRY6RNDVTrN2jjjRY9UlqKZGguiysvDe9FZX4csZNIh2z5Gpm-F3mviurfkB1OIPyH7ys4TmVgB4nMtr8unGFglA">
+</div>
+<p class="font-label-md text-on-surface truncate">Coffee Beans</p>
+<p class="font-button-lg text-primary">Rp 45k</p>
+</div>
+<div class="flex-shrink-0 w-32 bg-surface-container-lowest rounded-xl p-3 border border-outline-variant shadow-sm touch-active transition-all cursor-pointer">
+<div class="w-full aspect-square bg-surface-container-high rounded-lg mb-2 overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Close up product shot of a minimalist white glass milk bottle with a clean typography label, sitting on a polished wooden counter. Soft daylight creates clean shadows, fitting a high-end grocery store aesthetic with a corporate modern touch." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAaLgHw5MmNc2iPwF6z_cmXlZu-ACYO5QeDFZng80aQjjPd12UdGP2nwE1elY5kU8KBk6xpF9paMloL3NMoNPZ-bbNJJJ1aMiyy206Z7TTH1pjrbmQX3aqSlEpi3yT80XAUKvXkrQYhLyfvx0Dy79Nc2DUdWc8aRxI3trMJqwIw2zSPZiOOw4ScTfEmz8LCJ8oIm2OLZ77Cww1oB27OE-vlWWTKA1PKNhhuc9aYxDGT3Ow_A4fIIrVGWA">
+</div>
+<p class="font-label-md text-on-surface truncate">Fresh Milk</p>
+<p class="font-button-lg text-primary">Rp 22k</p>
+</div>
+<div class="flex-shrink-0 w-32 bg-surface-container-lowest rounded-xl p-3 border border-outline-variant shadow-sm touch-active transition-all cursor-pointer">
+<div class="w-shrink-0 aspect-square bg-surface-container-high rounded-lg mb-2 overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Bright and vibrant collection of assorted tropical fruits like dragon fruit and mango, arranged on a teal matte surface. The lighting is crisp and energetic, emphasizing the freshness of the items in a modern supermarket setting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDXr_j9Iprx92yjzV10eTjJBDJeOD0j2yWqIEBoh-GP9XJNMD9wI6oS9J7vbxehhnL-7-D8_gVQQfOkO_V1mLqZkfyKAh4PaPmuBziipIYlaBl1ey1XgxtyA1xqRnpFIgc2aZO2mpQ1OjTgruQuPuR36xlQuncVNoLSDEIdph_uZbrDiz6epvxB3NRFafpEesRkAxepzsWYi31KktQkJfEeFLqUSxVpsCRUytbQHVGku3cc4cq2Ckof_g">
+</div>
+<p class="font-label-md text-on-surface truncate">Tropical Mix</p>
+<p class="font-button-lg text-primary">Rp 35k</p>
+</div>
+<div class="flex-shrink-0 w-32 bg-surface-container-lowest rounded-xl p-3 border border-outline-variant shadow-sm touch-active transition-all cursor-pointer">
+<div class="w-shrink-0 aspect-square bg-surface-container-high rounded-lg mb-2 overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="A stylish artisan bakery loaf of sourdough bread with a flour-dusted crust on a dark slate board. Warm backlighting highlights the golden crust, creating a premium and dependable food photography style for a POS app." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDBdK--jqdtanax-iqPvys4BzLwiVNOdEMQFCtjXwxkaKisyJ0ZV3HzKkSdY1NppNkJYElqODmb1WFFvLFht1JvA9IKE6DeT9ODNG_7EMjfAMc_P20RFg9UTT1FCFf6SSeyxrXm-G4WWmlNVfG5ELR1yeoPHuLoFe7vhgCy5qulTK4PbbEs9HYAQ8JBP_Cj7W9l95vkf5gF_QNl-B5cDd1OPJHA8YJCmQsg3YamtzsknDZeJyfk4SHlZg">
+</div>
+<p class="font-label-md text-on-surface truncate">Artisan Bread</p>
+<p class="font-button-lg text-primary">Rp 28k</p>
+</div>
+</div>
+</section>
+<!-- Cart List (The Canvas) -->
+<section class="mt-6">
+<div class="flex justify-between items-end mb-4">
+<h2 class="font-headline-md text-headline-md text-on-surface">Keranjang Belanja <span class="text-outline text-body-md font-normal">(3 item)</span></h2>
+<button class="text-error font-button-lg text-sm flex items-center gap-1 touch-active">
+<span class="material-symbols-outlined text-sm">delete_sweep</span> Kosongkan
+                </button>
+</div>
+<div class="space-y-4">
+<!-- Cart Item -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex gap-4 items-center">
+<div class="w-16 h-16 bg-surface-container-high rounded-lg flex-shrink-0 overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="A clean product shot of a pack of mineral water bottles against a neutral grey background. High contrast and sharp focus, conveying efficiency and utility for a retail inventory system." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBNpC-cpC4UHbpsmA3Tl230USTKdvAVkJaQb4uZ-pHIOo78zSwfPURs98BMaH00xF7y_MSuYeOOzNRHCu180EMneljMQMkQG1q-slMKRj5KNuOINUDeWvHwp7vQhKACP1Zwun9fEuHakdsM54F8fdNbBGizX1cg_h3TXVeGfk40fjaso8IsC_YUpgsdqYSs41z920WEWnQ1dKRKs7xuWTipJNGpetgPTSBXvVTxn_llidprYjIhLQfVFA">
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-body-lg font-semibold text-on-surface truncate">Mineral Water 600ml</h3>
+<p class="font-label-md text-outline">SKU-001293</p>
+</div>
+<div class="flex flex-col items-end gap-2">
+<div class="flex items-center gap-3 bg-surface-container px-2 py-1 rounded-full border border-outline-variant">
+<button class="w-6 h-6 flex items-center justify-center text-primary-container font-bold">-</button>
+<span class="font-label-md text-on-surface">2</span>
+<button class="w-6 h-6 flex items-center justify-center text-primary-container font-bold">+</button>
+</div>
+<p class="font-headline-md text-on-surface">Rp 10.000</p>
+</div>
+</div>
+<!-- Cart Item -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex gap-4 items-center">
+<div class="w-16 h-16 bg-surface-container-high rounded-lg flex-shrink-0 overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Top down view of a pack of high-quality premium chocolate bars in minimalist black and gold wrapping. Soft ambient shadows and luxurious lighting reflect a modern retail experience." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCtBlLd4b3Mx8H82V70Gg9gHorq5W_sqVpAhxf0OMONrHHdUSuODolPFVVm-pNyZ7WB_sV9vysNePYtFuphrWLDr9g8N1wbsmWtuHpfK7oL7ec3ds1dRjQlxGrnxS4_SYnFyZrWxhPRy1kHi1MsigpN_zc_b6oqDZhgjRyXM1sJFE0wZcw5d3ngoGJWcT_qRstQHtfiBQmzXFn6iYkN8Tasz7uEoLJYTnY1Y-yExOHXOtyE7jwfMJgeAA">
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-body-lg font-semibold text-on-surface truncate">Dark Chocolate 85%</h3>
+<p class="font-label-md text-outline">SKU-009841</p>
+</div>
+<div class="flex flex-col items-end gap-2">
+<div class="flex items-center gap-3 bg-surface-container px-2 py-1 rounded-full border border-outline-variant">
+<button class="w-6 h-6 flex items-center justify-center text-primary-container font-bold">-</button>
+<span class="font-label-md text-on-surface">1</span>
+<button class="w-6 h-6 flex items-center justify-center text-primary-container font-bold">+</button>
+</div>
+<p class="font-headline-md text-on-surface">Rp 45.000</p>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Bottom Checkout Panel (The Shell) -->
+<div class="fixed bottom-0 left-0 w-full z-50 border-outline-variant">
+
+<!-- Global Navigation Integration -->
+<div class="px-gutter mb-4">
+<div class="bg-primary text-on-primary rounded-full py-3 px-6 flex justify-between items-center shadow-lg active:scale-95 transition-transform cursor-pointer">
+<div class="flex flex-col">
+<span class="font-bold text-sm">1 item</span>
+<span class="text-[10px] opacity-80">MegaKasir, Tulungagung</span>
+</div>
+<div class="flex items-center gap-3">
+<span class="font-bold text-lg">14.500</span>
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">shopping_bag</span>
+</div>
+</div>
+</div><nav class="flex justify-around items-center px-4 py-2 bg-white border-t border-outline-variant h-16">
+  <div class="flex flex-col items-center justify-center gap-1">
+    <div class="bg-primary p-1 rounded-lg">
+      <span class="material-symbols-outlined text-on-primary" style="font-variation-settings: &quot;FILL&quot; 1;">home</span>
+    </div>
+    <span class="text-[11px] font-semibold text-primary">Beranda</span>
+  </div>
+  <div class="flex flex-col items-center justify-center gap-1">
+    <span class="material-symbols-outlined text-on-surface-variant">group</span>
+    <span class="text-[11px] font-medium text-on-surface-variant">Data Member</span>
+  </div>
+  <div class="flex flex-col items-center justify-center gap-1">
+    <span class="material-symbols-outlined text-on-surface-variant">settings</span>
+    <span class="text-[11px] font-medium text-on-surface-variant">Pengaturan</span>
+  </div>
+</nav>
+</div>
+<script>
+        // Micro-interactions for adding items
+        document.querySelectorAll('.touch-active').forEach(button => {
+            button.addEventListener('click', function() {
+                this.classList.add('ring-2', 'ring-primary', 'ring-inset');
+                setTimeout(() => {
+                    this.classList.remove('ring-2', 'ring-primary', 'ring-inset');
+                }, 200);
+            });
+        });
+    </script>
+
+
+
+
+
+
+</body></html>

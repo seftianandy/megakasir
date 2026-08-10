@@ -18,6 +18,7 @@ class AkunSeeder extends Seeder
 
             // ===== KEWAJIBAN =====
             ['kode' => '201', 'nama' => 'Utang Dagang', 'tipe' => 'kewajiban'],
+            ['kode' => '202', 'nama' => 'Utang Titipan', 'tipe' => 'kewajiban'],
 
             // ===== MODAL =====
             ['kode' => '301', 'nama' => 'Modal Pemilik', 'tipe' => 'modal'],
