@@ -1,3 +1,11 @@
+# Kompatibel dengan Docker Compose, `podman compose` dan `podman-compose`.
+#
+# Catatan Podman:
+#  - Volume bind-mount memakai :z agar bisa diakses di host dengan SELinux
+#    (Fedora/RHEL/CentOS). Di Docker / non-SELinux, flag ini aman diabaikan.
+#  - Nama image dibuat fully-qualified (docker.io/...) agar tidak ada prompt registry.
+#  - `entrypoint: []` diganti entrypoint eksplisit, karena penanganan list kosong
+#    berbeda antar versi podman-compose.
 services:
     # ============================================
     # FrankenPHP - HTTP Only
@@ -6,12 +14,13 @@ services:
         build:
             context: .
             dockerfile: Dockerfile
+        image: localhost/megakasir-app:latest
         container_name: megakasir-app
         restart: unless-stopped
         ports:
             - "8000:80"
         volumes:
-            - .:/app:delegated
+            - .:/app:z
             - vendor_data:/app/vendor
             - node_modules_data:/app/node_modules
             - caddy_data:/data
@@ -24,6 +33,8 @@ services:
             redis:
                 condition: service_healthy
         extra_hosts:
+            # Podman >= 5.0 mendukung host-gateway. Podman juga otomatis
+            # menyediakan host.containers.internal.
             - "host.docker.internal:host-gateway"
         networks:
             - megakasir
@@ -32,7 +43,7 @@ services:
     # PostgreSQL 16
     # ============================================
     pgsql:
-        image: postgres:16-alpine
+        image: docker.io/library/postgres:16-alpine
         container_name: megakasir-pgsql
         restart: unless-stopped
         ports:
@@ -60,7 +71,7 @@ services:
     # Redis 7
     # ============================================
     redis:
-        image: redis:7-alpine
+        image: docker.io/library/redis:7-alpine
         container_name: megakasir-redis
         restart: unless-stopped
         ports:
@@ -78,18 +89,17 @@ services:
             - megakasir
 
     # ============================================
-    # Queue Worker
+    # Queue Worker (memakai image yang sama dengan app)
     # ============================================
     queue:
-        build:
-            context: .
-            dockerfile: Dockerfile
+        image: localhost/megakasir-app:latest
         container_name: megakasir-queue
         restart: unless-stopped
-        entrypoint: []
-        command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+        entrypoint: ["php"]
+        command: ["artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+        working_dir: /app
         volumes:
-            - .:/app
+            - .:/app:z
             - vendor_data:/app/vendor
         env_file:
             - .env
@@ -99,18 +109,17 @@ services:
             - megakasir
 
     # ============================================
-    # Task Scheduler
+    # Task Scheduler (memakai image yang sama dengan app)
     # ============================================
     scheduler:
-        build:
-            context: .
-            dockerfile: Dockerfile
+        image: localhost/megakasir-app:latest
         container_name: megakasir-scheduler
         restart: unless-stopped
-        entrypoint: []
-        command: ["sh", "-c", "while true; do php artisan schedule:run --verbose --no-interaction & sleep 60; done"]
+        entrypoint: ["sh", "-c"]
+        command: ["while true; do php artisan schedule:run --verbose --no-interaction & sleep 60; done"]
+        working_dir: /app
         volumes:
-            - .:/app
+            - .:/app:z
             - vendor_data:/app/vendor
         env_file:
             - .env

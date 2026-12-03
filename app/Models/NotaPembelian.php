@@ -84,7 +84,8 @@ class NotaPembelian extends Model
     {
         $prefix = 'NP-' . now()->format('Ym') . '-';
 
-        $last = static::where('no_nota', 'like', $prefix . '%')
+        $last = static::withTrashed()
+            ->where('no_nota', 'like', $prefix . '%')
             ->orderByDesc('no_nota')
             ->lockForUpdate()
             ->value('no_nota');
@@ -106,7 +107,7 @@ class NotaPembelian extends Model
      *
      * @param  callable(): mixed  $callback
      */
-    public static function createWithNomorAman(callable $callback, int $maxAttempts = 3): mixed
+    public static function createWithNomorAman(callable $callback, int $maxAttempts = 5): mixed
     {
         $attempt = 0;
 

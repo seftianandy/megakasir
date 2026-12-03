@@ -1,4 +1,6 @@
-FROM dunglas/frankenphp:php8.4-alpine
+# Nama image dibuat fully-qualified agar Podman tidak menampilkan prompt
+# pemilihan registry (short-name resolution) saat build.
+FROM docker.io/dunglas/frankenphp:php8.4-alpine
 
 # Install system dependencies + PHP build deps
 RUN apk add --no-cache \
@@ -31,7 +33,7 @@ RUN install-php-extensions \
     xml
 
 # Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+COPY --from=docker.io/library/composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
 
